@@ -12,8 +12,11 @@ export function alphabetOf(language: string): Alphabet | undefined {
   return ALPHABETS[language];
 }
 
-/** The alphabet of a language if the learner may see it: under "hide", only one a native speaker approved (`reviewedOn`). */
+/**
+ * The alphabet of a language if the learner may see it: under "hide", only one a native speaker (`reviewedOn`) or the
+ * reviewer agents (`aiReview`) approved.
+ */
 export function visibleAlphabet(language: string, policy: DraftPolicy): Alphabet | undefined {
   const alphabet = ALPHABETS[language];
-  return alphabet && (policy === "show" || alphabet.reviewedOn !== null) ? alphabet : undefined;
+  return alphabet && (policy === "show" || alphabet.reviewedOn !== null || alphabet.aiReview !== undefined) ? alphabet : undefined;
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dateKeySchema, languageCodeSchema } from "./common";
+import { aiReviewSchema } from "./grammar";
 
 /**
  * Alphabets: curated letter data, one file per language in `@dailylingua/content`. The legacy app
@@ -107,8 +108,10 @@ export const alphabetSchema = z.object({
   letters: z.array(alphabetLetterSchema).min(1),
   /** In teaching order. */
   groups: z.array(alphabetGroupSchema).min(1),
-  /** Day a native speaker approved the whole alphabet; null = draft, hidden in production. */
+  /** Day a native speaker approved the whole alphabet; null and no `aiReview` = draft, hidden in production. */
   reviewedOn: dateKeySchema.nullable(),
+  /** Approved by the reviewer agents (two passes and the arbiter, docs/reviews/alphabets/): shown in production with a notice. */
+  aiReview: aiReviewSchema.optional(),
 });
 export type Alphabet = z.infer<typeof alphabetSchema>;
 
