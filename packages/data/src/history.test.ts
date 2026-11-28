@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasArchivedMissions, listArchivedMissions, parseLegacyCorrection, listProductions, readHistoryWindow, readProduction } from "./history";
+import { listArchivedMissions, parseLegacyCorrection, listProductions, readHistoryWindow, readProduction } from "./history";
 import { tableFake } from "./table-fake";
 
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -107,26 +107,23 @@ describe("legacy corrections", () => {
 
 describe("archived missions", () => {
   // Rows as PostgREST returns them for the narrow select (the aliases of the payload fields).
-  const records = [
-    { user_id: USER, legacy_table: "missions", legacy_id: "a", mission_date: "2026-09-01", completed_at: "2026-09-01T10:00:00Z" },
-    { user_id: USER, legacy_table: "missions", legacy_id: "b", mission_date: "2026-09-03", completed_at: null },
-    { user_id: USER, legacy_table: "feedback", legacy_id: "c" },
-    { user_id: OTHER, legacy_table: "missions", legacy_id: "d", mission_date: "2026-09-02" },
-    { user_id: USER, legacy_table: "missions", legacy_id: "e", mission_date: null },
-  ];
-
-  it("reads the date and completion of the user's missions only, newest first, without the payload", async () => {
-    const { client, queries } = tableFake({ legacy_record: records });
-    expect(await listArchivedMissions(client, USER)).toEqual([
+  it("reads the caller's archived missions through archived_missions()", async () => {
+    const calls: string[] = [];
+    const { client } = tableFake({}, {
+      rpc: (name) => {
+        calls.push(name);
+        return { data: [{ legacy_id: "b", mission_day: "2026-09-03", completed: false }, { legacy_id: "a", mission_day: null, completed: true }], error: null };
+      },
+    });
+    expect(await listArchivedMissions(client)).toEqual([
       { id: "b", day: "2026-09-03", completed: false },
-      { id: "a", day: "2026-09-01", completed: true },
-      { id: "e", day: null, completed: false },
+      { id: "a", day: null, completed: true },
     ]);
-    expect(queries[0]?.chain.join(" ")).not.toMatch(/select\("[^"]*\bpayload\s*,/);
+    expect(calls).toEqual(["archived_missions"]);
   });
 
-  it("tells whether there is any, with a head count", async () => {
-    expect(await hasArchivedMissions(tableFake({ legacy_record: records }).client, USER)).toBe(true);
-    expect(await hasArchivedMissions(tableFake({ legacy_record: records.filter((r) => r.user_id !== USER) }).client, USER)).toBe(false);
+  it("throws a data error when the function fails", async () => {
+    const { client } = tableFake({}, { rpc: () => ({ data: null, error: { code: "42501", message: "denied" } }) });
+    await expect(listArchivedMissions(client)).rejects.toThrow();
   });
 });

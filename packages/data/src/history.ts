@@ -131,22 +131,12 @@ export interface ArchivedMission {
   completed: boolean;
 }
 
-/** Whether the user has any mission of the old app archived (a head count, no payload read). */
-export async function hasArchivedMissions(client: AppClient, userId: string): Promise<boolean> {
-  const { count, error } = await appSchema(client).from("legacy_record").select("legacy_id", { count: "exact", head: true })
-    .eq("user_id", userId).eq("legacy_table", "missions");
+/**
+ * The missions of the old app, newest first: only their day and completion, through `app.archived_missions()` (the raw
+ * `legacy_record` stays closed to clients, review M4). The function reads the caller's own missions only.
+ */
+export async function listArchivedMissions(client: AppClient): Promise<ArchivedMission[]> {
+  const { data, error } = await appSchema(client).rpc("archived_missions");
   if (error) throw toDataError(error);
-  return (count ?? 0) > 0;
-}
-
-/** The missions of the old app archived in `app.legacy_record`, newest first. Only the date and the completion are read from the payload. */
-export async function listArchivedMissions(client: AppClient, userId: string): Promise<ArchivedMission[]> {
-  const rows = await fetchAll((from, to) => appSchema(client).from("legacy_record")
-    .select("legacy_id, mission_date:payload->>mission_date, completed_at:payload->>completed_at")
-    .eq("user_id", userId).eq("legacy_table", "missions").order("legacy_id").range(from, to));
-  return rows.map((row) => ({
-    id: row.legacy_id,
-    day: typeof row.mission_date === "string" && /^\d{4}-\d{2}-\d{2}/.test(row.mission_date) ? row.mission_date.slice(0, 10) : null,
-    completed: typeof row.completed_at === "string",
-  })).sort((a, b) => (b.day ?? "").localeCompare(a.day ?? ""));
+  return (data ?? []).map((row) => ({ id: row.legacy_id, day: row.mission_day, completed: row.completed }));
 }

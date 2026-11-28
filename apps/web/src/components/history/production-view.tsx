@@ -115,6 +115,10 @@ export function ProductionView({ text, language, explanationLanguage, stored, le
 /** The correction of the old app: whatever it holds, as text nodes (corrected text, remarks, scores). */
 function LegacyView({ legacy, language }: { legacy: LegacyCorrection; language: string }) {
   const t = useTranslations("production");
+  const x = useTranslations("writingFeedback");
+  // The old app used the same four criteria: translated when known, the raw name otherwise.
+  const criterionLabel = (criterion: string) =>
+    (WRITING_CRITERIA as readonly string[]).includes(criterion) ? x(`scores.${criterion}` as never) : criterion;
   return (
     <section aria-labelledby="production-legacy" className="space-y-4">
       <h2 id="production-legacy" className="sd-display text-2xl">{t("legacyTitle")}</h2>
@@ -145,7 +149,7 @@ function LegacyView({ legacy, language }: { legacy: LegacyCorrection; language: 
         <dl className="space-y-2">
           {legacy.scores.map((score) => (
             <div key={score.criterion}>
-              <dt className="font-medium">{score.criterion} · {score.score}/5</dt>
+              <dt className="font-medium">{criterionLabel(score.criterion)} · {score.score}/5</dt>
               {score.comment && <dd className="break-words text-muted" dir="auto">{score.comment}</dd>}
             </div>
           ))}

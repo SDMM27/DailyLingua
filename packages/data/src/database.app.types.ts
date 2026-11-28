@@ -964,6 +964,8 @@ isOneToOne: false
 { Args: { p_id: string }; Returns: undefined },
 "set_list_active":
 { Args: { p_list_id: string; p_active: boolean }; Returns: undefined },
+"archived_missions":
+{ Args: Record<PropertyKey, never>; Returns: { legacy_id: string; mission_day: string | null; completed: boolean }[] },
 "claim_reminder":
 { Args: { p_user_id: string; p_day: string; p_at: string; p_template: string; p_mode: string }; Returns: { log_id: number; subscription_id: string; endpoint: string; p256dh: string; auth: string }[] },
 "mark_reminder_opened":
