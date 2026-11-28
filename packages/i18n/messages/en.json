@@ -48,6 +48,60 @@
     "audioPending": "Audio is being prepared.",
     "audioUnavailable": "Audio playback is temporarily unavailable."
   },
+  "history": {
+    "title": "History",
+    "switchLabel": "My progress",
+    "summary": "Summary",
+    "history": "History",
+    "viewsLabel": "View",
+    "views": {
+      "activity": "Activity",
+      "productions": "Writings",
+      "archives": "Archives"
+    },
+    "weekLabel": "Week of {first} to {last}",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "dayActive": "{date}, activity",
+    "dayEmpty": "{date}, no activity",
+    "empty": "Nothing that day. A rest day counts too.",
+    "eventsLabel": "What you did on {date}",
+    "events": {
+      "review": "Review",
+      "unit": "Unit",
+      "session": "Session",
+      "production": "Writing"
+    },
+    "reviewTitle": "{count, plural, one {# word reviewed} other {# words reviewed}}",
+    "sessionTitle": "Daily session completed",
+    "unitTitle": "Unit passed: {title}",
+    "unitTitleUnknown": "Unit passed",
+    "modes": {
+      "writing": "Written",
+      "spoken": "Spoken",
+      "speaking": "Spoken"
+    },
+    "productionsEmpty": "No text yet. The ones you write during the session will appear here, with their correction.",
+    "archivesIntro": "Your missions from the old app, kept as they were.",
+    "readOnly": "Read only",
+    "mission": "Mission of {date}",
+    "missionUndated": "Undated mission",
+    "missionSessions": "{count, plural, one {# session} other {# sessions}}",
+    "missionDone": "completed",
+    "missionOpen": "not completed"
+  },
+  "production": {
+    "back": "History",
+    "title": "Writing of {date}",
+    "toggleLabel": "Version shown",
+    "mine": "My text",
+    "corrected": "Corrected",
+    "noCorrection": "No correction for this text yet.",
+    "strength": "What works",
+    "why": "Why",
+    "native": "Natural version",
+    "scores": "Scores"
+  },
   "words": {
     "title": "Words",
     "switchLabel": "Library",
@@ -192,7 +246,8 @@
       "start": "Start the path",
       "lessons": "Three lessons, about {minutes} min.",
       "map": "See the path"
-    }
+    },
+    "historyLink": "My history"
   },
   "reminderPush": {
     "title": "Daily Lingua",
@@ -357,7 +412,12 @@
       "link": "Test tools (microphone, voice, notifications)"
     },
     "version": "Version {version}",
-    "preview": "Preview"
+    "preview": "Preview",
+    "notebook": {
+      "title": "My notebook",
+      "history": "History",
+      "historyHint": "What you did, day by day, and your corrected texts."
+    }
   },
   "errors": {
     "generic": "Something went wrong. Try again in a moment.",
@@ -939,7 +999,10 @@
       "xpEarned": "+{xp} XP",
       "closedNote": "These days are closed: they can no longer be changed.",
       "dayClosed": "This day is closed and can no longer be changed."
-    }
+    },
+    "switchLabel": "My progress",
+    "summary": "Summary",
+    "history": "History"
   },
   "quests": {
     "title": "Today’s quests",

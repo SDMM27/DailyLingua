@@ -148,6 +148,7 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
                 {online && packet.text && (
                   <Link href={`/library/${packet.text.id}`} className="inline-flex min-h-11 items-center text-accent-strong">{reader("open")}</Link>
                 )}
+                {online && <Link href="/history" className="inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4">{today("historyLink")}</Link>}
               </>
             ) : unavailable ? (
               <>

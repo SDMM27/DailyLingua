@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
       </div>
-      <TabBar pathLanguage={pathLanguage} hasProgress={hasProgress} />
+      <TabBar pathLanguage={pathLanguage} hasProgress={hasProgress} owners={{ "/history": hasProgress ? "progress" : "settings" }} />
     </>
   );
   return user ? <EventSyncProvider userId={user.id}>{screens}</EventSyncProvider> : screens;
