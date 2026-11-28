@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Daily Lingua",
+    "slug": "daily-lingua",
+    "version": "0.0.0",
+    "scheme": "dailylingua",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router"],
+    "experiments": { "typedRoutes": true }
+  }
+}
