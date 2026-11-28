@@ -62,7 +62,7 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'app'
      and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
-     and p.proname not in ('save_profile', 'save_enrollments', 'save_game_settings', 'save_known_languages', 'save_push_subscription', 'delete_push_subscription', 'report_content', 'configure_reminder', 'mark_reminder_opened', 'claim_legacy_data', 'send_feedback', 'social_set_pseudonym', 'league_join', 'league_leave', 'league_week_summary', 'friend_invite_create', 'friend_invite_accept', 'friend_remove', 'friends_overview', 'coop_create', 'coop_join', 'coop_leave', 'coop_overview')),
+     and p.proname not in ('save_profile', 'save_enrollments', 'save_game_settings', 'save_known_languages', 'save_push_subscription', 'delete_push_subscription', 'report_content', 'configure_reminder', 'mark_reminder_opened', 'claim_legacy_data', 'send_feedback', 'social_set_pseudonym', 'league_join', 'league_leave', 'league_week_summary', 'friend_invite_create', 'friend_invite_accept', 'friend_remove', 'friends_overview', 'coop_create', 'coop_join', 'coop_leave', 'coop_overview', 'save_word', 'delete_word', 'set_list_active')),
   0, 'only the expected account, settings and report functions are executable by clients');
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
