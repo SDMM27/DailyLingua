@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PathMap } from "@/components/path/path-map";
+import { SectionSwitch } from "@/components/ui/section-switch";
 import { getRequestClient, getSessionProfile, getSessionUser } from "@/lib/session";
 import { languageStyle } from "@/lib/units/language-style";
 import { buildPath, hasPath } from "@/lib/units/path";
@@ -54,8 +55,17 @@ export default async function PathPage({ params }: PageProps<"/parcours/[lang]">
     passedOn: (passedAt) => formatShortDate(learningDay(new Date(passedAt), profile.timeZone), locale),
   });
 
+  const [tg, tn] = await Promise.all([getTranslations("grammar"), getTranslations("common.nav")]);
+
   return (
     <div style={languageStyle(lang)}>
+      <div className="mb-5">
+        <SectionSwitch
+          label={tg("switchLabel")}
+          current={`/parcours/${lang}`}
+          items={[{ href: `/parcours/${lang}`, label: tn("path") }, { href: "/grammar", label: tg("title") }]}
+        />
+      </div>
       <PathMap language={lang} languageName={languageDisplayName(lang, locale)} locale={explanation} model={model} />
     </div>
   );

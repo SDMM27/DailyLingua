@@ -964,6 +964,10 @@ isOneToOne: false
 { Args: { p_id: string }; Returns: undefined },
 "set_list_active":
 { Args: { p_list_id: string; p_active: boolean }; Returns: undefined },
+"finish_grammar_sheet":
+{ Args: { p_language: string; p_ref: string }; Returns: boolean },
+"mark_letters_seen":
+{ Args: { p_language: string; p_letters: string[] }; Returns: number },
 "archived_missions":
 { Args: Record<PropertyKey, never>; Returns: { legacy_id: string; mission_day: string | null; completed: boolean }[] },
 "claim_reminder":

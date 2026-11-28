@@ -1,3 +1,4 @@
+import type { CurriculumEntry } from "@dailylingua/content";
 import type { Language } from "../domain/languages";
 import { arCurriculum } from "./curricula/ar";
 import { csCurriculum } from "./curricula/cs";
@@ -19,7 +20,7 @@ import { trCurriculum } from "./curricula/tr";
 import { ukCurriculum } from "./curricula/uk";
 import { zhCurriculum } from "./curricula/zh";
 
-export type CurriculumEntry = { id: string; level: "A1" | "A2" | "B1"; topic: string };
+export type { CurriculumEntry };
 
 /** One list per language, in `curricula/<code>.ts`; an empty list = no course yet. */
 const ALL_CURRICULA: Record<Language, readonly CurriculumEntry[]> = {

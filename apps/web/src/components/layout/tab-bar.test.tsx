@@ -50,4 +50,18 @@ describe("tab bar", () => {
     expect(screen.getByRole("link", { name: "Réglages" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Lire" }).getAttribute("aria-current")).toBeNull();
   });
+
+  it("highlights Parcours for the grammar and alphabet screens when the learner has a path, Réglages otherwise", () => {
+    const owners = { "/grammar": "path", "/alphabet": "path" } as const;
+    pathname.value = "/grammar/ru-a1-gender";
+    const view = show("ru", false, owners);
+    expect(screen.getByRole("link", { name: "Parcours" }).getAttribute("aria-current")).toBe("page");
+    view.unmount();
+    pathname.value = "/alphabet/practice";
+    const second = show("ru", false, owners);
+    expect(screen.getByRole("link", { name: "Parcours" }).getAttribute("aria-current")).toBe("page");
+    second.unmount();
+    show(null, false, { "/grammar": "settings", "/alphabet": "settings" });
+    expect(screen.getByRole("link", { name: "Réglages" }).getAttribute("aria-current")).toBe("page");
+  });
 });

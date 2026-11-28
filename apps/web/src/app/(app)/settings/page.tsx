@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { visibleAlphabet, visibleGrammarPoints } from "@dailylingua/content";
 import { resolveGameSettings } from "@dailylingua/core";
+import { listEnrollments } from "@dailylingua/data";
 import { gameSettingsSchema } from "@dailylingua/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -16,8 +18,9 @@ import { ThemeChoice } from "@/components/settings/theme-choice";
 import { Button } from "@/components/ui/button";
 import { appVersion, isPreviewLabelled } from "@/lib/app-version";
 import { nativeLanguageOptions, timeZoneOptions } from "@/lib/languages";
+import { alphabetDraftPolicy, grammarDraftPolicy } from "@/lib/content-drafts";
 import { vapidPublicKey } from "@/lib/push/env";
-import { getSessionProfile, getSessionUser } from "@/lib/session";
+import { getRequestClient, getSessionProfile, getSessionUser } from "@/lib/session";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("settings");
@@ -33,13 +36,20 @@ export default async function SettingsPage() {
   const [locale, t, ta, ts, tn] = await Promise.all([getLocale(), getTranslations("settings"), getTranslations("auth.signOut"), getTranslations("social"), getTranslations("settings.notebook")]);
   const game = resolveGameSettings(gameSettingsSchema.safeParse(profile.gameSettings).data);
   const nativeOptions = nativeLanguageOptions(locale);
+  // « Mon carnet »: Grammar and Alphabet only when the language the learner studies has a course or a script to learn.
+  const studied = (await listEnrollments(await getRequestClient()).catch(() => []))[0]?.language;
+  const notebook = [
+    { href: "/history", label: tn("history"), hint: tn("historyHint") },
+    ...(studied && visibleGrammarPoints(studied, grammarDraftPolicy()).length > 0 ? [{ href: "/grammar", label: tn("grammar"), hint: tn("grammarHint") }] : []),
+    ...(studied && visibleAlphabet(studied, alphabetDraftPolicy()) ? [{ href: "/alphabet", label: tn("alphabet"), hint: tn("alphabetHint") }] : []),
+  ];
 
   return (
     <>
       <h1 className="sd-display text-3xl">{t("title")}</h1>
 
       <div className="mt-8 space-y-10">
-        <NotebookGroup rows={[{ href: "/history", label: tn("history"), hint: tn("historyHint") }]} />
+        <NotebookGroup rows={notebook} />
 
         <section aria-labelledby="settings-display" className="space-y-5">
           <h2 id="settings-display" className="meta">
