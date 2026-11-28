@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { addDays, formatLongDate, languageDisplayName, learningDay } from "@dailylingua/core";
-import { listArchivedMissions, listEnrollments, listProductions, readHistoryWindow } from "@dailylingua/data";
+import { hasArchivedMissions, listArchivedMissions, listEnrollments, listProductions, readHistoryWindow } from "@dailylingua/data";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -33,13 +33,13 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
 
   const client = await getRequestClient();
   const params = await searchParams;
-  const [locale, t, enrollments, { pilots }, archives] = await Promise.all([
+  const [locale, t, enrollments, { pilots }, hasArchives] = await Promise.all([
     getLocale(), getTranslations("history"), listEnrollments(client), getProgressLanguages(),
-    listArchivedMissions(client, user.id).catch(() => []),
+    hasArchivedMissions(client, user.id).catch(() => false),
   ]);
   const requested = parseView(first(params.view));
-  const view = requested === "archives" && archives.length === 0 ? "activity" : requested;
-  const views = historyViews.filter((candidate) => candidate !== "archives" || archives.length > 0);
+  const view = requested === "archives" && !hasArchives ? "activity" : requested;
+  const views = historyViews.filter((candidate) => candidate !== "archives" || hasArchives);
   const contentLocale = locale === "fr" ? "fr" : "en";
   const languageName = (language: string) => languageDisplayName(language, locale);
 
@@ -100,6 +100,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/history"
       </ul>
     );
   } else {
+    const archives = await listArchivedMissions(client, user.id);
     body = (
       <>
         <p className="mb-4 text-muted">{t("archivesIntro")}</p>

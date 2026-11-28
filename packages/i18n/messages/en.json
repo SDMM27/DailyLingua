@@ -86,7 +86,6 @@
     "readOnly": "Read only",
     "mission": "Mission of {date}",
     "missionUndated": "Undated mission",
-    "missionSessions": "{count, plural, one {# session} other {# sessions}}",
     "missionDone": "completed",
     "missionOpen": "not completed"
   },
@@ -100,7 +99,9 @@
     "strength": "What works",
     "why": "Why",
     "native": "Natural version",
-    "scores": "Scores"
+    "scores": "Scores",
+    "legacyTitle": "Correction from the old app",
+    "legacyCorrected": "Corrected text"
   },
   "words": {
     "title": "Words",

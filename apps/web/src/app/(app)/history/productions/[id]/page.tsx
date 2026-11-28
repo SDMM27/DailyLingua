@@ -37,6 +37,7 @@ export default async function ProductionPage({ params }: PageProps<"/history/pro
         language={production.language}
         explanationLanguage={production.correction?.explanationLanguage}
         stored={production.correction?.stored ?? null}
+        legacy={production.legacy}
       />
     </div>
   );

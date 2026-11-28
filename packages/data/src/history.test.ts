@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listArchivedMissions, listProductions, readHistoryWindow, readProduction } from "./history";
+import { hasArchivedMissions, listArchivedMissions, parseLegacyCorrection, listProductions, readHistoryWindow, readProduction } from "./history";
 import { tableFake } from "./table-fake";
 
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -75,21 +75,58 @@ describe("productions", () => {
   });
 });
 
-describe("listArchivedMissions", () => {
-  it("reads the archived missions of the user only, newest first", async () => {
-    const { client } = tableFake({
-      legacy_record: [
-        { user_id: USER, legacy_table: "missions", legacy_id: "a", payload: { mission_date: "2026-09-01", completed_at: "2026-09-01T10:00:00Z", sessions: [{}, {}] } },
-        { user_id: USER, legacy_table: "missions", legacy_id: "b", payload: { mission_date: "2026-09-03", sessions: [{}] } },
-        { user_id: USER, legacy_table: "feedback", legacy_id: "c", payload: {} },
-        { user_id: OTHER, legacy_table: "missions", legacy_id: "d", payload: { mission_date: "2026-09-02" } },
-        { user_id: USER, legacy_table: "missions", legacy_id: "e", payload: "broken" },
-      ],
+describe("legacy corrections", () => {
+  const legacy = {
+    scores: { grammar: { score: 3, comment: "Correct." }, vocabulary: { score: "x" } },
+    corrections: [{ original: "Ho andato", corrected: "Sono andato", explanation: "Andare prend essere." }, 12, {}],
+    strength: "Texte clair.",
+    nativeVersion: "Sono andato a casa.",
+  };
+
+  it("reads the old shape tolerantly", () => {
+    expect(parseLegacyCorrection(legacy)).toEqual({
+      strength: "Texte clair.",
+      nativeVersion: "Sono andato a casa.",
+      remarks: [{ original: "Ho andato", corrected: "Sono andato", explanation: "Andare prend essere." }],
+      scores: [{ criterion: "grammar", score: 3, comment: "Correct." }],
     });
+    expect(parseLegacyCorrection({})).toBeNull();
+    expect(parseLegacyCorrection("junk")).toBeNull();
+  });
+
+  it("gives the legacy correction of a migrated production", async () => {
+    const { client } = tableFake({
+      production: [production(P1, "2026-11-27T00:00:00Z")],
+      correction: [{ id: "c1", production_id: P1, user_id: USER, explanation_language: "fr", feedback: legacy, created_at: "2026-11-27T00:01:00Z" }],
+    });
+    const detail = await readProduction(client, USER, P1);
+    expect(detail?.correction).toBeNull();
+    expect(detail?.legacy?.remarks).toHaveLength(1);
+  });
+});
+
+describe("archived missions", () => {
+  // Rows as PostgREST returns them for the narrow select (the aliases of the payload fields).
+  const records = [
+    { user_id: USER, legacy_table: "missions", legacy_id: "a", mission_date: "2026-09-01", completed_at: "2026-09-01T10:00:00Z" },
+    { user_id: USER, legacy_table: "missions", legacy_id: "b", mission_date: "2026-09-03", completed_at: null },
+    { user_id: USER, legacy_table: "feedback", legacy_id: "c" },
+    { user_id: OTHER, legacy_table: "missions", legacy_id: "d", mission_date: "2026-09-02" },
+    { user_id: USER, legacy_table: "missions", legacy_id: "e", mission_date: null },
+  ];
+
+  it("reads the date and completion of the user's missions only, newest first, without the payload", async () => {
+    const { client, queries } = tableFake({ legacy_record: records });
     expect(await listArchivedMissions(client, USER)).toEqual([
-      { id: "b", day: "2026-09-03", sessions: 1, completed: false },
-      { id: "a", day: "2026-09-01", sessions: 2, completed: true },
-      { id: "e", day: null, sessions: 0, completed: false },
+      { id: "b", day: "2026-09-03", completed: false },
+      { id: "a", day: "2026-09-01", completed: true },
+      { id: "e", day: null, completed: false },
     ]);
+    expect(queries[0]?.chain.join(" ")).not.toMatch(/select\("[^"]*\bpayload\s*,/);
+  });
+
+  it("tells whether there is any, with a head count", async () => {
+    expect(await hasArchivedMissions(tableFake({ legacy_record: records }).client, USER)).toBe(true);
+    expect(await hasArchivedMissions(tableFake({ legacy_record: records.filter((r) => r.user_id !== USER) }).client, USER)).toBe(false);
   });
 });

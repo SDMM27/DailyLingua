@@ -57,4 +57,24 @@ describe("ProductionView", () => {
     expect(container.querySelector("del, ins")).toBeNull();
     expect(screen.getByText("Ho andato a casa.")).toBeTruthy();
   });
+
+  it("shows the correction of the old app, labelled, when it is the only one", () => {
+    const { container } = render(
+      <NextIntlClientProvider locale="fr" messages={fr}>
+        <ProductionView text="Ho andato a casa." language="it" stored={null} legacy={{
+          strength: "Texte clair.",
+          nativeVersion: "Sono andato a casa.",
+          remarks: [{ original: "Ho andato", corrected: "Sono andato", explanation: "<b>Andare</b> prend essere." }],
+          scores: [{ criterion: "grammar", score: 3, comment: "Correct." }],
+        }} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "Correction de l’ancienne appli" })).toBeTruthy();
+    expect(screen.getByText("Sono andato a casa.")).toBeTruthy();
+    expect(container.querySelector("li del")?.textContent).toBe("Ho andato");
+    expect(container.querySelector("li ins")?.textContent).toBe("Sono andato");
+    expect(screen.getByText("<b>Andare</b> prend essere.")).toBeTruthy();
+    expect(container.querySelector("b")).toBeNull();
+    expect(screen.queryByText("Pas encore de correction pour ce texte.")).toBeNull();
+  });
 });

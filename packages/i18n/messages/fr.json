@@ -86,7 +86,6 @@
     "readOnly": "Lecture seule",
     "mission": "Mission du {date}",
     "missionUndated": "Mission sans date",
-    "missionSessions": "{count, plural, one {# séance} other {# séances}}",
     "missionDone": "terminée",
     "missionOpen": "non terminée"
   },
@@ -100,7 +99,9 @@
     "strength": "Ce qui marche",
     "why": "Pourquoi",
     "native": "Version naturelle",
-    "scores": "Notes"
+    "scores": "Notes",
+    "legacyTitle": "Correction de l’ancienne appli",
+    "legacyCorrected": "Texte corrigé"
   },
   "words": {
     "title": "Mots",
