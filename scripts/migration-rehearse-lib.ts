@@ -1,4 +1,4 @@
-/** Pure helpers of migration:rehearse (tested in migration-rehearse-lib.test.ts). */
+/** Pure helpers of migration:rehearse and migration:rollback (tested in migration-rehearse-lib.test.ts). */
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 // libpq reads these even when a URL is given: PGHOSTADDR bypasses the host name, PGSERVICE/PGSERVICEFILE can
@@ -18,7 +18,7 @@ export function checkLocalDatabaseUrl(url: string, env: Record<string, string | 
   }
   if (parsed.protocol !== "postgresql:" && parsed.protocol !== "postgres:") return "l'URL doit commencer par postgresql://.";
   if (!LOCAL_HOSTS.has(parsed.hostname)) {
-    return `migration:rehearse ne s'exécute que sur une base locale (127.0.0.1, localhost), pas sur « ${parsed.hostname || "?"} ».`;
+    return `ce script ne s'exécute que sur une base locale (127.0.0.1, localhost), pas sur « ${parsed.hostname || "?"} ».`;
   }
   const param = REDIRECT_PARAMS.find((name) => parsed.searchParams.has(name));
   if (param) return `le paramètre « ${param} » de l'URL est interdit.`;
@@ -36,10 +36,13 @@ export function parseRehearsalOutput(stdout: string): RehearsalCheck[] {
     .map(([, name, status, detail]) => ({ name, ok: status === "ok", detail }));
 }
 
-export function formatRehearsalReport(checks: RehearsalCheck[], meta: { apply: boolean; host: string; at: Date }): string {
+export function formatRehearsalReport(
+  checks: RehearsalCheck[],
+  meta: { apply: boolean; host: string; at: Date; title?: string },
+): string {
   const verdict = checks.length > 0 && checks.every((check) => check.ok) ? "VERT" : "ROUGE";
   const lines = [
-    `# Répétition de la migration — ${verdict}`,
+    `# ${meta.title ?? "Répétition de la migration"} — ${verdict}`,
     "",
     `- Date : ${meta.at.toISOString()}`,
     `- Base : ${meta.host}`,
