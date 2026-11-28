@@ -51,14 +51,14 @@ Audit du 2026-11-28 de `apps/web` (dev, après le jalon 7) contre la grille §6.
 
 | Usage | Ancienne app | Nouvelle app | État |
 |---|---|---|---|
-| Grammaire et alphabet | `/grammaire`, `/alphabet` | Fiches dans les unités du parcours seulement ; pas de liste de fiches ni d'alphabet | **Manquant** |
-| Vocabulaire | `/vocabulaire` (mots, listes, ajout, révision) | Cartes migrées et révisées dans la séance ; aucun écran pour retrouver, ajouter ou modifier ses mots et listes | **Manquant** |
-| Historique et productions | `/historique`, `/productions` | Correction visible juste après l'écriture ; aucun écran pour rouvrir une production passée ou une mission archivée (`legacy_mission`) | **Manquant** |
+| Grammaire et alphabet | `/grammaire`, `/alphabet` | `/grammar` (fiches par niveau, révision espacée à partir de 60 %) et `/alphabet` (grille, entraînement), PR #77 ; l'alphabet russe reste masqué en production jusqu'à la relecture d'un natif, comme dans l'ancienne app | Couvert (à recetter) |
+| Vocabulaire | `/vocabulaire` (mots, listes, ajout, révision) | Lire › Mots (`/library/words`) : mots à réviser, listes en pause ou actives, recherche, ajout et modification, PR #75 | Couvert (à recetter) |
+| Historique et productions | `/historique`, `/productions` | `/history` (activité par jour, productions avec leur correction, missions archivées en lecture seule), PR #76 | Couvert (à recetter) |
 | Niveau et bilan | `/niveau` | Test de niveau refondu (`/placement/[lang]`, PR #73), niveaux repris affichés dans Progrès (« Repris de l'ancienne app »), bilan d'unité dans le parcours | Couvert (à recetter) |
 | Lecture et sources | `/lire` | `/library`, `/library/[id]` avec source | Couvert (à recetter) |
 | Navigation sur PC | — | Barre latérale à partir de 1024 px, contenu à 672 px (PR #71) | Couvert (à recetter) |
 
-Conséquence : trois usages essentiels n'ont pas encore d'écran alors que la nouvelle app est déjà en production ; les données reprises existent dans `app` mais ne sont pas consultables. Ce sont de nouveaux écrans : le circuit prévoit deux maquettes par écran et le choix du propriétaire. Ordre proposé : vocabulaire, historique et productions, grammaire et alphabet.
+Mise à jour du 2026-11-28 : les trois usages qui manquaient (vocabulaire, historique et productions, grammaire et alphabet) ont désormais un écran en production, en direction B choisie par le propriétaire (PR #75 à #77). Tous les usages de la grille ont un écran ; reste la recette ci-dessous.
 
 Recette (dès que les écrans existent) : un compte repris et un compte neuf, à 390, 1280 et 1440 px ; captures jointes au rapport de bascule.
 
