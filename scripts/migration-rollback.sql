@@ -19,8 +19,9 @@
 \endif
 \if :{?since}
 \else
+  -- psql has no exit code here: the wrapper always passes since.
   \echo 'since is required (-v since=YYYY-MM-DD)'
-  \quit 3
+  \quit
 \endif
 
 \if :{?export}
@@ -186,6 +187,14 @@ where a.phase = 'before' and (a.n, a.digest) is distinct from (b.n, b.digest);
 select check_name, case when ok then 'ok' else 'FAIL' end, detail from rollback_result order by pos;
 
 \if :apply
+  -- Never commit a run with a failed check.
+  do $$
+  begin
+    if exists (select 1 from rollback_result where not ok) then
+      raise exception 'a check failed: nothing applied';
+    end if;
+  end;
+  $$;
   commit;
 \else
   rollback;

@@ -31,7 +31,7 @@ Sources : [jalons suivants](../i-jalons-suivants.md) (« Jalon 8 »), [plan de m
 |---|---|---|---|
 | R0 | Local | `npm run migration:rehearse` sur le jeu d'exemple : deux passages, aucune différence, `public` intact (fait, PR #72) | Session |
 | R1 | Local, **copie de la production** | Le propriétaire produit une sauvegarde (`supabase db dump --data-only` ou export du tableau de bord) et la restaure dans une pile locale **jetable** ; `migration:rehearse` ; rapport joint | **Accord** pour faire la sauvegarde ; le fichier ne quitte pas la machine et n'est jamais commité |
-| R2 | Local, copie | `npm run migration:rollback -- --since 2026-11-25` après des écritures simulées dans la nouvelle app | Session |
+| R2 | Local, copie | `npm run migration:rollback -- --since 2026-11-24` (la veille de la bascule, pour couvrir les fuseaux) après des écritures simulées dans la nouvelle app | Session |
 | M3 | Production, schéma `app` | `migrate_all` pour les comptes qui ne se sont pas encore reconnectés, puis `verify_migration` vide | **Accord explicite** |
 | M6 | +90 jours | `public` conservé 90 jours après la bascule (jusqu'au 2027-02-23 au plus tôt), puis export et archive | **Accord explicite** avant toute suppression |
 
@@ -39,7 +39,7 @@ Sources : [jalons suivants](../i-jalons-suivants.md) (« Jalon 8 »), [plan de m
 
 | Moment | Action |
 |---|---|
-| Jusqu'à 30 jours après la bascule | Vercel repointé sur `main` (ancienne app : racine vide, préréglage « Other », redéploiement). Puis `migration:rollback --since 2026-11-25 --export productions.jsonl` (à blanc, puis `--apply` sur accord) : les révisions faites dans la nouvelle app sur des cartes venues de l'ancienne sont rejouées avec les règles Leitner dans `public` (mots, grammaire, alphabet, corrections ; journal `vocabulary_reviews` pour les mots). |
+| Jusqu'à 30 jours après la bascule | Vercel repointé sur `main` (ancienne app : racine vide, préréglage « Other », redéploiement). Puis le script inverse sur une copie locale d'abord (`migration:rollback --since 2026-11-24 --export productions.jsonl`, la veille pour couvrir les fuseaux), puis en production : l'outil refusant tout hôte distant, c'est le propriétaire qui lance `scripts/migration-rollback.sql` avec psql (`-v since=… -v apply=1`), sur accord, après un passage à blanc : les révisions faites dans la nouvelle app sur des cartes venues de l'ancienne sont rejouées avec les règles Leitner dans `public` (mots, grammaire, alphabet, corrections ; journal `vocabulary_reviews` pour les mots). |
 | Ce qui ne revient pas | Les cartes créées dans la nouvelle app (comptées dans le rapport) et les productions : `production_entries` est rattachée à une séance de mission que la nouvelle app ne crée pas. Les productions sont **exportées** en JSON lines (texte, consigne, dernière correction) pour être rendues à l'apprenant. |
 | Au-delà | Restauration depuis la sauvegarde. |
 
