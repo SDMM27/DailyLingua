@@ -16,10 +16,23 @@ describe("Russian alphabet", () => {
     expect(new Set(latin).size).toBe(latin.length);
   });
 
-  it("is a draft until a native speaker approves it", () => {
+  it("is shown in production once the reviewer agents approved it, still waiting for a native speaker", () => {
     expect(ruAlphabet.reviewedOn).toBeNull();
-    expect(visibleAlphabet("ru", "hide")).toBeUndefined();
+    expect(ruAlphabet.aiReview).toBeDefined();
+    expect(visibleAlphabet("ru", "hide")).toBe(ruAlphabet);
     expect(visibleAlphabet("ru", "show")).toBe(ruAlphabet);
     expect(visibleAlphabet("it", "show")).toBeUndefined();
+  });
+
+  it("only uses, in the reading words of a group, letters taught so far", () => {
+    const taught = new Set<string>();
+    for (const group of ruAlphabet.groups) {
+      for (const letter of group.letters) taught.add(letter);
+      for (const { word } of group.words) {
+        for (const char of word.normalize("NFD").replace(/́/g, "").normalize("NFC").toLowerCase()) {
+          if (/\p{L}/u.test(char)) expect(taught.has(char), `${char} in ${word} (${group.id})`).toBe(true);
+        }
+      }
+    }
   });
 });

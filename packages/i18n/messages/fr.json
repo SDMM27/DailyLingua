@@ -1297,6 +1297,7 @@
     "letterSeen": "Lettre {letter}, se prononce {sound}, vue",
     "letterNew": "Lettre {letter}, se prononce {sound}, pas encore vue",
     "draftNotice": "Cet alphabet n’a pas encore été relu par un natif.",
+    "aiNotice": "Cet alphabet a été relu par une IA, pas encore par un natif.",
     "sheet": {
       "name": "Nom",
       "sound": "Son",

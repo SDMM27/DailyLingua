@@ -50,7 +50,7 @@ export default async function AlphabetPage() {
         <h1 className="sd-display text-3xl">{t("title")}</h1>
         <ProgressBar label={t("progressLabel")} value={seen.size} max={letters.length} valueText={t("seenCount", { seen: seen.size, total: letters.length })} />
         <p className="text-sm text-muted">{t("seenCount", { seen: seen.size, total: letters.length })}</p>
-        {alphabet.reviewedOn === null && <p className="text-sm text-muted">{t("draftNotice")}</p>}
+        {alphabet.reviewedOn === null && <p className="text-sm text-muted">{t(alphabet.aiReview ? "aiNotice" : "draftNotice")}</p>}
       </header>
       <Link href="/alphabet/practice" className={buttonClass("primary")}>{t("practice")}</Link>
       <LetterGrid letters={letters} language={language} />

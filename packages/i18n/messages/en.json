@@ -1297,6 +1297,7 @@
     "letterSeen": "Letter {letter}, sounds like {sound}, seen",
     "letterNew": "Letter {letter}, sounds like {sound}, not seen yet",
     "draftNotice": "This alphabet has not been reviewed by a native speaker yet.",
+    "aiNotice": "This alphabet was reviewed by an AI, not yet by a native speaker.",
     "sheet": {
       "name": "Name",
       "sound": "Sound",
