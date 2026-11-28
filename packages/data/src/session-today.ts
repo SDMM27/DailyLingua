@@ -22,12 +22,14 @@ export async function readSessionOfDay(client: AppClient, userId: string, langua
   return pick ? toSessionRow(pick) : null;
 }
 
-/** Cards of the language that are not deleted (the plan picks the due and new ones). */
+/** Cards of the language that are not deleted and not in a paused list (the plan picks the due and new ones). */
 export async function readPlanningCards(client: AppClient, userId: string, language: string): Promise<CardRow[]> {
+  const db = appSchema(client);
+  const paused = new Set(unwrapRows(await db.from("card_list").select("id").eq("user_id", userId).eq("language", language).eq("active", false)).map(({ id }) => id));
   const rows = await fetchAll((from, to) =>
-    appSchema(client).from("card").select(CARD_COLUMNS).eq("user_id", userId).eq("language", language).is("deleted_at", null).order("id").range(from, to),
+    db.from("card").select(`${CARD_COLUMNS}, list_id`).eq("user_id", userId).eq("language", language).is("deleted_at", null).order("id").range(from, to),
   );
-  return rows.map((row) => toCardRow(row));
+  return rows.filter((row) => !(row.list_id && paused.has(row.list_id))).map((row) => toCardRow(row));
 }
 
 /** Reviews of the user since `since` (an instant): the caller keeps the ones of the day before. */

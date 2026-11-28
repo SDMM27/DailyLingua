@@ -10,4 +10,5 @@ export * from "./profile";
 export * from "./reading-calibration";
 export * from "./roleplay";
 export * from "./unit";
+export * from "./words";
 export * from "./writing-feedback";
