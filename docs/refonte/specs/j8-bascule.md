@@ -30,9 +30,9 @@ Sources : [jalons suivants](../i-jalons-suivants.md) (« Jalon 8 »), [plan de m
 | Étape | Où | Ce qui est fait | Qui décide |
 |---|---|---|---|
 | R0 | Local | `npm run migration:rehearse` sur le jeu d'exemple : deux passages, aucune différence, `public` intact (fait, PR #72) | Session |
-| R1 | Local, **copie de la production** | Le propriétaire produit une sauvegarde (`supabase db dump --data-only` ou export du tableau de bord) et la restaure dans une pile locale **jetable** ; `migration:rehearse` ; rapport joint | **Accord** pour faire la sauvegarde ; le fichier ne quitte pas la machine et n'est jamais commité |
-| R2 | Local, copie | `npm run migration:rollback -- --since 2026-11-24` (la veille de la bascule, pour couvrir les fuseaux) après des écritures simulées dans la nouvelle app | Session |
-| M3 | Production, schéma `app` | `migrate_all` pour les comptes qui ne se sont pas encore reconnectés, puis `verify_migration` vide | **Accord explicite** |
+| R1 | Local, **copie de la production** | Le propriétaire produit une sauvegarde (`supabase db dump --data-only` ou export du tableau de bord) et la restaure dans une pile locale **jetable** ; `migration:rehearse` ; rapport joint (fait le 2026-11-28 : copie des données du jour restaurée dans une pile jetable ; deux passages, 0 écart, 9 comptes déjà repris dont 1 actif, `public` intact (28 tables) ; copie supprimée ensuite) | **Accord** pour faire la sauvegarde ; le fichier ne quitte pas la machine et n'est jamais commité |
+| R2 | Local, copie | `npm run migration:rollback -- --since 2026-11-24` (la veille de la bascule, pour couvrir les fuseaux) après des écritures simulées dans la nouvelle app (fait le 2026-11-28 sur la même copie : vert, 0 révision à rejouer, 0 carte et 0 production créées dans la nouvelle app depuis le 2026-11-24) | Session |
+| M3 | Production, schéma `app` | `migrate_all` pour les comptes qui ne se sont pas encore reconnectés, puis `verify_migration` vide (d'après R1, sans objet à ce jour : tous les comptes de la production sont déjà repris) | **Accord explicite** |
 | M6 | +90 jours | `public` conservé 90 jours après la bascule (jusqu'au 2027-02-23 au plus tôt), puis export et archive | **Accord explicite** avant toute suppression |
 
 ### Retour arrière
