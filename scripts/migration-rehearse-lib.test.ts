@@ -33,5 +33,6 @@ describe("rehearsal output", () => {
     expect(formatRehearsalReport(parseRehearsalOutput(stdout), meta)).toMatch(/— ROUGE/);
     expect(formatRehearsalReport([], meta)).toMatch(/ROUGE[\s\S]*illisible/);
     expect(formatRehearsalReport([{ name: "a", ok: true, detail: "x|y" }], meta)).toMatch(/— VERT[\s\S]*à blanc[\s\S]*x\\\|y/);
+    expect(formatRehearsalReport([], { ...meta, title: "Retour arrière" })).toMatch(/^# Retour arrière — ROUGE/);
   });
 });

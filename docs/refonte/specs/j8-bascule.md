@@ -19,34 +19,31 @@ Sources : [jalons suivants](../i-jalons-suivants.md) (« Jalon 8 »), [plan de m
 |---|---|---|
 | 8.1 | Cette spec | Non |
 | 8.2 | Navigation sur PC (barre latérale à partir de 1024 px, écrans plus larges, lecteur à longueur de ligne bornée) | Code de l'app seulement (mise en ligne par Vercel) |
-| 8.3 | `migration:rehearse` (répétition complète, mode à blanc par défaut) et `migration:rollback` (script inverse, à blanc par défaut), refusant tout hôte non local | Non |
+| 8.3 | `migration:rehearse` (répétition complète, PR #72) et `migration:rollback` (script inverse), à blanc par défaut, refusant tout hôte non local | Non |
 | 8.4 | Écrans manquants pour les usages essentiels (voir §4) | Code de l'app ; **nouveaux écrans : maquettes à choisir par le propriétaire** |
 | 8.5 | Squelette Expo sur les paquets partagés | Non (après la bascule) |
 
 ## 3. Étapes de la bascule
 
+**Situation réelle (2026-11-28).** Le domaine a déjà basculé : depuis le 2026-11-25, le projet Vercel de production construit `apps/web` depuis `dev` (décision du propriétaire, l'ancienne app n'avait pas d'utilisateur actif, 9 comptes). L'ancienne app n'est donc plus servie ; ses données restent dans `public`, et chaque compte est copié dans `app` à sa première connexion (`app.claim_legacy_data`). Les étapes M4 (préversion) et le changement de domaine de M5 sont sans objet ; la lecture seule de l'ancienne app aussi, puisqu'elle n'écrit plus. Ce qui reste :
+
 | Étape | Où | Ce qui est fait | Qui décide |
 |---|---|---|---|
-| R0 | Local | `npm run migration:rehearse -- --dry-run` sur le jeu d'exemple, puis sans `--dry-run` ; deux passages, aucune différence | Session |
+| R0 | Local | `npm run migration:rehearse` sur le jeu d'exemple : deux passages, aucune différence, `public` intact (fait, PR #72) | Session |
 | R1 | Local, **copie de la production** | Le propriétaire produit une sauvegarde (`supabase db dump --data-only` ou export du tableau de bord) et la restaure dans une pile locale **jetable** ; `migration:rehearse` ; rapport joint | **Accord** pour faire la sauvegarde ; le fichier ne quitte pas la machine et n'est jamais commité |
-| R2 | Local, copie | `migration:rollback -- --since <date>` après des écritures simulées dans la nouvelle app ; les révisions et productions reviennent dans `public` | Session |
-| M3 | Production, schéma `app` | `migrate_all` à blanc puis réel, `verify_migration` vide | **Accord explicite** |
-| M4 | Préversion | Volontaires, marqueur `migrated_at` | **Accord** |
-| M5 | Bascule | Ancienne app en lecture seule, dernière reprise incrémentale, `verify_migration` vide, changement de domaine | **Accord explicite** après les deux conditions du §4 et un rapport R1 vert |
-| M6 | +30 jours / +90 jours | Ancienne app accessible en lecture seule 30 jours ; `public` conservé 90 jours, puis export et archive | **Accord explicite** avant toute suppression |
-
-### Ancienne application en lecture seule (M5, 30 jours)
-
-Préparé mais non activé : une variable d'environnement de l'ancienne app (`LEGACY_READ_ONLY=1`) masque les actions d'écriture et affiche un bandeau vers la nouvelle adresse ; côté base, une migration révoque `insert/update/delete` sur les tables `public` pour `authenticated` (réversible par la migration inverse). Les deux sont écrits et testés en local avant M5 et appliqués seulement le jour de la bascule, sur accord.
+| R2 | Local, copie | `npm run migration:rollback -- --since 2026-11-24` (la veille de la bascule, pour couvrir les fuseaux) après des écritures simulées dans la nouvelle app | Session |
+| M3 | Production, schéma `app` | `migrate_all` pour les comptes qui ne se sont pas encore reconnectés, puis `verify_migration` vide | **Accord explicite** |
+| M6 | +90 jours | `public` conservé 90 jours après la bascule (jusqu'au 2027-02-23 au plus tôt), puis export et archive | **Accord explicite** avant toute suppression |
 
 ### Retour arrière
 
 | Moment | Action |
 |---|---|
-| Avant M5 | Rien : l'ancienne app sert toujours. |
-| M4 | Retrait de `migrated_at`. |
-| M5 à M5 + 30 j | Domaine repointé vers l'ancienne app, levée de la lecture seule, `migration:rollback` réinjecte dans `public` les révisions de cartes et les productions faites depuis la bascule (seules données que l'ancienne app sait lire). Testé en R2. |
+| Jusqu'à 30 jours après la bascule | Vercel repointé sur `main` (ancienne app : racine vide, préréglage « Other », redéploiement). Puis le script inverse sur une copie locale d'abord (`migration:rollback --since 2026-11-24 --export productions.jsonl`, la veille pour couvrir les fuseaux), puis en production : l'outil refusant tout hôte distant, c'est le propriétaire qui lance `scripts/migration-rollback.sql` avec psql (`-v since=… -v apply=1`), sur accord, après un passage à blanc : les révisions faites dans la nouvelle app sur des cartes venues de l'ancienne sont rejouées avec les règles Leitner dans `public` (mots, grammaire, alphabet, corrections ; journal `vocabulary_reviews` pour les mots). |
+| Ce qui ne revient pas | Les cartes créées dans la nouvelle app (comptées dans le rapport) et les productions : `production_entries` est rattachée à une séance de mission que la nouvelle app ne crée pas. Les productions sont **exportées** en JSON lines (texte, consigne, dernière correction) pour être rendues à l'apprenant. |
 | Au-delà | Restauration depuis la sauvegarde. |
+
+Le script est rejouable : seules les révisions d'un jour local postérieur au `last_reviewed_on` de la carte sont rejouées. Testé sur une pile locale jetable (révisions bonnes, faciles, à revoir ; révision antérieure ignorée ; second passage sans effet ; reste de `public` intact).
 
 ## 4. Les deux conditions avant la bascule générale
 
@@ -57,22 +54,22 @@ Audit du 2026-11-28 de `apps/web` (dev, après le jalon 7) contre la grille §6.
 | Grammaire et alphabet | `/grammaire`, `/alphabet` | Fiches dans les unités du parcours seulement ; pas de liste de fiches ni d'alphabet | **Manquant** |
 | Vocabulaire | `/vocabulaire` (mots, listes, ajout, révision) | Cartes migrées et révisées dans la séance ; aucun écran pour retrouver, ajouter ou modifier ses mots et listes | **Manquant** |
 | Historique et productions | `/historique`, `/productions` | Correction visible juste après l'écriture ; aucun écran pour rouvrir une production passée ou une mission archivée (`legacy_mission`) | **Manquant** |
-| Niveau et bilan | `/niveau` | Bilan d'unité dans le parcours ; test de niveau refondu et résultats repris non exposés | **Manquant** |
+| Niveau et bilan | `/niveau` | Test de niveau refondu (`/placement/[lang]`, PR #73), niveaux repris affichés dans Progrès (« Repris de l'ancienne app »), bilan d'unité dans le parcours | Couvert (à recetter) |
 | Lecture et sources | `/lire` | `/library`, `/library/[id]` avec source | Couvert (à recetter) |
-| Navigation sur PC | — | Tout l'écran confiné à 448 px, barre d'onglets en bas | **Manquant** → lot 8.2 |
+| Navigation sur PC | — | Barre latérale à partir de 1024 px, contenu à 672 px (PR #71) | Couvert (à recetter) |
 
-Conséquence : **M5 est bloqué** tant que les quatre usages manquants n'ont pas d'écran. Ce sont de nouveaux écrans : le circuit prévoit deux maquettes par écran et le choix du propriétaire. Ordre proposé : vocabulaire, historique et productions, niveau et bilan, grammaire et alphabet.
+Conséquence : trois usages essentiels n'ont pas encore d'écran alors que la nouvelle app est déjà en production ; les données reprises existent dans `app` mais ne sont pas consultables. Ce sont de nouveaux écrans : le circuit prévoit deux maquettes par écran et le choix du propriétaire. Ordre proposé : vocabulaire, historique et productions, grammaire et alphabet.
 
-Recette avant M5 : un compte repris et un compte neuf, à 390, 1280 et 1440 px ; captures jointes au rapport de bascule.
+Recette (dès que les écrans existent) : un compte repris et un compte neuf, à 390, 1280 et 1440 px ; captures jointes au rapport de bascule.
 
 ## 5. Suivi des indicateurs à trois mois
 
-- Avant M5 : figer la rétention Leitner actuelle (`metrics:report` sur la copie R1), et J7 de l'ancienne app.
+- Sur la copie R1 : figer la rétention Leitner d'avant la bascule et le J7 de l'ancienne app (référence de comparaison).
 - Chaque mois pendant trois mois : `metrics:report` et `metrics:report -- --drift` ; lecture des critères de réussite du document h §5 (aucune perte, achèvement > 75 %, J7 ≥ ancienne app, rétention ≥ actuelle pour moins de temps, 60 % des actifs progressent, < 10 €/mois, AA).
 - Les chiffres restent indicatifs avec quelques dizaines d'utilisateurs.
 
 ## 6. Décisions attendues du propriétaire
 
 1. Faire la sauvegarde de production pour R1 (et où la restaurer).
-2. Lancer les maquettes des quatre écrans manquants.
-3. Puis seulement : M3, M4, M5, M6, chacune sur accord.
+2. Choisir les maquettes des trois écrans manquants.
+3. Puis seulement : M3 et M6, chacune sur accord.
