@@ -417,7 +417,11 @@
     "notebook": {
       "title": "Mon carnet",
       "history": "Historique",
-      "historyHint": "Ce que tu as fait, jour par jour, et tes textes corrigés."
+      "historyHint": "Ce que tu as fait, jour par jour, et tes textes corrigés.",
+      "grammar": "Grammaire",
+      "grammarHint": "Les règles, une fiche à la fois, avec des exercices.",
+      "alphabet": "Alphabet",
+      "alphabetHint": "Apprendre les lettres et les reconnaître."
     }
   },
   "errors": {
@@ -1240,5 +1244,79 @@
       "measured": "{level} · mesuré",
       "readingNote": "Ce test mesure la lecture."
     }
+  },
+  "grammar": {
+    "title": "Grammaire",
+    "switchLabel": "Parcours et grammaire",
+    "levelsLabel": "Niveau",
+    "levelUnavailable": "indisponible",
+    "resume": "Reprendre : {title}",
+    "start": "Commencer : {title}",
+    "empty": "Il n’y a pas encore de fiche de grammaire à ce niveau pour cette langue.",
+    "pathLabel": "Fiches du niveau {level}",
+    "done": "terminée",
+    "todo": "à faire",
+    "progress": "{done, plural, one {# fiche terminée sur {total}} other {# fiches terminées sur {total}}}",
+    "aiNotice": "Cette fiche a été relue par une IA, pas encore par un natif.",
+    "sheet": {
+      "back": "Toutes les fiches",
+      "level": "Niveau {level}",
+      "ruleTitle": "La règle",
+      "examplesTitle": "Exemples",
+      "startExercises": "Commencer les exercices",
+      "progressLabel": "Progression de la fiche",
+      "step": "Exercice {current} sur {total}",
+      "check": "Valider",
+      "answerLabel": "Ta réponse",
+      "correct": "Bonne réponse",
+      "almost": "Bonne réponse, attention à l’orthographe : {answer}",
+      "wrong": "Pas tout à fait",
+      "expected": "Réponse attendue : {answer}",
+      "next": "Continuer",
+      "doneTitle": "Fiche terminée",
+      "doneCreated": "Elle entre dans tes révisions.",
+      "doneAlready": "Elle est déjà dans tes révisions.",
+      "score": "{correct, plural, one {# bonne réponse} other {# bonnes réponses}} sur {total}",
+      "saving": "Enregistrement…",
+      "saveError": "Impossible d’enregistrer la fiche pour le moment.",
+      "retry": "Réessayer",
+      "nextSheet": "Fiche suivante : {title}",
+      "toList": "Retour aux fiches",
+      "transformSource": "À transformer",
+      "notPassed": "Pas encore tout à fait : tu as réussi {correct, plural, one {# exercice} other {# exercices}} sur {total}. Il en faut au moins 60 % pour terminer la fiche. Relis la règle, puis recommence, tu y es presque.",
+      "restart": "Recommencer",
+      "notPassedTitle": "Presque !"
+    }
+  },
+  "alphabet": {
+    "title": "Alphabet",
+    "seenCount": "{seen, plural, one {# lettre vue} other {# lettres vues}} sur {total}",
+    "progressLabel": "Lettres vues",
+    "practice": "S’entraîner",
+    "gridLabel": "Lettres de l’alphabet",
+    "letterSeen": "Lettre {letter}, se prononce {sound}, vue",
+    "letterNew": "Lettre {letter}, se prononce {sound}, pas encore vue",
+    "draftNotice": "Cet alphabet n’a pas encore été relu par un natif.",
+    "sheet": {
+      "name": "Nom",
+      "sound": "Son",
+      "example": "Exemple",
+      "close": "Fermer"
+    },
+    "practiceTitle": "Entraînement",
+    "question": "Comment se lit cette lettre ?",
+    "options": "Lectures possibles",
+    "step": "Lettre {current} sur {total}",
+    "progressAria": "Progression de l’entraînement",
+    "right": "Bien vu",
+    "wrong": "Non, elle se lit « {answer} »",
+    "next": "Continuer",
+    "finish": "Terminer",
+    "doneTitle": "Entraînement terminé",
+    "doneBody": "{correct, plural, one {# bonne réponse} other {# bonnes réponses}} sur {total}. Ces lettres sont notées comme vues.",
+    "saving": "Enregistrement…",
+    "saveError": "Impossible d’enregistrer l’entraînement pour le moment.",
+    "retry": "Réessayer",
+    "back": "Revoir l’alphabet"
   }
 }

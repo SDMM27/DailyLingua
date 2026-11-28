@@ -417,7 +417,11 @@
     "notebook": {
       "title": "My notebook",
       "history": "History",
-      "historyHint": "What you did, day by day, and your corrected texts."
+      "historyHint": "What you did, day by day, and your corrected texts.",
+      "grammar": "Grammar",
+      "grammarHint": "The rules, one sheet at a time, with exercises.",
+      "alphabet": "Alphabet",
+      "alphabetHint": "Learn the letters and recognise them."
     }
   },
   "errors": {
@@ -1240,5 +1244,79 @@
       "measured": "{level} · measured",
       "readingNote": "This test measures reading."
     }
+  },
+  "grammar": {
+    "title": "Grammar",
+    "switchLabel": "Path and grammar",
+    "levelsLabel": "Level",
+    "levelUnavailable": "unavailable",
+    "resume": "Resume: {title}",
+    "start": "Start: {title}",
+    "empty": "There is no grammar sheet at this level for this language yet.",
+    "pathLabel": "Sheets of level {level}",
+    "done": "done",
+    "todo": "to do",
+    "progress": "{done, plural, one {# sheet done out of {total}} other {# sheets done out of {total}}}",
+    "aiNotice": "This sheet was reviewed by an AI, not yet by a native speaker.",
+    "sheet": {
+      "back": "All sheets",
+      "level": "Level {level}",
+      "ruleTitle": "The rule",
+      "examplesTitle": "Examples",
+      "startExercises": "Start the exercises",
+      "progressLabel": "Sheet progress",
+      "step": "Exercise {current} of {total}",
+      "check": "Check",
+      "answerLabel": "Your answer",
+      "correct": "Correct",
+      "almost": "Correct, mind the spelling: {answer}",
+      "wrong": "Not quite",
+      "expected": "Expected answer: {answer}",
+      "next": "Continue",
+      "doneTitle": "Sheet done",
+      "doneCreated": "It joins your reviews.",
+      "doneAlready": "It is already in your reviews.",
+      "score": "{correct, plural, one {# correct answer} other {# correct answers}} out of {total}",
+      "saving": "Saving…",
+      "saveError": "The sheet could not be saved right now.",
+      "retry": "Try again",
+      "nextSheet": "Next sheet: {title}",
+      "toList": "Back to the sheets",
+      "transformSource": "To transform",
+      "notPassed": "Not quite yet: you got {correct, plural, one {# exercise} other {# exercises}} right out of {total}. You need at least 60% to finish the sheet. Read the rule again, then try again, you are close.",
+      "restart": "Start again",
+      "notPassedTitle": "Almost!"
+    }
+  },
+  "alphabet": {
+    "title": "Alphabet",
+    "seenCount": "{seen, plural, one {# letter seen} other {# letters seen}} out of {total}",
+    "progressLabel": "Letters seen",
+    "practice": "Practise",
+    "gridLabel": "Letters of the alphabet",
+    "letterSeen": "Letter {letter}, sounds like {sound}, seen",
+    "letterNew": "Letter {letter}, sounds like {sound}, not seen yet",
+    "draftNotice": "This alphabet has not been reviewed by a native speaker yet.",
+    "sheet": {
+      "name": "Name",
+      "sound": "Sound",
+      "example": "Example",
+      "close": "Close"
+    },
+    "practiceTitle": "Practice",
+    "question": "How is this letter read?",
+    "options": "Possible readings",
+    "step": "Letter {current} of {total}",
+    "progressAria": "Practice progress",
+    "right": "Well spotted",
+    "wrong": "No, it is read “{answer}”",
+    "next": "Continue",
+    "finish": "Finish",
+    "doneTitle": "Practice done",
+    "doneBody": "{correct, plural, one {# correct answer} other {# correct answers}} out of {total}. These letters are now marked as seen.",
+    "saving": "Saving…",
+    "saveError": "The practice could not be saved right now.",
+    "retry": "Try again",
+    "back": "Back to the alphabet"
   }
 }
