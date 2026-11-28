@@ -47,7 +47,7 @@ describe("LetterPractice", () => {
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("1");
   });
 
-  it("marks the letters as seen at the end and goes back to the grid", async () => {
+  it("marks only the recognised letters as seen at the end and goes back to the grid", async () => {
     const user = userEvent.setup();
     show();
     await user.click(screen.getByRole("button", { name: "zh" }));
@@ -58,8 +58,19 @@ describe("LetterPractice", () => {
 
     expect(screen.getByRole("heading", { name: "Entraînement terminé" })).toBeTruthy();
     expect(screen.getByText(/1 bonne réponse sur 2/)).toBeTruthy();
-    await waitFor(() => expect(markLettersSeenAction).toHaveBeenCalledExactlyOnceWith({ letters: ["ж", "ш"] }));
+    await waitFor(() => expect(markLettersSeenAction).toHaveBeenCalledExactlyOnceWith({ letters: ["ж"] }));
     expect(screen.getByRole("link", { name: "Revoir l’alphabet" }).getAttribute("href")).toBe("/alphabet");
+  });
+
+  it("records nothing when no letter was recognised", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("button", { name: "z" }));
+    await user.click(screen.getByRole("button", { name: "Continuer" }));
+    await user.click(screen.getByRole("button", { name: "zh" }));
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    expect(screen.getByRole("heading", { name: "Entraînement terminé" })).toBeTruthy();
+    expect(markLettersSeenAction).not.toHaveBeenCalled();
   });
 
   it("offers a retry when the letters could not be recorded", async () => {

@@ -19,6 +19,7 @@ export function LetterPractice({ questions, language }: { questions: readonly Pr
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [correct, setCorrect] = useState(0);
+  const [recognised, setRecognised] = useState<string[]>([]);
   const [saving, setSaving] = useState<Saving>("idle");
   const heading = useRef<HTMLHeadingElement>(null);
   const total = questions.length;
@@ -29,22 +30,27 @@ export function LetterPractice({ questions, language }: { questions: readonly Pr
     heading.current?.focus({ preventScroll: true });
   }, [index]);
 
-  async function save() {
+  // Only the letters recognised count as seen: a wrong answer does not put a letter into review.
+  async function save(letters: string[]) {
+    if (letters.length === 0) return;
     setSaving("saving");
-    const result = await markLettersSeenAction({ letters: questions.map((entry) => entry.key) });
+    const result = await markLettersSeenAction({ letters });
     setSaving(result.ok ? "done" : "error");
   }
 
   function pick(option: number, current: PracticeQuestion) {
     if (picked !== null) return;
     setPicked(option);
-    if (option === current.answer) setCorrect((count) => count + 1);
+    if (option === current.answer) {
+      setCorrect((count) => count + 1);
+      setRecognised((keys) => [...keys, current.key]);
+    }
   }
 
   function next() {
     setPicked(null);
     setIndex(index + 1);
-    if (index + 1 >= total) void save();
+    if (index + 1 >= total) void save(recognised);
   }
 
   if (done) {
@@ -56,7 +62,7 @@ export function LetterPractice({ questions, language }: { questions: readonly Pr
           {saving === "saving" && <p>{t("saving")}</p>}
           {saving === "error" && <p role="alert" className="text-error">{t("saveError")}</p>}
         </div>
-        {saving === "error" && <Button variant="secondary" onClick={() => void save()}>{t("retry")}</Button>}
+        {saving === "error" && <Button variant="secondary" onClick={() => void save(recognised)}>{t("retry")}</Button>}
         <Link href="/alphabet" className={buttonClass("primary")}>{t("back")}</Link>
       </section>
     );
