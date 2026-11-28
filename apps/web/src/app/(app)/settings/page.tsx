@@ -9,6 +9,7 @@ import { FeedbackForm } from "@/components/settings/feedback-form";
 import { GamePreferences } from "@/components/settings/game-preferences";
 import { LearningSettings } from "@/components/settings/learning-settings";
 import { KnownLanguageSettings } from "@/components/settings/known-languages";
+import { NotebookGroup } from "@/components/settings/notebook-group";
 import { ReminderSettings } from "@/components/settings/reminder-settings";
 import { SignOutForm } from "@/components/settings/sign-out-form";
 import { ThemeChoice } from "@/components/settings/theme-choice";
@@ -29,7 +30,7 @@ export default async function SettingsPage() {
   const profile = await getSessionProfile();
   if (!profile) redirect("/welcome");
 
-  const [locale, t, ta, ts] = await Promise.all([getLocale(), getTranslations("settings"), getTranslations("auth.signOut"), getTranslations("social")]);
+  const [locale, t, ta, ts, tn] = await Promise.all([getLocale(), getTranslations("settings"), getTranslations("auth.signOut"), getTranslations("social"), getTranslations("settings.notebook")]);
   const game = resolveGameSettings(gameSettingsSchema.safeParse(profile.gameSettings).data);
   const nativeOptions = nativeLanguageOptions(locale);
 
@@ -38,6 +39,8 @@ export default async function SettingsPage() {
       <h1 className="sd-display text-3xl">{t("title")}</h1>
 
       <div className="mt-8 space-y-10">
+        <NotebookGroup rows={[{ href: "/history", label: tn("history"), hint: tn("historyHint") }]} />
+
         <section aria-labelledby="settings-display" className="space-y-5">
           <h2 id="settings-display" className="meta">
             {t("groups.display")}

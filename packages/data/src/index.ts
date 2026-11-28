@@ -11,6 +11,7 @@ export * from "./session-today";
 export * from "./error-of-day";
 export * from "./learning-progress";
 export * from "./graded-text";
+export * from "./history";
 export * from "./writing-feedback";
 export * from "./rewrite-check";
 export * from "./reminders";

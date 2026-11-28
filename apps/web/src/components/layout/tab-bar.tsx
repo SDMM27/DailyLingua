@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 
 const PATH_ICON = "M12 3v5M12 16v5M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z";
 
+export type TabKey = "today" | "path" | "read" | "progress" | "settings";
+
 const TABS = [
   { href: "/", key: "today", icon: "M5 4h11l3 3v13H5zM9 10h6M9 14h6M9 18h4" },
   { href: "/library", key: "read", icon: "M4 5h5v14H4zM9 5h5v14H9zM15 6l4-1 4 13-4 1z" },
@@ -20,8 +22,10 @@ const TABS = [
  * Navigation of the signed-in screens: a bottom bar clear of the home indicator on a phone, a left side bar from
  * 1024 px (desktop), so the screens can use the width. `pathLanguage` is the language of the beginner
  * path when the learner has one: the « Parcours » tab then comes second; the Progress tab is available to pilot learners.
+ * `owners` names, for a screen that has no tab of its own (e.g. `/history`), the tab to highlight while it is open; the
+ * layout picks a tab the learner has.
  */
-export function TabBar({ pathLanguage = null, hasProgress = false }: { pathLanguage?: string | null; hasProgress?: boolean }) {
+export function TabBar({ pathLanguage = null, hasProgress = false, owners = {} }: { pathLanguage?: string | null; hasProgress?: boolean; owners?: Readonly<Record<string, TabKey>> }) {
   const t = useTranslations("common.nav");
   const pathname = usePathname();
   const tabs = [
@@ -31,6 +35,7 @@ export function TabBar({ pathLanguage = null, hasProgress = false }: { pathLangu
     ...(hasProgress ? [{ href: "/progress", key: "progress", icon: "M4 19h16M7 15v-3M12 15V8M17 15V4" } as const] : []),
     TABS[2],
   ];
+  const owner = Object.entries(owners).find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))?.[1];
   return (
     <nav
       aria-label={t("label")}
@@ -38,7 +43,7 @@ export function TabBar({ pathLanguage = null, hasProgress = false }: { pathLangu
     >
       <ul className="mx-auto flex max-w-md lg:mx-0 lg:max-w-none lg:flex-col lg:gap-1 lg:px-3">
         {tabs.map(({ href, key, icon }) => {
-          const current = href === "/" ? pathname === "/" : pathname.startsWith(key === "path" ? "/parcours" : href);
+          const current = owner ? owner === key : href === "/" ? pathname === "/" : pathname.startsWith(key === "path" ? "/parcours" : href);
           return (
             <li key={href} className="flex-1 lg:flex-none">
               <Link

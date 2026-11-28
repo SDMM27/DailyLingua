@@ -48,6 +48,61 @@
     "audioPending": "Audio en préparation.",
     "audioUnavailable": "La lecture audio est momentanément indisponible."
   },
+  "history": {
+    "title": "Historique",
+    "switchLabel": "Mon suivi",
+    "summary": "Résumé",
+    "history": "Historique",
+    "viewsLabel": "Affichage",
+    "views": {
+      "activity": "Activité",
+      "productions": "Productions",
+      "archives": "Archives"
+    },
+    "weekLabel": "Semaine du {first} au {last}",
+    "previousWeek": "Semaine précédente",
+    "nextWeek": "Semaine suivante",
+    "dayActive": "{date}, activité",
+    "dayEmpty": "{date}, pas d’activité",
+    "empty": "Rien ce jour-là. Un jour de repos compte aussi.",
+    "eventsLabel": "Ce que tu as fait le {date}",
+    "events": {
+      "review": "Révision",
+      "unit": "Unité",
+      "session": "Séance",
+      "production": "Production"
+    },
+    "reviewTitle": "{count, plural, one {# mot révisé} other {# mots révisés}}",
+    "sessionTitle": "Séance du jour terminée",
+    "unitTitle": "Unité réussie : {title}",
+    "unitTitleUnknown": "Unité réussie",
+    "modes": {
+      "writing": "Écrit",
+      "spoken": "Oral",
+      "speaking": "Oral"
+    },
+    "productionsEmpty": "Aucun texte pour l’instant. Ceux que tu écris pendant la séance apparaîtront ici, avec leur correction.",
+    "archivesIntro": "Tes missions de l’ancienne appli, conservées telles quelles.",
+    "readOnly": "Lecture seule",
+    "mission": "Mission du {date}",
+    "missionUndated": "Mission sans date",
+    "missionDone": "terminée",
+    "missionOpen": "non terminée"
+  },
+  "production": {
+    "back": "Historique",
+    "title": "Production du {date}",
+    "toggleLabel": "Version affichée",
+    "mine": "Mon texte",
+    "corrected": "Corrigé",
+    "noCorrection": "Pas encore de correction pour ce texte.",
+    "strength": "Ce qui marche",
+    "why": "Pourquoi",
+    "native": "Version naturelle",
+    "scores": "Notes",
+    "legacyTitle": "Correction de l’ancienne appli",
+    "legacyCorrected": "Texte corrigé"
+  },
   "words": {
     "title": "Mots",
     "switchLabel": "Bibliothèque",
@@ -192,7 +247,8 @@
       "start": "Commencer le parcours",
       "lessons": "Trois leçons, environ {minutes} min.",
       "map": "Voir le parcours"
-    }
+    },
+    "historyLink": "Mon historique"
   },
   "reminderPush": {
     "title": "Daily Lingua",
@@ -357,7 +413,12 @@
       "link": "Outils de test (micro, voix, notifications)"
     },
     "version": "Version {version}",
-    "preview": "Préversion"
+    "preview": "Préversion",
+    "notebook": {
+      "title": "Mon carnet",
+      "history": "Historique",
+      "historyHint": "Ce que tu as fait, jour par jour, et tes textes corrigés."
+    }
   },
   "errors": {
     "generic": "Quelque chose n’a pas marché. Réessaie dans un instant.",
@@ -939,7 +1000,10 @@
       "xpEarned": "+{xp} XP",
       "closedNote": "Ces jours sont clos : ils ne se modifient plus.",
       "dayClosed": "Ce jour est clos, il ne peut plus être modifié."
-    }
+    },
+    "switchLabel": "Mon suivi",
+    "summary": "Résumé",
+    "history": "Historique"
   },
   "quests": {
     "title": "Quêtes du jour",

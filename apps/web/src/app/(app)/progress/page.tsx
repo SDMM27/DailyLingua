@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PlacementEntryCard } from "@/components/placement/placement-entry-card";
 import { MilestonesSection } from "@/components/progress/milestones-section";
+import { SectionSwitch } from "@/components/ui/section-switch";
 import { QuestList } from "@/components/quests/quest-list";
 import { ImmersionSection } from "@/components/progress/immersion-section";
 import { getProgressLanguages } from "@/lib/progress-languages";
@@ -54,6 +55,13 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
 
   return (
     <div className="progress-page">
+      <div className="mb-5">
+        <SectionSwitch
+          label={t("switchLabel")}
+          current="/progress"
+          items={[{ href: "/progress", label: t("summary") }, { href: "/history", label: t("history") }]}
+        />
+      </div>
       <header className="mb-7 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
         <h1 className="font-display text-4xl font-semibold md:text-5xl">{t("title")}</h1>
         {languages.length > 1 ? (
