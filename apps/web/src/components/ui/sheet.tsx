@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE = "a[href], summary, button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
 /**
  * A modal sheet: rises from the bottom on a phone, a centred panel from 1024 px. `role="dialog"` with `aria-modal`;
@@ -31,7 +31,10 @@ export function Sheet({ labelledBy, onClose, children }: { labelledBy: string; o
       return;
     }
     if (event.key !== "Tab" || !panel.current) return;
-    const focusable = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    // Skip what is hidden, such as the content of a closed <details>: it cannot take the focus.
+    const focusable = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (element) => element.checkVisibility?.() ?? element.getClientRects().length > 0,
+    );
     const first = focusable[0];
     const last = focusable.at(-1);
     if (!first || !last) return;
