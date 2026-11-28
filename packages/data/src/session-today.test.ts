@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StoredSessionPlan } from "@dailylingua/schemas";
-import { insertSession, readLastSessionDay, readLastSpokenProductionAt, readQuotaUsage, readSessionOfDay, readTextCandidates, readTextWithItems } from "./session-today";
+import { insertSession, readLastSessionDay, readPlanningCards, readLastSpokenProductionAt, readQuotaUsage, readSessionOfDay, readTextCandidates, readTextWithItems } from "./session-today";
 import { tableFake } from "./table-fake";
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -145,5 +145,16 @@ describe("insertSession", () => {
     expect(row.id).toBe(ID(50));
     expect(row.plan).toEqual({ winner: true });
     expect(store.session).toHaveLength(1);
+  });
+});
+
+describe("readPlanningCards", () => {
+  it("leaves out the cards of a paused list and keeps those with no list or an active list", async () => {
+    const card = (id: string, list_id: string | null) => ({ id, user_id: ME, language: "it", kind: "word", state: "review", stability: 1, difficulty: 5, due_at: "2026-11-18T07:00:00+00:00", last_review_at: null, reps: 1, lapses: 0, front: id, back: "b", back_language: "fr", context: null, payload: {}, list_id, deleted_at: null });
+    const { client } = tableFake({
+      card_list: [{ id: ID(20), user_id: ME, language: "it", active: false }, { id: ID(21), user_id: ME, language: "it", active: true }],
+      card: [card(ID(30), null), card(ID(31), ID(20)), card(ID(32), ID(21))],
+    });
+    expect((await readPlanningCards(client, ME, "it")).map((c) => c.id)).toEqual([ID(30), ID(32)]);
   });
 });

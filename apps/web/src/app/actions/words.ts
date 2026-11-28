@@ -27,9 +27,13 @@ async function signedInClient() {
 }
 
 /** Back to the word list, on the list the learner was looking at (an id of a list, never a free path). */
-function wordsPath(list: FormDataEntryValue | null): string {
+function wordsPath(list: FormDataEntryValue | null, error?: SaveErrorKey): string {
   const id = z.uuid().safeParse(list);
-  return id.success ? `/library/words?list=${id.data}` : "/library/words";
+  const search = new URLSearchParams();
+  if (id.success) search.set("list", id.data);
+  if (error) search.set("error", error);
+  const query = search.toString();
+  return query === "" ? "/library/words" : `/library/words?${query}`;
 }
 
 /** Creates or edits a word from the sheet, then goes back to the list. */
@@ -67,12 +71,13 @@ export async function deleteWordAction(formData: FormData): Promise<void> {
     await deleteWord(client, id.data);
   } catch (error) {
     console.error("deleteWord failed", error);
+    redirect(wordsPath(formData.get("list"), saveErrorKey(error)));
   }
   revalidatePath("/library/words");
   redirect(wordsPath(formData.get("list")));
 }
 
-/** Pauses or resumes a list: its words leave or join the words to review. */
+/** Pauses or resumes a list: its words leave or join the words to review. A failure goes back to the list with `?error=`. */
 export async function setListStateAction(formData: FormData): Promise<void> {
   const parsed = listStateInputSchema.safeParse({ listId: formData.get("listId"), active: formData.get("active") === "true" });
   if (!parsed.success) return;
@@ -81,6 +86,7 @@ export async function setListStateAction(formData: FormData): Promise<void> {
     await setListActive(client, parsed.data.listId, parsed.data.active);
   } catch (error) {
     console.error("setListActive failed", error);
+    redirect(wordsPath(formData.get("list"), saveErrorKey(error)));
   }
   revalidatePath("/library/words");
 }

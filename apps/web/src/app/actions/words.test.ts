@@ -91,6 +91,11 @@ describe("deleteWordAction", () => {
     expect(deleteWord).toHaveBeenCalledWith(expect.anything(), WORD);
   });
 
+  it("goes back to the list with the error key when the database fails", async () => {
+    deleteWord.mockRejectedValue(new DataError("not_found"));
+    await expect(deleteWordAction(form({ id: WORD, list: LIST }))).rejects.toThrow(`NEXT_REDIRECT /library/words?list=${LIST}&error=notFound`);
+  });
+
   it("ignores an id that is not a uuid", async () => {
     await expect(deleteWordAction(form({ id: "x" }))).rejects.toThrow("NEXT_REDIRECT /library/words");
     expect(deleteWord).not.toHaveBeenCalled();
@@ -104,6 +109,11 @@ describe("setListStateAction", () => {
     expect(setListActive).toHaveBeenNthCalledWith(1, expect.anything(), LIST, false);
     expect(setListActive).toHaveBeenNthCalledWith(2, expect.anything(), LIST, true);
     expect(revalidatePath).toHaveBeenCalledWith("/library/words");
+  });
+
+  it("goes back to the list with the error key when the database fails", async () => {
+    setListActive.mockRejectedValue(new DataError("unknown"));
+    await expect(setListStateAction(form({ listId: LIST, active: "false", list: "all" }))).rejects.toThrow("NEXT_REDIRECT /library/words?error=generic");
   });
 
   it("ignores an id that is not a uuid", async () => {

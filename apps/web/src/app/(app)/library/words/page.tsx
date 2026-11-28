@@ -5,6 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { z } from "zod";
+import { FormMessage } from "@/components/ui/field";
 import { buttonClass } from "@/components/ui/button";
 import { ListTiles } from "@/components/words/list-tiles";
 import { ReviewHero } from "@/components/words/review-hero";
@@ -33,10 +34,11 @@ export default async function WordsPage({ searchParams }: PageProps<"/library/wo
   if (!language) redirect("/welcome");
 
   const params = await searchParams;
-  const [t, words, lists] = await Promise.all([getTranslations("words"), listWords(client, language), listWordLists(client, language)]);
+  const [t, te, words, lists] = await Promise.all([getTranslations("words"), getTranslations("errors"), listWords(client, language), listWordLists(client, language)]);
   const requested = first(params.list);
   const list = lists.some(({ id }) => id === requested) ? requested : "all";
   const query = first(params.q).trim();
+  const errorKey = z.enum(["generic", "unauthenticated", "invalid", "conflict", "notFound", "tooManyRequests"]).safeParse(first(params.error));
   const edit = first(params.edit);
   const editing = z.uuid().safeParse(edit).success ? words.find(({ id }) => id === edit) : undefined;
 
@@ -49,6 +51,7 @@ export default async function WordsPage({ searchParams }: PageProps<"/library/wo
   return (
     <div style={languageStyle(language)}>
       <h1 className="sr-only">{t("title")}</h1>
+      {errorKey.success && <div className="mb-4"><FormMessage kind="error">{te(errorKey.data)}</FormMessage></div>}
       <WordsHeader query={query} list={list} addHref={wordsHref({ list, edit: "new" })} />
       {words.length === 0 ? (
         <section className="space-y-4">
@@ -87,7 +90,9 @@ export default async function WordsPage({ searchParams }: PageProps<"/library/wo
         <WordSheet
           key={editing?.id ?? "new"}
           language={language}
-          lists={lists.filter(({ active }) => active).map(({ id, name }) => ({ id, name }))}
+          lists={lists
+            .filter(({ id, active }) => active || id === editing?.list_id || id === list)
+            .map(({ id, name }) => ({ id, name }))}
           initial={editing
             ? { id: editing.id, term: editing.front, translation: editing.back ?? "", example: editing.context ?? "", listId: editing.list_id ?? "" }
             : { term: first(params.term), translation: "", example: "", listId: list === "all" ? "" : list }}

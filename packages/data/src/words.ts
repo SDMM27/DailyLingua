@@ -35,10 +35,10 @@ export async function listWordLists(client: AppClient, language: string): Promis
     .eq("language", language).order("name").order("id"));
 }
 
-/** Words to review now: not suspended or known, due, and not in a paused list. */
+/** Words to review now, as the daily session counts them: already learned once (not `new`), due, not suspended or known, not in a paused list. */
 export function countDueWords(words: readonly WordRow[], lists: readonly WordList[], now: Date): number {
   const paused = new Set(lists.filter((list) => !list.active).map((list) => list.id));
-  return words.filter((word) => word.state !== "suspended" && word.state !== "known"
+  return words.filter((word) => word.state !== "new" && word.state !== "suspended" && word.state !== "known"
     && new Date(word.due_at) <= now && !(word.list_id && paused.has(word.list_id))).length;
 }
 

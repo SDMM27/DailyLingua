@@ -48,6 +48,7 @@ export async function ListTiles({ lists, selected, total, hrefFor }: {
                 <form action={setListStateAction}>
                   <input type="hidden" name="listId" value={list.id} />
                   <input type="hidden" name="active" value="true" />
+                  <input type="hidden" name="list" value={selected} />
                   <button type="submit" className="min-h-11 text-start text-sm font-semibold text-accent-strong">{t("resume")}</button>
                 </form>
               </div>
@@ -59,6 +60,7 @@ export async function ListTiles({ lists, selected, total, hrefFor }: {
         <form action={setListStateAction} className="mt-2">
           <input type="hidden" name="listId" value={current.id} />
           <input type="hidden" name="active" value="false" />
+          <input type="hidden" name="list" value={selected} />
           <button type="submit" className="min-h-11 text-sm font-semibold text-accent-strong">{t("pause")}</button>
         </form>
       )}

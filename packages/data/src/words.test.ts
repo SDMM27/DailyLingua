@@ -10,6 +10,7 @@ const lists: WordList[] = [{ id: "on", name: "On", active: true }, { id: "off", 
 describe("countDueWords", () => {
   it("counts the due words that are not suspended, known or in a paused list", () => {
     expect(countDueWords([
+      word({ state: "learning" }),
       word({}),
       word({ state: "relearning", list_id: "on" }),
       word({ state: "known" }),
@@ -17,6 +18,7 @@ describe("countDueWords", () => {
       word({ list_id: "off" }),
       word({ due_at: "2026-11-29T08:00:00Z" }),
     ], lists, now)).toBe(2);
+    expect(countDueWords([word({ state: "review", list_id: "off" })], lists, now)).toBe(0);
   });
 
   it("is zero with no word", () => {
