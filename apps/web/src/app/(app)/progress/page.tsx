@@ -83,6 +83,13 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
           day={overview.firstStudyDays.length + (overview.firstStudyDays.includes(today) ? 0 : 1)}
           words={wordsStep ? { current: wordsStep.current, target: wordsStep.target } : null} nextWords={nextWords}
           placement={!placementDone} />
+        {/* Time spent outside the app can be declared from day one: kept, folded under one quiet line. */}
+        <details className="mt-8 border-t border-line">
+          <summary className="flex min-h-12 cursor-pointer items-center text-sm text-muted">{t("immersionMore", { language: languageDisplayName(language, locale) })}</summary>
+          <ImmersionSection userId={user.id} language={language} today={today} oldestDay={oldestEditableImmersionDay(today)}
+            appMinutes={immersion.appMinutes} declaredMinutes={immersion.declaredMinutes} entries={immersion.entries}
+            xpEnabled={game.immersionXp.enabled} closedXp={closed.reduce((sum, day) => sum + day.xp, 0)} />
+        </details>
       </div>
     );
   }
