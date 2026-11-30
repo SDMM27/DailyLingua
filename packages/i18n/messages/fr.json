@@ -303,7 +303,6 @@
     "saveError": "Cet appareil n’a pas pu enregistrer ta progression. Réessaie.",
     "dayEnded": "Un nouveau jour d’étude a commencé. Retourne à Aujourd’hui pour charger la nouvelle séance.",
     "reopen": "Revoir le bilan",
-    "nothingDue": "Rien à réviser aujourd’hui.",
     "pauseTitle": "Séance en pause",
     "pauseBody": "Tu reprendras à l’étape {step}.",
     "continue": "Continuer",

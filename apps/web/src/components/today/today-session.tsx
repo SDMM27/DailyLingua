@@ -16,7 +16,7 @@ import { SessionPanel } from "./session-panel";
 import { SessionPrefetch } from "./session-prefetch";
 import { WritingFeedback } from "./writing-feedback";
 
-export function TodaySession({ language, timeZone, languageName, children, goal, detail, quests, unitCard, leadUnitCard, oralCard, roleplayAvailable, accentTolerance, animateSummary, prepareText }: {
+export function TodaySession({ language, timeZone, languageName, children, goal, detail, quests, unitCard, oralCard, roleplayAvailable, accentTolerance, animateSummary, prepareText }: {
   language: string;
   timeZone: string;
   languageName: string;
@@ -26,8 +26,6 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
   /** The way into the beginner path, shown under the session of the day. */
   quests?: ReactNode;
   unitCard?: ReactNode;
-  /** The same way into the path, with the primary action: shown first, instead of the session, when the session is empty. */
-  leadUnitCard?: ReactNode;
   /** « À voix haute », under the way into the path, when the language has sentences to say. */
   oralCard?: ReactNode;
   roleplayAvailable?: boolean;
@@ -110,8 +108,6 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
   }
 
   const current = packet && progress ? sessionScreens(packet).find((screen) => screen.key === progress.position) : undefined;
-  // A beginner with nothing learned yet gets a session with no text, no exercise and no card to review: never offer it.
-  const empty = packet !== null && !packet.text && packet.items.length === 0 && packet.cards.length === 0;
   const finished = packet?.session.status === "completed" || progress?.position === "closed";
   const action = finished ? t("reopen")
     : current ? today("session.resume", { current: stepNumber(current.step), total: 6 })
@@ -130,7 +126,7 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
       ) : (
         <>
           {children}
-          {empty && leadUnitCard ? <div className="mt-5">{leadUnitCard}</div> : <article aria-labelledby="today-language" className="mt-10 space-y-5 rounded-card border border-line bg-surface p-6">
+          <article aria-labelledby="today-language" className="mt-10 space-y-5 rounded-card border border-line bg-surface p-6">
             <div className="flex items-center gap-4">
               {goal}
               <div className="min-w-0">
@@ -145,9 +141,7 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
             </div>
             {packet?.text?.generationReviewed && <p className="text-sm text-muted">{t("generatedText")}</p>}
             {!online && <p className="meta" role="status">{t("offline")}</p>}
-            {packet && empty ? (
-              <p className="text-muted">{t("nothingDue")}</p>
-            ) : packet ? (
+            {packet ? (
               <>
                 {cached && <p className="text-sm text-muted">{t("readyOffline")}</p>}
                 <Button disabled={starting || !sync} onClick={() => { void begin(); }}>{action}</Button>
@@ -163,11 +157,11 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
               </>
             ) : <p className="text-muted" role="status">{common("loading")}</p>}
             {saveError && <FormMessage kind="error">{t("saveError")}</FormMessage>}
-          </article>}
+          </article>
           {quests}
-          {!(empty && leadUnitCard) && unitCard}
+          {unitCard}
           {oralCard}
-          {roleplayAvailable && finished && !empty && online && (
+          {roleplayAvailable && finished && online && (
             <Link href="/roleplay" className="mt-4 inline-flex min-h-11 items-center text-accent-strong">{roleplay("open")}</Link>
           )}
           <div className="mt-5 empty:hidden">{sync && <WritingFeedback sync={sync} language={language} />}</div>
