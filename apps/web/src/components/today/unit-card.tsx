@@ -11,8 +11,10 @@ import type { UnitProgressView } from "@/lib/units/progress";
  * The way into the beginner path, below the session of the day: the next lesson of the first unit not passed, or the
  * start of the path. A plain card, one action.
  */
-export async function UnitCard({ unit, progress, language, locale }: {
+export async function UnitCard({ unit, progress, language, locale, lead = false }: {
   unit: Unit;
+  /** The card is the first thing to do today (nothing to review yet): its action is the primary one. */
+  lead?: boolean;
   progress: UnitProgressView | null;
   language: string;
   locale: string;
@@ -28,7 +30,7 @@ export async function UnitCard({ unit, progress, language, locale }: {
       <p className="meta text-lang">{t("meta", { language: languageDisplayName(language, locale) })}</p>
       <h2 id="unit-card-title" className="sd-display text-2xl" lang={explanation}>{unit.title[explanation]}</h2>
       <p className="text-sm text-muted">{bilan ? assessment("questions", { count: unit.test.itemIds.length }) : t("lessons", { minutes: unit.minutes })}</p>
-      <Link href={`/parcours/${language}/${unit.id}`} className={`${buttonClass("secondary")} w-full`}>
+      <Link href={`/parcours/${language}/${unit.id}`} className={`${buttonClass(lead ? "primary" : "secondary")} w-full`}>
         {bilan ? assessment("start") : started ? t("continue", { lesson: currentLessonNumber(unit, progress) }) : t("start")}
       </Link>
       <Link href={`/parcours/${language}`} className="flex min-h-11 items-center justify-center font-semibold text-accent-strong">{t("map")}</Link>

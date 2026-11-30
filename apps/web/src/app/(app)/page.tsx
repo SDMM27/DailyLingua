@@ -83,6 +83,12 @@ export default async function TodayPage() {
           {todo && <UnitCard unit={todo.unit} progress={todo.progress} language={enrollment.language} locale={locale} />}
         </>
       )}
+      leadUnitCard={todo && (
+        <>
+          <WarmupCard warmups={warmups} language={enrollment.language} locale={locale} />
+          <UnitCard unit={todo.unit} progress={todo.progress} language={enrollment.language} locale={locale} lead />
+        </>
+      )}
       oralCard={oralCount > 0 && <OralCard language={enrollment.language} locale={locale} count={oralCount} />}
       roleplayAvailable={!user.isGuest}
       detail={streak && streak.current > 0 && (
