@@ -5,7 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PlacementFlow } from "./placement-flow";
+import { PlacementFlow, type PlacementSkillLevel } from "./placement-flow";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -27,10 +27,10 @@ const items: PlacementItem[] = cefrLevels.flatMap((level, l) =>
     };
   }));
 
-function flow(startLevel: CefrLevel = "A2") {
+function flow(startLevel: CefrLevel = "A2", levels: PlacementSkillLevel[] = []) {
   return render(
     <NextIntlClientProvider locale="fr" messages={messages}>
-      <PlacementFlow userId={USER} language="it" languageName="italien" startLevel={startLevel} items={items} doneHref="/parcours/it" />
+      <PlacementFlow userId={USER} language="it" languageName="italien" startLevel={startLevel} items={items} doneHref="/parcours/it" levels={levels} />
     </NextIntlClientProvider>,
   );
 }
@@ -80,6 +80,16 @@ describe("the placement test, entry and questions", { timeout: 20_000 }, () => {
     expect(screen.getByText("Question 1 · Grammaire")).toBeTruthy();
     expect(screen.getByRole("radiogroup")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Valider" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows on the entry screen the levels already known, as the progress page does", () => {
+    flow("A2", [
+      { skill: "reading", level: "B1", source: "placement" },
+      { skill: "listening", level: "A2", source: "legacy" },
+    ]);
+    expect(screen.getByText("B1 · Test de niveau")).toBeTruthy();
+    expect(screen.getByText("A2 · Repris de l’ancienne app")).toBeTruthy();
+    expect(screen.getAllByText("Non mesuré")).toHaveLength(2);
   });
 
   it("leaves for the progress page with Pas maintenant, without a request", async () => {

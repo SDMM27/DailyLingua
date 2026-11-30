@@ -910,11 +910,11 @@
       "listen_mcq": "Listen, then choose",
       "cloze": "Complete the sentence",
       "type": "Write the answer",
-      "match": "Match each sentence with its translation"
+      "match": "Match each item with its counterpart"
     },
     "match": {
-      "left": "Sentences",
-      "right": "Translations",
+      "left": "Items",
+      "right": "Counterparts",
       "paired": "{left} paired with {right}",
       "reset": "Undo the pairings"
     }

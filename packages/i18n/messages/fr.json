@@ -910,11 +910,11 @@
       "listen_mcq": "Écoute, puis choisis",
       "cloze": "Complète la phrase",
       "type": "Écris la réponse",
-      "match": "Associe chaque phrase à sa traduction"
+      "match": "Associe chaque élément à sa correspondance"
     },
     "match": {
-      "left": "Phrases",
-      "right": "Traductions",
+      "left": "Éléments",
+      "right": "Correspondances",
       "paired": "{left} associé à {right}",
       "reset": "Défaire les associations"
     }

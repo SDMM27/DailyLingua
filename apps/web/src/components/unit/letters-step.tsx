@@ -59,9 +59,16 @@ export function LettersStep({ unit, locale, onFinished }: { unit: ScriptUnit; lo
       </ShellBody>
       <ShellFooter>
         <Button onClick={last ? onFinished : () => setIndex(index + 1)}>{last ? actions("continue") : t("next")}</Button>
-        {index > 0 && (
-          <Button variant="ghost" className="mt-1 w-full" onClick={() => setIndex(index - 1)}>{t("previous")}</Button>
-        )}
+        {/* Always laid out, hidden on the first letter: the main button stays under the thumb from one letter to the next. */}
+        <Button
+          variant="ghost"
+          className={`mt-1 w-full ${index === 0 ? "invisible" : ""}`}
+          onClick={() => setIndex(index - 1)}
+          disabled={index === 0}
+          aria-hidden={index === 0 || undefined}
+        >
+          {t("previous")}
+        </Button>
       </ShellFooter>
     </>
   );
