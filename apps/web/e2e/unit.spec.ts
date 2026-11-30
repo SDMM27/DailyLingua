@@ -21,8 +21,8 @@ test.describe("unit player", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signUpAndInstall(page, email);
 
-    // Today: the way into the path, below the session of the day.
-    await expect(page.getByRole("heading", { level: 2, name: "Saluer et se présenter" })).toBeVisible();
+    // Today: the path of the unit, with the fixed action to start it.
+    await expect(page.getByText(/^Parcours · italien · Saluer et se présenter/i)).toBeVisible();
     await page.getByRole("link", { name: "Commencer le parcours" }).click();
     await expect(page).toHaveURL(/\/parcours\/it\/it-a1-01-saluer$/);
     await expect(page.getByRole("heading", { level: 1, name: "Saluer et se présenter" })).toBeVisible();

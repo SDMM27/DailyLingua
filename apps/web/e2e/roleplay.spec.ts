@@ -85,7 +85,7 @@ test("plays by keyboard and voice, then reports only confirmed XP", async ({ pag
       return route.fulfill({ json: { rejected: [] } });
     });
 
-    await page.getByRole("article", { name: "À voix haute" }).getByRole("link", { name: "Ouvrir" }).click();
+    await page.getByRole("link", { name: "À voix haute", exact: true }).click();
     await page.getByRole("link", { name: "Ouvrir le jeu de rôle" }).click();
     await page.getByRole("button", { name: /Commander au café/ }).click();
     await expect(page.getByText("8 tours au plus")).toBeVisible();
