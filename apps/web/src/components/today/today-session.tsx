@@ -12,23 +12,35 @@ import { FormMessage } from "@/components/ui/field";
 import type { LocalSessionProgress } from "@/lib/offline/indexeddb-queue";
 import { useOnlineStatus } from "@/lib/offline/online-status";
 import { sessionScreens, stepNumber } from "@/lib/session-packet/session-flow";
+import { nextAction, type SessionState } from "@/lib/today/next-action";
+import type { TodayPathModel } from "@/lib/today/path-model";
+import { languageStyle } from "@/lib/units/language-style";
 import { SessionPanel } from "./session-panel";
 import { SessionPrefetch } from "./session-prefetch";
+import { TodayAction } from "./today-action";
+import { TodayPath } from "./today-path";
 import { WritingFeedback } from "./writing-feedback";
 
-export function TodaySession({ language, timeZone, languageName, children, goal, detail, quests, unitCard, leadUnitCard, oralCard, roleplayAvailable, accentTolerance, animateSummary, prepareText }: {
+const QUIET = "inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4";
+
+export function TodaySession({ language, timeZone, languageName, children, goal, goalMet = false, detail, quests, path, oralLink, unitCard, oralCard, roleplayAvailable, accentTolerance, animateSummary, prepareText }: {
   language: string;
   timeZone: string;
   languageName: string;
   children: ReactNode;
   goal: ReactNode;
+  /** The daily goal is reached: the lesson of the path is then optional. */
+  goalMet?: boolean;
   detail: ReactNode;
-  /** The way into the beginner path, shown under the session of the day. */
+  /** The quests of the day, behind a quiet link. */
   quests?: ReactNode;
+  /** The path of today (a learner on the beginner path); without it the screen is the session of the day alone. */
+  path?: TodayPathModel | null;
+  /** « À voix haute » as a quiet link of the path. */
+  oralLink?: boolean;
+  /** Without a path: the warm-up card, under the session. */
   unitCard?: ReactNode;
-  /** The same way into the path, with the primary action: shown first, instead of the session, when the session is empty. */
-  leadUnitCard?: ReactNode;
-  /** « À voix haute », under the way into the path, when the language has sentences to say. */
+  /** Without a path: « À voix haute », under the session, when the language has sentences to say. */
   oralCard?: ReactNode;
   roleplayAvailable?: boolean;
   accentTolerance: "strict" | "lenient";
@@ -40,6 +52,7 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
   const common = useTranslations("common");
   const reader = useTranslations("reader");
   const roleplay = useTranslations("roleplay");
+  const questsText = useTranslations("quests");
   const locale = useLocale();
   const sync = useEventSync();
   const router = useRouter();
@@ -117,6 +130,20 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
     : current ? today("session.resume", { current: stepNumber(current.step), total: 6 })
       : today("session.start");
 
+  const retrySession = () => { setUnavailable(false); setRetry((value) => value + 1); };
+  const reviews = packet ? sessionScreens(packet).filter((screen) => screen.kind === "card").length : 0;
+  const sessionState: SessionState = unavailable ? "unavailable" : !packet ? "loading" : finished ? "finished" : empty ? "empty" : current ? "resume" : "ready";
+  const next = path ? nextAction({
+    reviewsDue: reviews,
+    sessionHasText: Boolean(packet?.text),
+    lesson: path.bilan ? null : { href: path.unitHref, number: path.currentLesson, started: path.started },
+    bilan: path.bilan ? { href: path.unitHref } : null,
+    sessionState,
+    warmups: path.warmup?.count ?? 0,
+    warmupHref: path.warmup?.href ?? null,
+    goalMet,
+  }) : null;
+
   return (
     <>
       <SessionPrefetch language={language} timeZone={timeZone} retry={retry} prepareText={prepareText} offlineLocale={locale} onPacket={receive} onUnavailable={missing} />
@@ -130,7 +157,50 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
       ) : (
         <>
           {children}
-          {empty && leadUnitCard ? <div className="mt-5">{leadUnitCard}</div> : <article aria-labelledby="today-language" className="mt-10 space-y-5 rounded-card border border-line bg-surface p-6">
+          {path && next ? (
+            <div style={languageStyle(language)} className="pb-28">
+              <div className="mt-6 flex items-center justify-between gap-4">
+                <p aria-hidden="true" className="sd-display min-w-0 text-3xl">{today("title")}</p>
+                {goal}
+              </div>
+              <p className="meta mt-2 break-words">{today("unit.meta", { language: languageName, unit: path.unitTitle })}</p>
+              {!online && <p className="meta mt-1" role="status">{t("offline")}</p>}
+              {online && cached && <p className="meta mt-1">{t("readyOffline")}</p>}
+              {next.kind === "done" && (
+                <div className="mt-5 rounded-card bg-success-soft p-5 text-success">
+                  <p className="sd-display text-xl">{today("done.title")}</p>
+                  <p className="mt-1">{today("done.body")}</p>
+                </div>
+              )}
+              <TodayPath
+                model={path}
+                session={{ state: sessionState, reviews, hasText: Boolean(packet?.text), minutes: packet?.session.format ?? null }}
+                action={next}
+                online={online}
+                onRetry={retrySession}
+              />
+              {saveError && <FormMessage kind="error">{t("saveError")}</FormMessage>}
+              <nav aria-label={today("path.quietLabel")} className="mt-8 flex flex-wrap gap-x-5 border-t border-line pt-3">
+                {quests && (
+                  <details className="w-full">
+                    <summary className={`${QUIET} cursor-pointer`}>{questsText("title")}</summary>
+                    {quests}
+                  </details>
+                )}
+                {oralLink && <Link href="/oral" className={QUIET}>{today("path.oral")}</Link>}
+                {roleplayAvailable && finished && !empty && online && <Link href="/roleplay" className={QUIET}>{roleplay("open")}</Link>}
+                {online && <Link href="/history" className={QUIET}>{today("historyLink")}</Link>}
+                <Link href={`/parcours/${language}`} className={QUIET}>{today("unit.map")}</Link>
+                {online && packet?.text && <Link href={`/library/${packet.text.id}`} className={QUIET}>{today("path.readText")}</Link>}
+                {finished && packet && <button type="button" disabled={starting || !sync} onClick={() => { void begin(); }} className={QUIET}>{t("reopen")}</button>}
+              </nav>
+              <div className="mt-5 empty:hidden">{sync && <WritingFeedback sync={sync} language={language} />}</div>
+              {detail}
+              <TodayAction action={next} resumeStep={current ? stepNumber(current.step) : null} busy={starting || !sync} onStart={() => { void begin(); }} />
+            </div>
+          ) : (
+            <>
+          <article aria-labelledby="today-language" className="mt-10 space-y-5 rounded-card border border-line bg-surface p-6">
             <div className="flex items-center gap-4">
               {goal}
               <div className="min-w-0">
@@ -159,19 +229,21 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
             ) : unavailable ? (
               <>
                 <p className="text-muted">{t(online ? "loadError" : "offlineMissing")}</p>
-                {online && <Button variant="secondary" onClick={() => { setUnavailable(false); setRetry((value) => value + 1); }}>{t("retry")}</Button>}
+                {online && <Button variant="secondary" onClick={retrySession}>{t("retry")}</Button>}
               </>
             ) : <p className="text-muted" role="status">{common("loading")}</p>}
             {saveError && <FormMessage kind="error">{t("saveError")}</FormMessage>}
-          </article>}
+          </article>
           {quests}
-          {!(empty && leadUnitCard) && unitCard}
+          {unitCard}
           {oralCard}
           {roleplayAvailable && finished && !empty && online && (
             <Link href="/roleplay" className="mt-4 inline-flex min-h-11 items-center text-accent-strong">{roleplay("open")}</Link>
           )}
           <div className="mt-5 empty:hidden">{sync && <WritingFeedback sync={sync} language={language} />}</div>
           {detail}
+            </>
+          )}
         </>
       )}
     </>
