@@ -278,7 +278,7 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
       {warning}
       {showInfo ? (
         unit.kind === "script" ? (
-          <ScriptInfo unit={unit} step={current.step} locale={locale} onFinished={afterInfo} />
+          <ScriptInfo unit={unit} step={current.step} locale={locale} animate={animate} onFinished={afterInfo} />
         ) : unit.kind !== "situation" ? null : current.step === "dialogue" ? (
           <DialogueStep key="dialogue" language={language} locale={locale} dialogue={unit.dialogue} prefs={prefs} onPrefs={setPrefs} onProgress={setShare} onPosition={onLine} onFinished={afterInfo} />
         ) : current.step === "key_phrases" ? (

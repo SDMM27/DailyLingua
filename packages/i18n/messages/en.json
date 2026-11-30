@@ -647,7 +647,10 @@
     "next": "Next letter",
     "wordsIntro": "Read each word out loud, then tap it to see how it reads and what it means.",
     "wordToggle": "{word}: show the reading and the meaning",
-    "listenWord": "Listen to {word}"
+    "listenWord": "Listen to {word}",
+    "wordUnderstood": "Got it",
+    "wordsProgress": "{done} / {total} words read",
+    "wordsAllRead": "All words read!"
   },
   "unitSheet": {
     "meta": "Unit {number} · about {minutes} min",

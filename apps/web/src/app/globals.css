@@ -194,6 +194,13 @@
   to { opacity: 1; transform: none; }
 }
 
+@keyframes card-celebrate {
+  0% { transform: scale(1); }
+  30% { transform: scale(0.95); }
+  65% { transform: scale(1.04); }
+  100% { transform: none; }
+}
+
 @keyframes tick-draw {
   from { stroke-dashoffset: 24; }
   to { stroke-dashoffset: 0; }
@@ -226,6 +233,11 @@
   animation: pop-in var(--motion-slow) var(--ease-spring) var(--d, 0ms) both;
 }
 
+/* A card the learner just got right: a quick squash and bounce, once. */
+@utility m-celebrate {
+  animation: card-celebrate var(--motion-slow) var(--ease-spring) both;
+}
+
 @utility m-tick {
   stroke-dasharray: 24;
   animation: tick-draw var(--motion-fast) var(--ease-out) var(--d, 120ms) both;
@@ -240,6 +252,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .m-celebrate {
+    animation: none;
+  }
   .m-reveal, .m-pop, .m-digit-in {
     animation: reveal-fade 120ms linear var(--d, 0ms) both;
   }
