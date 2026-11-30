@@ -6,8 +6,8 @@ import { buttonClass } from "@/components/ui/button";
 import type { NextAction } from "@/lib/today/next-action";
 
 /**
- * The one action of Today, fixed above the tab bar (or at the foot of the column from 1024 px, clear of the side bar).
- * The label follows `nextAction`; the session actions are disabled while it opens or when the device cannot sync.
+ * The one action of Today, under the stop it leads to (or under the "done" banner). The label follows `nextAction`;
+ * the session actions are disabled while it opens or when the device cannot sync.
  */
 export function TodayAction({ action, resumeStep, busy, onStart }: {
   action: NextAction;
@@ -59,18 +59,14 @@ export function TodayAction({ action, resumeStep, busy, onStart }: {
       break;
   }
 
-  const className = `${buttonClass(primary ? "primary" : "secondary")} min-h-14 w-full ${primary ? "" : "bg-surface"}`;
+  const className = `${buttonClass(primary ? "primary" : "secondary")} w-full sm:w-auto sm:min-w-64 ${primary ? "" : "bg-surface"}`;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] z-10 bg-gradient-to-t from-bg from-65% to-transparent pt-6 lg:bottom-0 lg:start-56 lg:pb-[env(safe-area-inset-bottom)]">
-      <div className="pointer-events-auto mx-auto max-w-md px-5 pb-3 lg:max-w-2xl lg:px-8">
-        <div aria-live="polite">
-          {href ? (
-            <Link href={href} className={className}>{label}</Link>
-          ) : (
-            <button type="button" className={className} disabled={action.kind === "loading" || (start && busy)} onClick={onStart}>{label}</button>
-          )}
-        </div>
-      </div>
+    <div aria-live="polite" className="mt-3">
+      {href ? (
+        <Link href={href} className={className}>{label}</Link>
+      ) : (
+        <button type="button" className={className} disabled={action.kind === "loading" || (start && busy)} onClick={onStart}>{label}</button>
+      )}
     </div>
   );
 }

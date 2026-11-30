@@ -90,7 +90,7 @@ export default async function TodayPage() {
       prepareText={gradedTextGenerationEnabled()}
       goal={settings.ring.enabled && <GoalRing current={progress.xp} target={dailyGoalXp(settings.ring.tier)} showValue={settings.xpVisible} compact={path !== null} />}
       goalMet={settings.ring.enabled && progress.xp >= dailyGoalXp(settings.ring.tier)}
-      quests={settings.quests.enabled && <QuestList userId={user.id} period="day" />}
+      quests={settings.quests.enabled && <QuestList userId={user.id} period="day" embedded={path !== null} />}
       path={path}
       oralLink={path !== null && oralCount > 0}
       unitCard={path === null && warmups.length > 0 && <WarmupCard warmups={warmups} language={enrollment.language} locale={locale} />}

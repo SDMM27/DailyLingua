@@ -2,16 +2,6 @@
 @import "@sdmm/design/css/all-dailylingua.css";
 @import "@sdmm/design/tailwind/v4.css";
 
-/* Height of the bottom tab bar (its 3.5rem links; the safe area comes on top), 0 from 1024 px where it is a side bar. */
-:root {
-  --tabbar-h: 3.5rem;
-}
-@media (min-width: 1024px) {
-  :root {
-    --tabbar-h: 0px;
-  }
-}
-
 /*
  * Only the tokens of the design system (--sd-*, and the Tailwind names it generates: bg-bg,
  * text-ink, border-line, bg-accent…). The three families come from next/font (self-hosted); they
