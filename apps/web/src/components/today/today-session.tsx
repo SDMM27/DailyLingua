@@ -30,7 +30,7 @@ function MoreRow({ title, hint }: { title: string; hint: string }) {
         <span className="block font-semibold">{title}</span>
         <span className="block text-sm text-muted">{hint}</span>
       </span>
-      <span aria-hidden="true" className="text-xl text-muted rtl:-scale-x-100">›</span>
+      <span aria-hidden="true" className="text-xl text-muted transition-transform group-open:rotate-90 rtl:-scale-x-100">›</span>
     </>
   );
 }

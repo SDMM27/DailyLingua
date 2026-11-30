@@ -11,7 +11,8 @@ import { RerollButton } from "./reroll-button";
  * The list is loaded when the page opens (`GET /api/quests` creates and settles the quests); nothing shows while it loads,
  * when the switch is off, or when the request fails. A "Change" link sits on one unfinished quest of the day while the reroll is free.
  */
-export function QuestList({ userId, period }: { userId: string; period: "day" | "week" }) {
+/** `embedded`: inside a row that already names the quests (Today), so the heading is only for screen readers. */
+export function QuestList({ userId, period, embedded = false }: { userId: string; period: "day" | "week"; embedded?: boolean }) {
   const t = useTranslations("quests");
   const [overview, setOverview] = useState<QuestOverview | null>(null);
   const [reload, setReload] = useState(0);
@@ -30,8 +31,8 @@ export function QuestList({ userId, period }: { userId: string; period: "day" | 
   const rerollable = period === "day" && overview?.canReroll ? quests.find((quest) => !quest.done) : undefined;
   const headingId = `quests-${period}`;
   return (
-    <section aria-labelledby={headingId} className="mt-8" data-testid={`quests-${period}`}>
-      <h2 id={headingId} className="meta">{t(period === "day" ? "title" : "weekTitle")}</h2>
+    <section aria-labelledby={headingId} className={embedded ? undefined : "mt-8"} data-testid={`quests-${period}`}>
+      <h2 id={headingId} className={embedded ? "sr-only" : "meta"}>{t(period === "day" ? "title" : "weekTitle")}</h2>
       <ul className="mt-2 divide-y divide-line">
         {quests.map((quest) => {
           const label = t(`items.${quest.questId}` as "items.read_2");
