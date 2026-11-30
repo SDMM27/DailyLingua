@@ -75,3 +75,12 @@ Recette (dès que les écrans existent) : un compte repris et un compte neuf, à
 1. ~~Sauvegarde de production pour R1~~ (faite le 2026-11-28, copie supprimée).
 2. ~~Maquettes des trois écrans manquants~~ (direction B).
 3. Recette sur l'aperçu (M4), puis M3, la bascule M5 et, 90 jours après, M6 : chacune sur accord.
+
+## 7. Après la recette : langues de l'interface
+
+Décision du propriétaire (2026-11-30). L'interface n'existe qu'en français et en anglais ; la langue maternelle choisie à l'installation sert aux explications et aux traductions, pas à l'interface.
+
+1. Une fois la recette (M4) faite, ajouter l'espagnol, l'italien et le russe (environ 1 100 textes par langue, un fichier `packages/i18n/messages/xx.json` chacun).
+2. Avant ces langues, le circuit qui garde l'entretien bon marché : traduction par IA des seuls textes manquants, au moins une relecture IA par langue, contrôle en CI des textes absents, anglais par défaut.
+3. Les langues suivantes à la demande, selon les langues maternelles des utilisateurs réels, plutôt que toutes d'un coup.
+4. Petite correction de l'installation, utile dès maintenant : langue maternelle présélectionnée d'après le navigateur, aide qui précise que l'interface reste en français ou en anglais.
