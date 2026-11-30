@@ -122,7 +122,8 @@ export function TodayPath({ model, languageName, session, action, actionButton, 
           {following.map((station) => <StationItem key={station.key} station={station} current={false} />)}
         </ol>
       )}
-      <div className="mt-6">
+      {/* Centred like the captions under it: from 640 px the action button no longer fills the width. */}
+      <div className="mt-6 text-center">
         {action.kind === "none" && online && session.state === "unavailable"
           ? <button type="button" onClick={onRetry} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-muted px-5 font-semibold">{tSession("retry")}</button>
           : actionButton}
