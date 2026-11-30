@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { oralSentences } from "@dailylingua/content";
 import { learningDay, formatLongDate, languageDisplayName, resolveGameSettings } from "@dailylingua/core";
-import { DataError, getLearningProgress, getProfile, listEnrollments, listSkillEstimates } from "@dailylingua/data";
+import { DataError, getLearningProgress, getProfile, listEnrollments } from "@dailylingua/data";
 import { gameSettingsSchema } from "@dailylingua/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
@@ -17,7 +17,7 @@ import { gradedTextGenerationEnabled } from "@/lib/graded-text/server";
 import { unitDraftsAllowed } from "@/lib/ingest/ingest-events";
 import { buildTodayPath } from "@/lib/today/path-model";
 import { ORAL_DICTATION_COUNT, ORAL_SENTENCE_COUNT } from "@/lib/oral/select-oral";
-import { getRequestClient, getSessionProfile, getSessionUser } from "@/lib/session";
+import { getRequestClient, getSessionEnrollments, getSessionProfile, getSessionSkillEstimates, getSessionUser } from "@/lib/session";
 import { hasPath } from "@/lib/units/path";
 import { nextUnitToDo } from "@/lib/units/today";
 import { visibleUnitsFor } from "@/lib/units/visibility";
@@ -37,11 +37,12 @@ export default async function TodayPage() {
   const client = await getRequestClient();
   let profile, enrollments;
   try {
-    profile = await getSessionProfile();
+    // Read together (the layout reads the enrollments too: one query for both).
+    [profile, enrollments] = await Promise.all([getSessionProfile(), getSessionEnrollments()]);
     // Someone who stays signed in never goes through sign-in again: until their first write here, refresh the copy of
-    // their old-app data (at most once an hour), then read the profile again. A failure never blocks the page.
-    if (profile && (await refreshLegacyDataIfStale(client, profile))) profile = await getProfile(client);
-    enrollments = await listEnrollments(client);
+    // their old-app data (at most once an hour), then read the profile and the enrollments again. A failure never
+    // blocks the page.
+    if (profile && (await refreshLegacyDataIfStale(client, profile))) [profile, enrollments] = await Promise.all([getProfile(client), listEnrollments(client)]);
   } catch (error) {
     if (error instanceof DataError && error.code === "unauthenticated") redirect("/sign-in");
     throw error;
@@ -50,15 +51,16 @@ export default async function TodayPage() {
   if (!profile || !enrollment) redirect("/welcome");
 
   const day = learningDay(new Date(), profile.timeZone);
-  const [locale, tCommon, t, tSession, progress] = await Promise.all([
+  // Beginners (A0 to A2) with a unit they may open get the way into the path below the session: the estimates are read
+  // with the rest (the layout reads them too, for the tab bar).
+  const [locale, tCommon, t, tSession, progress, estimates] = await Promise.all([
     getLocale(), getTranslations("common"), getTranslations("today"), getTranslations("dailySession"), getLearningProgress(client, day),
+    getSessionSkillEstimates(enrollment.language).catch(() => []),
   ]);
   const date = formatLongDate(day, locale);
   const settings = resolveGameSettings(gameSettingsSchema.safeParse(profile.gameSettings).data, enrollment.dailyMinutes);
   const streak = settings.streak.enabled ? progress.streak : null;
-  // Beginners (A0 to A2) with a unit they may open get the way into the path below the session, and the warm-up of
-  // yesterday's missed sentences when there is one.
-  const estimates = await listSkillEstimates(client, enrollment.language).catch(() => []);
+  // On the path: the next unit, and the warm-up of yesterday's missed sentences when there is one.
   const visibleUnits = visibleUnitsFor(enrollment.language);
   const onPath = hasPath(estimates, visibleUnits);
   const [todo, warmups] = onPath
