@@ -241,11 +241,29 @@
       "startLevel": "Starting level: {level}",
       "soon": "Sessions are coming soon"
     },
+    "path": {
+      "label": "Your path for today",
+      "lesson": "Lesson {number}",
+      "lessonMeta": "About {minutes} min",
+      "lessonDone": "Done",
+      "optional": "Optional today",
+      "bilan": "Unit check",
+      "reviewMeta": "{count, plural, one {# card} other {# cards}}",
+      "reviewAction": "Review · {count, plural, one {# card} other {# cards}}",
+      "sessionLocked": "Opens after lesson 1",
+      "further": "Go further · lesson {number}",
+      "oral": "Out loud",
+      "readText": "Read today’s text",
+      "quietLabel": "Other activities"
+    },
+    "done": {
+      "title": "All done for today",
+      "body": "Your ring is closed. Come back tomorrow."
+    },
     "unit": {
-      "meta": "Path · {language}",
+      "meta": "Path · {language} · {unit}",
       "continue": "Continue · lesson {lesson}",
       "start": "Start the path",
-      "lessons": "Three lessons, about {minutes} min.",
       "map": "See the path"
     },
     "historyLink": "My history"
@@ -303,6 +321,7 @@
     "saveError": "This device couldn’t save your progress. Try again.",
     "dayEnded": "A new learning day has started. Go back to Today to load the new session.",
     "reopen": "View wrap-up",
+    "nothingDue": "Nothing to review today.",
     "pauseTitle": "Session paused",
     "pauseBody": "You’ll pick up at {step}.",
     "continue": "Continue",

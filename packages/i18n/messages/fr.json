@@ -241,11 +241,29 @@
       "startLevel": "Niveau de départ : {level}",
       "soon": "Les séances arrivent bientôt"
     },
+    "path": {
+      "label": "Ton parcours du jour",
+      "lesson": "Leçon {number}",
+      "lessonMeta": "Environ {minutes} min",
+      "lessonDone": "Terminée",
+      "optional": "Facultative aujourd’hui",
+      "bilan": "Bilan de l’unité",
+      "reviewMeta": "{count, plural, one {# carte} other {# cartes}}",
+      "reviewAction": "Réviser · {count, plural, one {# carte} other {# cartes}}",
+      "sessionLocked": "S’ouvre après la leçon 1",
+      "further": "Aller plus loin · leçon {number}",
+      "oral": "À voix haute",
+      "readText": "Lire le texte du jour",
+      "quietLabel": "Autres activités"
+    },
+    "done": {
+      "title": "Tout est fait pour aujourd’hui",
+      "body": "Ton anneau est fermé. Reviens demain."
+    },
     "unit": {
-      "meta": "Parcours · {language}",
+      "meta": "Parcours · {language} · {unit}",
       "continue": "Continuer · leçon {lesson}",
       "start": "Commencer le parcours",
-      "lessons": "Trois leçons, environ {minutes} min.",
       "map": "Voir le parcours"
     },
     "historyLink": "Mon historique"
@@ -303,6 +321,7 @@
     "saveError": "Cet appareil n’a pas pu enregistrer ta progression. Réessaie.",
     "dayEnded": "Un nouveau jour d’étude a commencé. Retourne à Aujourd’hui pour charger la nouvelle séance.",
     "reopen": "Revoir le bilan",
+    "nothingDue": "Rien à réviser aujourd’hui.",
     "pauseTitle": "Séance en pause",
     "pauseBody": "Tu reprendras à l’étape {step}.",
     "continue": "Continuer",
