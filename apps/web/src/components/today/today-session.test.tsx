@@ -80,6 +80,22 @@ describe("TodaySession as a path", () => {
     expect(await screen.findByRole("button", { name: "Commencer la séance" })).toBeTruthy();
   });
 
+  it("keeps the session reachable while a lesson comes first, with the ring off", async () => {
+    packet = makePacket({ text: { id: "t1", title: "Un texte" } as SessionPacket["text"] });
+    show({ goalMet: false });
+    expect(await screen.findByRole("link", { name: "Commencer le parcours" })).toBeTruthy();
+    const quiet = screen.getByRole("button", { name: "Commencer la séance" });
+    expect((quiet as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText("Un texte")).toBeTruthy();
+  });
+
+  it("leads with the reviews when they are due, the lesson staying reachable", async () => {
+    packet = makePacket({ cards: [{ id: "c1", state: "review", dueAt: "2026-11-30T06:00:00.000Z" }] as unknown as SessionPacket["cards"] });
+    show();
+    expect(await screen.findByRole("button", { name: "Réviser · 1 carte" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Leçon 1/ }).getAttribute("href")).toBe("/parcours/ru/ru-u1");
+  });
+
   it("falls back to the session of the day without a path", async () => {
     packet = makePacket({ text: { id: "t1", title: "Un texte" } as SessionPacket["text"] });
     show({ path: null });

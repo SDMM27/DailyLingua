@@ -32,17 +32,25 @@ const NODE_CLASS: Record<Status, string> = {
  * The path of today: the lessons of the unit and the stops of the session, one `<ol>`. The stop `nextAction` points at
  * is the current one; the rest of the day is done or still to come. The stops only read; the action is the fixed bar.
  */
-export function TodayPath({ model, session, action, online, onRetry }: {
+export function TodayPath({ model, language, session, action, online, busy, onRetry, onStart }: {
   model: TodayPathModel;
+  language: string;
   session: {
     state: SessionState;
     reviews: number;
     hasText: boolean;
     minutes: number | null;
+    textTitle: string | null;
+    /** Step number the session resumes at. */
+    resumeStep: number | null;
   };
   action: NextAction;
   online: boolean;
+  /** The session is opening, or there is no event store to open it with. */
+  busy: boolean;
   onRetry(): void;
+  /** Opens the session (the stop offers it quietly when the lesson comes first). */
+  onStart(): void;
 }) {
   const t = useTranslations("today");
   const tSession = useTranslations("dailySession");
@@ -78,9 +86,21 @@ export function TodayPath({ model, session, action, online, onRetry }: {
   const reviewOnly = !session.hasText;
   const sessionCurrent = action.kind === "review" || action.kind === "session";
   const sessionStatus: Status = session.state === "finished" ? "done" : sessionCurrent ? "current" : "todo";
+  // The session stays reachable while a lesson comes first: its stop has a quiet button, the bar keeps the one primary action.
+  let sessionButton: string | null = null;
+  if (session.state === "finished") sessionButton = tSession("reopen");
+  else if ((session.state === "ready" || session.state === "resume") && !sessionCurrent) {
+    sessionButton = session.state === "resume" && session.resumeStep !== null ? t("session.resume", { current: session.resumeStep, total: 6 })
+      : reviewOnly ? t("path.reviewAction", { count: session.reviews }) : t("session.start");
+  }
   const retry = session.state === "unavailable" && online
     ? <Button variant="secondary" className="mt-2" onClick={onRetry}>{tSession("retry")}</Button>
-    : undefined;
+    : sessionButton
+      ? <Button variant="secondary" className="mt-2" disabled={busy} onClick={onStart}>{sessionButton}</Button>
+      : undefined;
+  const textTitle = !reviewOnly && session.textTitle
+    ? <span className="block text-sm text-muted" lang={language} dir="auto">{session.textTitle}</span>
+    : null;
   let sessionMeta: string | undefined;
   if (session.state === "empty") sessionMeta = t("path.sessionLocked");
   else if (session.state === "unavailable") sessionMeta = tSession(online ? "loadError" : "offlineMissing");
@@ -95,7 +115,7 @@ export function TodayPath({ model, session, action, online, onRetry }: {
     mark: sessionStatus === "done" ? "✓" : reviewOnly && session.reviews > 0 ? String(session.reviews) : "✎",
     title: reviewOnly ? tSession("reviewOnly") : tSession("title"),
     meta: sessionMeta,
-    extra: retry,
+    extra: <>{textTitle}{retry}</>,
   }];
   const reviewsFirst = reviewOnly && session.reviews > 0 && (session.state === "ready" || session.state === "resume");
 

@@ -264,7 +264,6 @@
       "meta": "Parcours · {language} · {unit}",
       "continue": "Continuer · leçon {lesson}",
       "start": "Commencer le parcours",
-      "lessons": "Trois leçons, environ {minutes} min.",
       "map": "Voir le parcours"
     },
     "historyLink": "Mon historique"

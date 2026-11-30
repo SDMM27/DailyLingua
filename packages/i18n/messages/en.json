@@ -264,7 +264,6 @@
       "meta": "Path · {language} · {unit}",
       "continue": "Continue · lesson {lesson}",
       "start": "Start the path",
-      "lessons": "Three lessons, about {minutes} min.",
       "map": "See the path"
     },
     "historyLink": "My history"

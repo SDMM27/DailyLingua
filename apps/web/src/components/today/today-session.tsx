@@ -174,10 +174,13 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
               )}
               <TodayPath
                 model={path}
-                session={{ state: sessionState, reviews, hasText: Boolean(packet?.text), minutes: packet?.session.format ?? null }}
+                language={language}
+                session={{ state: sessionState, reviews, hasText: Boolean(packet?.text), minutes: packet?.session.format ?? null, textTitle: packet?.text?.title ?? null, resumeStep: current ? stepNumber(current.step) : null }}
                 action={next}
                 online={online}
+                busy={starting || !sync}
                 onRetry={retrySession}
+                onStart={() => { void begin(); }}
               />
               {saveError && <FormMessage kind="error">{t("saveError")}</FormMessage>}
               <nav aria-label={today("path.quietLabel")} className="mt-8 flex flex-wrap gap-x-5 border-t border-line pt-3">
@@ -192,7 +195,6 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
                 {online && <Link href="/history" className={QUIET}>{today("historyLink")}</Link>}
                 <Link href={`/parcours/${language}`} className={QUIET}>{today("unit.map")}</Link>
                 {online && packet?.text && <Link href={`/library/${packet.text.id}`} className={QUIET}>{today("path.readText")}</Link>}
-                {finished && packet && <button type="button" disabled={starting || !sync} onClick={() => { void begin(); }} className={QUIET}>{t("reopen")}</button>}
               </nav>
               <div className="mt-5 empty:hidden">{sync && <WritingFeedback sync={sync} language={language} />}</div>
               {detail}
