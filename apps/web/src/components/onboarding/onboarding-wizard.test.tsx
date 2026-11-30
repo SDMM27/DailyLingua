@@ -38,6 +38,9 @@ describe("OnboardingWizard", () => {
     renderWizard();
     expect(screen.getByRole("heading", { level: 1, name: "Ta langue maternelle" })).toBeTruthy();
     expect((screen.getByRole("radio", { name: "français" }) as HTMLInputElement).checked).toBe(true);
+    // The guessed language comes first, so that it is visible without scrolling.
+    expect((screen.getAllByRole("radio")[0] as HTMLInputElement).value).toBe("fr");
+    expect(screen.getByText(/L’interface de l’app reste en français ou en anglais/)).toBeTruthy();
     expect(screen.getByRole("progressbar", { name: "Étape 1 sur 4" }).getAttribute("aria-valuenow")).toBe("1");
     // No « back » on the first screen.
     expect(screen.queryByRole("button", { name: "Retour" })).toBeNull();

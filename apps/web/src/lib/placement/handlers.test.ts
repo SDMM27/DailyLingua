@@ -92,7 +92,8 @@ describe("POST /api/placement", () => {
     const answers = play("A1", 0).map((answer, index) => (index % 2 === 0 ? { ...answer, choice: null } : answer));
     expect((await post(body(answers, { startLevel: "A1", chosenLevel: "A1" }))).status).toBe(201);
     expect((recorded[0]!.input.answers as { correct: boolean }[]).every(({ correct }) => !correct)).toBe(true);
-    expect(recorded[0]!.input).toMatchObject({ estimatedLevel: "A1", reading: { levelValue: 1.5 } });
+    // Even A1 failed and the learner kept it: a beginner, written as A0.
+    expect(recorded[0]!.input).toMatchObject({ estimatedLevel: "A1", reading: { levelValue: 0.5 } });
   });
 
   it("records the highest uncertainty for a borderline test", async () => {

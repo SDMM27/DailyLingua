@@ -113,8 +113,9 @@ export function TodayPath({ model, languageName, session, action, actionButton, 
   ].slice(0, 2);
   const next = following[0];
 
+  // On a wide screen the line and its button form one centred column, instead of hugging the left edge.
   return (
-    <>
+    <div className="min-[1024px]:mx-auto min-[1024px]:max-w-md">
       {(current || following.length > 0) && (
         <ol aria-label={t("path.label")} className="relative mt-8 ms-3.5 ps-[34px] before:absolute before:start-[11px] before:top-3.5 before:bottom-5 before:w-0.5 before:bg-[repeating-linear-gradient(var(--sd-line)_0_5px,transparent_5px_10px)] before:content-['']">
           {current && <StationItem station={current} current label={t("path.station", { language: languageName })} />}
@@ -128,6 +129,6 @@ export function TodayPath({ model, languageName, session, action, actionButton, 
         {duration && <p className="mt-2.5 text-center text-sm text-muted">{duration}</p>}
         {current && next && <p className="mt-4 text-center font-display text-[15px] leading-snug text-muted italic">{t("path.next", { title: next.title })}</p>}
       </div>
-    </>
+    </div>
   );
 }

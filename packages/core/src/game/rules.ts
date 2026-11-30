@@ -284,9 +284,13 @@ export function fluencyPass(proof: FluencyProof): RuleOutcome {
   return outcome("fluency.pass", RULE_XP["fluency.pass"]);
 }
 
-/** `session.complete` (10 XP): once a day, for a `daily` session whose steps are all validated. */
+/**
+ * `session.complete` (10 XP): once a day, for the session of the day whose steps are all validated. A `review_only`
+ * session counts too: the app had no text to offer that day, and the learner did all it asked (M4 acceptance, #10).
+ * A `catch_up` session never does.
+ */
 export function sessionComplete(proof: { kind: "daily" | "catch_up" | "review_only"; allStepsValidated: boolean }): RuleOutcome {
-  return outcome("session.complete", proof.kind === "daily" && proof.allStepsValidated ? RULE_XP["session.complete"] : 0);
+  return outcome("session.complete", proof.kind !== "catch_up" && proof.allStepsValidated ? RULE_XP["session.complete"] : 0);
 }
 
 /**

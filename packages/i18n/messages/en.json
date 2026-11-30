@@ -204,7 +204,7 @@
     "stepCount": "Step {current} of {total}",
     "native": {
       "title": "Your native language",
-      "hint": "We use it to explain things in the language you understand best.",
+      "hint": "Explanations and translations will be in this language. The app itself stays in English or French.",
       "search": "Search for a language",
       "noResult": "No language matches."
     },
@@ -249,7 +249,7 @@
       "optional": "Optional today",
       "bilan": "Unit check",
       "reviewMeta": "{count, plural, one {# card} other {# cards}}",
-      "reviewAction": "Review · {count, plural, one {# card} other {# cards}}",
+      "reviewAction": "Start reviewing",
       "sessionLocked": "Opens after lesson 1",
       "further": "Go further · lesson {number}",
       "oral": "Out loud",
@@ -350,6 +350,7 @@
     "correct": "Correct",
     "almost": "Check the accents",
     "wrong": "Try to remember",
+    "notQuite": "Not quite",
     "startReading": "Read the text",
     "questions": "Go to questions",
     "readAgain": "Take a little more time to read the passage.",
@@ -468,6 +469,8 @@
     "invalid": "Some of the information isn’t valid. Check it and try again.",
     "conflict": "This information changed in the meantime. Reload the page and try again.",
     "notFound": "We can’t find what you’re looking for.",
+    "notFoundTitle": "Page not found",
+    "backHome": "Back to Today",
     "invalidCredentials": "Incorrect email address or password.",
     "emailRequired": "Enter your email address.",
     "passwordTooShort": "The password must be at least {min} characters long.",
@@ -902,6 +905,7 @@
     "count": "{index} of {total}",
     "retry": "Try again",
     "comesBack": "It comes back at the end of this step.",
+    "secondTry": "You get a second try.",
     "xp": "+{xp} XP",
     "expected": "The answer",
     "listen": "Listen",
@@ -1311,7 +1315,8 @@
       "saving": "Saving…",
       "error": "Couldn’t save your level right now. Try again.",
       "measured": "{level} · measured",
-      "readingNote": "This test measures reading."
+      "readingNote": "This test measures reading.",
+      "beginner": "You are starting out: the A1 questions are still too hard. Your path begins with the basics."
     }
   },
   "grammar": {

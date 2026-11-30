@@ -7,6 +7,7 @@ import {
   replayPlacement,
   shufflePlacementItems,
   type PlacementResponse,
+  placementReadingValue,
 } from "./placement";
 
 const SKILL_OF_POSITION = ["grammar", "grammar", "grammar", "grammar", "vocabulary", "vocabulary", "vocabulary", "reading", "reading", "reading"] as const;
@@ -67,9 +68,15 @@ describe("nextPlacementStep", () => {
     expect(nextPlacementStep("B1", all)).toEqual({ kind: "done", estimate: "C2", confidence: "high" });
   });
 
+  it("writes a kept A1 as A0 only when even the A1 block failed", () => {
+    expect(placementReadingValue("A1", true)).toBe(0.5);
+    expect(placementReadingValue("A1", false)).toBe(1.5);
+    expect(placementReadingValue("A2", true)).toBe(2.5);
+  });
+
   it("ends at A1 when everything is wrong", () => {
     const all = [...block("B1", 0), ...block("A2", 0), ...block("A1", 0)];
-    expect(nextPlacementStep("B1", all)).toEqual({ kind: "done", estimate: "A1", confidence: "high" });
+    expect(nextPlacementStep("B1", all)).toEqual({ kind: "done", estimate: "A1", confidence: "high", belowA1: true });
   });
 
   it("stops on the boundary: B1 passed, B2 failed", () => {

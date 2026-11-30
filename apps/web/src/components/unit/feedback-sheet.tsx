@@ -8,8 +8,8 @@ import { Icon } from "./icons";
 export type Verdict = "correct" | "retry" | "wrong";
 
 /**
- * The calm feedback of an exercise: no fill, a written verdict (« Juste », « À revoir »), a short explanation. A first
- * wrong try gives no answer and offers « Réessayer »; a second one gives the expected sentence.
+ * The calm feedback of an exercise: no fill, a written verdict (« Juste », « Pas tout à fait », « À revoir »), a short explanation. A
+ * first wrong try gives no answer, says a second try is allowed and offers « Réessayer »; a second one gives the expected sentence.
  */
 export function FeedbackSheet({ verdict, xp, animate = true, language, locale, expected, explanation, hint, nearMiss, comesBack, onContinue, onRetry }: {
   verdict: Verdict;
@@ -38,7 +38,7 @@ export function FeedbackSheet({ verdict, xp, animate = true, language, locale, e
               <path d="M5 12.5l4.5 4.5L19 7.5" className={animate ? "m-tick" : undefined} />
             </svg>
           ) : <Icon name="strike" className="size-[18px]" />}
-          {t(verdict === "correct" ? "correct" : "wrong")}
+          {t(verdict === "correct" ? "correct" : verdict === "retry" ? "notQuite" : "wrong")}
         </h2>
         {verdict === "correct" && xp ? (
           <span className={`inline-flex items-center gap-1.5 rounded-full bg-xp-soft px-3 py-1 font-mono text-base font-medium text-xp ${animate ? "m-pop" : ""}`}>
@@ -54,7 +54,8 @@ export function FeedbackSheet({ verdict, xp, animate = true, language, locale, e
         </p>
       )}
       {nearMiss && verdict !== "correct" && <p className="mt-2 text-sm text-ink" lang={locale}>{t("almost")}</p>}
-      {verdict === "retry" && hint && <p className="mt-2 text-sm text-ink" lang={locale}>{hint}</p>}
+      {verdict === "retry" && <p className="mt-2 text-sm text-ink">{exercise("secondTry")}</p>}
+      {verdict === "retry" && hint && <p className="mt-1 text-sm text-ink" lang={locale}>{hint}</p>}
       {verdict !== "retry" && explanation && <p className="mt-2 text-sm text-ink" lang={locale}>{explanation}</p>}
       {verdict === "wrong" && comesBack && <p className="mt-1 text-sm text-muted">{exercise("comesBack")}</p>}
       <div className="mt-5">

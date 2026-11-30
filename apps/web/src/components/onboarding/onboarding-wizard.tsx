@@ -60,7 +60,13 @@ export function OnboardingWizard({
     titleRef.current?.focus();
   }, [stepIndex]);
 
-  const visibleNative = useMemo(() => filterLanguages(nativeOptions, query), [nativeOptions, query]);
+  // The language guessed from the browser comes first, already selected: most people only have to confirm it.
+  const visibleNative = useMemo(() => {
+    const filtered = filterLanguages(nativeOptions, query);
+    if (query.trim() !== "") return filtered;
+    const guessed = filtered.find((option) => option.code === defaultNative);
+    return guessed ? [guessed, ...filtered.filter((option) => option !== guessed)] : filtered;
+  }, [nativeOptions, query, defaultNative]);
   const learnable = useMemo(
     () => targetOptions.filter((option) => native === null || canLearn(native, option.code)),
     [targetOptions, native],

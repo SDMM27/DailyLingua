@@ -1,5 +1,6 @@
 import { estimateReadingCoverage } from "@dailylingua/core";
 import { listEnrollments, readReaderText, readReaderVocabulary } from "@dailylingua/data";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -8,6 +9,14 @@ import { ReadingText } from "@/components/reader/reading-text";
 import { ReaderAudio } from "@/components/reader/reader-audio";
 import { readerWords } from "@/lib/reader/words";
 import { getRequestClient, getSessionProfile, getSessionUser } from "@/lib/session";
+
+/** The tab shows the title of the text; an unknown or unreadable text falls back to the library's name. */
+export async function generateMetadata({ params }: PageProps<"/library/[id]">): Promise<Metadata> {
+  const t = await getTranslations("reader");
+  const id = z.uuid().safeParse((await params).id);
+  const text = id.success ? await readReaderText(await getRequestClient(), id.data).catch(() => null) : null;
+  return { title: text?.title ?? t("library") };
+}
 
 export default async function ReaderPage({ params }: PageProps<"/library/[id]">) {
   const user = await getSessionUser();

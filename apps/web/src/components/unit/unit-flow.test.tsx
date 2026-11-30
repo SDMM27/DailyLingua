@@ -62,11 +62,12 @@ describe("order exercise (tiles)", () => {
 
     await place(["chiamo", "Mi", "Leo"]);
     await user.click(check());
-    expect(screen.getByRole("heading", { name: "À revoir" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Pas tout à fait" })).toBeTruthy();
+    expect(screen.getByText("Tu as droit à un second essai.")).toBeTruthy();
     // No answer is given on the first miss.
     expect(screen.queryByText("Mi chiamo Leo.")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Réessayer" }));
-    expect(screen.queryByRole("heading", { name: "À revoir" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Pas tout à fait" })).toBeNull();
 
     await user.click(check());
     expect(screen.getByRole("heading", { name: "À revoir" })).toBeTruthy();

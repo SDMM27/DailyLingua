@@ -215,7 +215,8 @@ describe("fluency and session", () => {
     expect(sessionComplete({ kind: "daily", allStepsValidated: true })).toMatchObject({ rule: "session.complete", amount: 10, volet: null });
     expect(sessionComplete({ kind: "daily", allStepsValidated: false }).amount).toBe(0);
     expect(sessionComplete({ kind: "catch_up", allStepsValidated: true }).amount).toBe(0);
-    expect(sessionComplete({ kind: "review_only", allStepsValidated: true }).amount).toBe(0);
+    expect(sessionComplete({ kind: "review_only", allStepsValidated: true }).amount).toBe(10);
+    expect(sessionComplete({ kind: "review_only", allStepsValidated: false }).amount).toBe(0);
   });
 });
 

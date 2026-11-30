@@ -227,15 +227,15 @@ describe("the placement test, result", { timeout: 20_000 }, () => {
     expect(push).toHaveBeenCalledWith("/parcours/it");
   });
 
-  it("counts Je ne sais pas as an answer: an all-skipped test ends at A1 and sends null choices", async () => {
+  it("counts Je ne sais pas as an answer: an all-skipped test shows a beginner (A0) and sends null choices", async () => {
     const user = userEvent.setup();
     flow("A2");
     await user.click(screen.getByRole("button", { name: "Commencer" }));
     await takeTest(user, false);
-    expect(screen.getByText("Garder A1")).toBeTruthy();
-    // A2 then A1, five questions each.
-    expect(screen.getByText(/sur 10 questions/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Garder A1" }));
+    expect(screen.getByText("Garder A0")).toBeTruthy();
+    expect(screen.getByText(/Tu débutes/)).toBeTruthy();
+    expect(screen.getByText("A0 · mesuré")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Garder A0" }));
     const sent = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string) as { answers: { choice: number | null }[] };
     expect(sent.answers.every(({ choice }) => choice === null)).toBe(true);
   });
@@ -246,10 +246,10 @@ describe("the placement test, result", { timeout: 20_000 }, () => {
     flow("A2");
     await user.click(screen.getByRole("button", { name: "Commencer" }));
     await takeTest(user, false);
-    await user.click(screen.getByRole("button", { name: "Garder A1" }));
+    await user.click(screen.getByRole("button", { name: "Garder A0" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Impossible d’enregistrer");
     expect(push).not.toHaveBeenCalled();
-    const retry = screen.getByRole("button", { name: "Garder A1" }) as HTMLButtonElement;
+    const retry = screen.getByRole("button", { name: "Garder A0" }) as HTMLButtonElement;
     expect(retry.disabled).toBe(false);
     await user.click(retry);
     expect(fetchMock).toHaveBeenCalledTimes(2);

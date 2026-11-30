@@ -102,7 +102,9 @@ describe("TodaySession as a path", () => {
   it("leads with the reviews when they are due, the lesson staying reachable", async () => {
     packet = makePacket({ cards: [{ id: "c1", state: "review", dueAt: "2026-11-30T06:00:00.000Z" }] as unknown as SessionPacket["cards"] });
     show();
-    expect(await screen.findByRole("button", { name: "Réviser · 1 carte" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Commencer les révisions" })).toBeTruthy();
+    // The number of cards is said once, next to the step, not again on the button.
+    expect(screen.getAllByText("1 carte")).toHaveLength(1);
     expect(screen.getByRole("link", { name: /Les lettres familières/ }).getAttribute("href")).toBe("/parcours/ru/ru-u1");
   });
 
