@@ -1,4 +1,4 @@
-import { getProfile } from "@dailylingua/data";
+import { getProfile, listEnrollments, listSkillEstimates } from "@dailylingua/data";
 import type { Profile } from "@dailylingua/schemas";
 import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -31,3 +31,9 @@ export const getSessionProfile = cache(async (): Promise<Profile | null> => {
   const client = await getRequestClient();
   return getProfile(client);
 });
+
+/** The enrollments of the signed-in user (active language first), read once per request by the layout and the page. */
+export const getSessionEnrollments = cache(async () => listEnrollments(await getRequestClient()));
+
+/** The skill estimates of the signed-in user in a language, read once per request by the layout and the page. */
+export const getSessionSkillEstimates = cache(async (language: string) => listSkillEstimates(await getRequestClient(), language));

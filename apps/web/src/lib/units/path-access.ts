@@ -1,7 +1,6 @@
-import { listSkillEstimates } from "@dailylingua/data";
 import { cache } from "react";
 import { getProgressLanguages } from "@/lib/progress-languages";
-import { getRequestClient, getSessionUser } from "@/lib/session";
+import { getSessionSkillEstimates, getSessionUser } from "@/lib/session";
 import { hasPath } from "./path";
 import { visibleUnitsFor } from "./visibility";
 
@@ -12,10 +11,9 @@ import { visibleUnitsFor } from "./visibility";
 export const getPathLanguage = cache(async (): Promise<string | null> => {
   if (!(await getSessionUser())) return null;
   try {
-    const client = await getRequestClient();
     const { primary } = await getProgressLanguages();
     if (!primary) return null;
-    const estimates = await listSkillEstimates(client, primary);
+    const estimates = await getSessionSkillEstimates(primary);
     return hasPath(estimates, visibleUnitsFor(primary)) ? primary : null;
   } catch {
     // The tab is a convenience: without it the other tabs still work.
