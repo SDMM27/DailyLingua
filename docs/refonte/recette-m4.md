@@ -1,0 +1,65 @@
+# Recette M4 — nouvelle app sur l'aperçu de `dev`
+
+Où : `https://dailylingua-git-dev-sdmms-projects.vercel.app` (connexion Vercel). Même base Supabase que la production : les comptes de test sont de vrais comptes.
+
+Rappel : les liens des e-mails (confirmation, mot de passe oublié) ouvrent la production ; ils confirment quand même le compte, il suffit ensuite de se connecter sur l'aperçu.
+
+Grille de la spec : [j8-bascule §4](specs/j8-bascule.md#4-les-deux-conditions-avant-la-bascule-générale).
+
+## Comptes et écrans
+
+- [ ] Un compte **repris** de l'ancienne app (tes données doivent apparaître)
+- [ ] Un compte **neuf**
+- [ ] Téléphone (390 px), PC (1280 px), grand écran (1440 px)
+- [ ] Mode clair et mode sombre
+
+## Parcours à tester
+
+### Démarrage
+- [ ] Création de compte, confirmation de l'e-mail, connexion
+- [ ] Installation : langue maternelle, langue apprise, niveau, temps par jour
+- [ ] Test de niveau (`/placement`) : arrêter en cours, puis aller au bout
+
+### Aujourd'hui
+- [ ] Débutant : le parcours s'affiche, « Commencer le parcours » sous la leçon 1
+- [ ] Avec des révisions dues : l'étape « Révisions du jour » et son bouton
+- [ ] La séance du jour reste accessible depuis son étape
+- [ ] Anneau d'objectif et XP
+- [ ] « Pour aller plus loin » : quêtes, À voix haute, texte du jour, parcours, historique
+- [ ] État « Tout est fait pour aujourd'hui »
+
+### Apprendre
+- [ ] Une leçon d'unité en entier (dialogue, phrases-clés, grammaire, exercices, test)
+- [ ] Le bilan d'une unité
+- [ ] La séance du jour : lecture, atelier, expression écrite et orale, réveil, bilan
+- [ ] À voix haute (répétition, dictée)
+- [ ] Jeu de rôle
+
+### Lire et mots
+- [ ] Bibliothèque (`/library`) et lecteur : un texte, sa source, l'ajout d'un mot
+- [ ] Mots (`/library/words`) : à réviser, listes, recherche, ajout, modification
+- [ ] Grammaire (`/grammar`) : fiches par niveau, révision
+- [ ] Alphabet (`/alphabet`) : grille, entraînement, mention « relu par une IA » (russe)
+
+### Suivi et réglages
+- [ ] Progrès : niveaux (dont « Repris de l'ancienne app »), immersion
+- [ ] Historique (`/history`) : activité par jour, productions et corrections, missions archivées
+- [ ] Réglages : langue maternelle, langue de l'interface, temps par jour, jeu (anneau, quêtes, série), mot de passe, déconnexion
+
+### Technique
+- [ ] Installation sur l'écran d'accueil de l'iPhone (PWA)
+- [ ] Hors ligne : la séance se charge et la progression se synchronise au retour du réseau
+- [ ] Navigation PC : barre latérale à partir de 1024 px
+
+## Retours en cours
+
+| # | Retour | État |
+|---|---|---|
+| 1 | Langue maternelle : présélection d'après le navigateur, aide plus claire (l'interface reste en français ou en anglais) | À faire |
+| 2 | Aujourd'hui : un débutant ne savait pas où aller | Fait (PR #86, #87) |
+| 3 | Leçon, 1re erreur : titre « À revoir » sans explication ; proposer « Pas tout à fait » et « Tu as droit à un second essai. » | À faire |
+| 4 | Aujourd'hui : nombre de cartes affiché deux fois en mode révisions ; parcours aligné à gauche sur grand écran | À décider |
+
+## Après la recette
+
+M3 (reprise et contrôle en production), puis la bascule M5, chacune sur accord explicite (voir la spec §3).
