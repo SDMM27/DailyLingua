@@ -22,25 +22,27 @@ import { TodayPath } from "./today-path";
 import { WritingFeedback } from "./writing-feedback";
 
 /** A row of « Pour aller plus loin »: a title, one line saying what it is, a chevron. */
-const MORE_ROW = "flex min-h-16 w-full items-center gap-3 border-b border-line py-3 text-start";
-function MoreRow({ title, hint }: { title: string; hint: string }) {
+const MORE_ROW = "flex min-h-16 w-full items-center gap-3 border-b border-line py-3 text-start disabled:opacity-50";
+function MoreRow({ title, hint }: { title: string; hint?: string }) {
   return (
     <>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
-        <span className="block text-sm text-muted">{hint}</span>
+        {hint && <span className="block text-sm text-muted">{hint}</span>}
       </span>
       <span aria-hidden="true" className="text-xl text-muted transition-transform group-open:rotate-90 rtl:-scale-x-100">›</span>
     </>
   );
 }
 
-export function TodaySession({ language, timeZone, languageName, children, goal, goalMet = false, detail, quests, path, oralLink, unitCard, oralCard, roleplayAvailable, accentTolerance, animateSummary, prepareText }: {
+export function TodaySession({ language, timeZone, languageName, children, goal, strip, goalMet = false, detail, quests, path, oralLink, unitCard, oralCard, roleplayAvailable, accentTolerance, animateSummary, prepareText }: {
   language: string;
   timeZone: string;
   languageName: string;
   children: ReactNode;
   goal: ReactNode;
+  /** The top strip of the path (goal ring and streak); the full ring `goal` is for the screen without a path. */
+  strip?: ReactNode;
   /** The daily goal is reached: the lesson of the path is then optional. */
   goalMet?: boolean;
   detail: ReactNode;
@@ -64,6 +66,7 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
   const common = useTranslations("common");
   const reader = useTranslations("reader");
   const roleplay = useTranslations("roleplay");
+  const warmupText = useTranslations("warmup");
   const questsText = useTranslations("quests");
   const locale = useLocale();
   const sync = useEventSync();
@@ -156,9 +159,34 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
     goalMet,
   }) : null;
 
-  // The action sits under the stop it leads to; "done" (going further) and "loading" have no stop and sit under the header.
-  const stopLeads = next !== null && ["review", "session", "lesson", "bilan", "warmup"].includes(next.kind);
+  // The one action of the screen, under the current station (or under the "done" banner).
   const actionButton = next && <TodayAction action={next} resumeStep={current ? stepNumber(current.step) : null} busy={starting || !sync} onStart={() => { void begin(); }} />;
+
+  // The session of the day under « Plus », unless it is the action of the screen. Its button is quiet: the lesson comes first.
+  const reviewOnly = !packet?.text;
+  const sessionLeads = next !== null && (next.kind === "review" || next.kind === "session");
+  let sessionRow: ReactNode = null;
+  if (path && next && !sessionLeads && sessionState !== "loading") {
+    const title = reviewOnly ? t("reviewOnly") : t("title");
+    let label: string | null = null;
+    if (sessionState === "finished") label = t("reopen");
+    else if (sessionState === "ready" || sessionState === "resume") {
+      label = sessionState === "resume" && current ? today("session.resume", { current: stepNumber(current.step), total: 6 })
+        : reviewOnly ? today("path.reviewAction", { count: reviews }) : today("session.start");
+    }
+    let hint: string | undefined;
+    if (sessionState === "empty") hint = today("path.sessionLocked");
+    else if (sessionState === "unavailable") hint = t(online ? "loadError" : "offlineMissing");
+    else if (sessionState === "finished") hint = today("path.lessonDone");
+    else hint = reviewOnly ? today("path.reviewMeta", { count: reviews }) : today("session.duration", { count: packet?.session.format ?? 0 });
+    if (label) {
+      sessionRow = <button type="button" className={MORE_ROW} disabled={starting || !sync} onClick={() => { void begin(); }}><MoreRow title={label} hint={hint} /></button>;
+    } else if (sessionState === "unavailable" && online) {
+      sessionRow = <button type="button" className={MORE_ROW} onClick={retrySession}><MoreRow title={t("retry")} hint={hint} /></button>;
+    } else {
+      sessionRow = <div className={MORE_ROW}><span className="min-w-0 flex-1"><span className="block font-semibold text-muted">{title}</span><span className="block text-sm text-muted">{hint}</span></span></div>;
+    }
+  }
 
   return (
     <>
@@ -175,50 +203,47 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
           {children}
           {path && next ? (
             <div style={languageStyle(language)} className="pb-6">
-              <div className="mt-6 flex items-center justify-between gap-4">
-                <p aria-hidden="true" className="sd-display min-w-0 text-3xl">{today("title")}</p>
-                {goal}
-              </div>
-              <p className="meta mt-2 break-words">{today("unit.meta", { language: languageName, unit: path.unitTitle })}</p>
-              {!online && <p className="meta mt-1" role="status">{t("offline")}</p>}
-              {online && cached && <p className="meta mt-1">{t("readyOffline")}</p>}
+              {strip}
+              {!online && <p className="meta mt-3" role="status">{t("offline")}</p>}
+              {online && cached && <p className="meta mt-3">{t("readyOffline")}</p>}
               {next.kind === "done" && (
                 <div className="mt-5 rounded-card bg-success-soft p-5 text-success">
                   <p className="sd-display text-xl">{today("done.title")}</p>
                   <p className="mt-1">{today("done.body")}</p>
                 </div>
               )}
-              {!stopLeads && actionButton}
               <TodayPath
                 model={path}
-                language={language}
+                languageName={languageName}
                 session={{ state: sessionState, reviews, hasText: Boolean(packet?.text), minutes: packet?.session.format ?? null, textTitle: packet?.text?.title ?? null, resumeStep: current ? stepNumber(current.step) : null }}
                 action={next}
-                actionButton={stopLeads && actionButton}
+                actionButton={actionButton}
                 online={online}
-                busy={starting || !sync}
                 onRetry={retrySession}
-                onStart={() => { void begin(); }}
               />
               {saveError && <FormMessage kind="error">{t("saveError")}</FormMessage>}
-              <nav aria-labelledby="today-more" className="mt-10">
-                <h2 id="today-more" className="meta">{today("more.title")}</h2>
-                <div className="mt-2 border-t border-line">
-                  {quests && (
-                    <details className="group">
-                      <summary className={`${MORE_ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
-                        <MoreRow title={questsText("title")} hint={today("more.questsHint")} />
-                      </summary>
-                      <div className="border-b border-line pb-3">{quests}</div>
-                    </details>
-                  )}
-                  {oralLink && <Link href="/oral" className={MORE_ROW}><MoreRow title={today("path.oral")} hint={today("more.oralHint")} /></Link>}
-                  {roleplayAvailable && finished && !empty && online && <Link href="/roleplay" className={MORE_ROW}><MoreRow title={roleplay("open")} hint={today("more.roleplayHint")} /></Link>}
-                  {online && packet?.text && <Link href={`/library/${packet.text.id}`} className={MORE_ROW}><MoreRow title={today("path.readText")} hint={today("more.readHint")} /></Link>}
-                  <Link href={`/parcours/${language}`} className={MORE_ROW}><MoreRow title={today("unit.map")} hint={today("more.mapHint")} /></Link>
-                  {online && <Link href="/history" className={MORE_ROW}><MoreRow title={today("historyLink")} hint={today("more.historyHint")} /></Link>}
-                </div>
-              </nav>
+              <details className="group mt-8 border-t border-line">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-sm text-muted [&::-webkit-details-marker]:hidden">
+                  {today("more.summary")}
+                  <span aria-hidden="true" className="text-xl group-open:hidden">+</span>
+                  <span aria-hidden="true" className="hidden text-xl group-open:inline">–</span>
+                </summary>
+                {sessionRow}
+                {path.warmup && next.kind !== "warmup" && <Link href={path.warmup.href} className={MORE_ROW}><MoreRow title={warmupText("title", { count: path.warmup.count })} hint={path.warmup.unitTitle} /></Link>}
+                {quests && (
+                  <details className="group">
+                    <summary className={`${MORE_ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                      <MoreRow title={questsText("title")} hint={today("more.questsHint")} />
+                    </summary>
+                    <div className="border-b border-line pb-3">{quests}</div>
+                  </details>
+                )}
+                {oralLink && <Link href="/oral" className={MORE_ROW}><MoreRow title={today("path.oral")} hint={today("more.oralHint")} /></Link>}
+                {roleplayAvailable && finished && !empty && online && <Link href="/roleplay" className={MORE_ROW}><MoreRow title={roleplay("open")} hint={today("more.roleplayHint")} /></Link>}
+                {online && packet?.text && <Link href={`/library/${packet.text.id}`} className={MORE_ROW}><MoreRow title={today("path.readText")} hint={today("more.readHint")} /></Link>}
+                <Link href={`/parcours/${language}`} className={MORE_ROW}><MoreRow title={today("unit.map")} hint={today("more.mapHint")} /></Link>
+                {online && <Link href="/history" className={MORE_ROW}><MoreRow title={today("historyLink")} hint={today("more.historyHint")} /></Link>}
+              </details>
               <div className="mt-5 empty:hidden">{sync && <WritingFeedback sync={sync} language={language} />}</div>
               {detail}
             </div>

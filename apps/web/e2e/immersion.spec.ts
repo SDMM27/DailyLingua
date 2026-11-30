@@ -7,6 +7,8 @@ test("the progress page declares, edits and deletes immersion time, and the summ
     await page.setViewportSize({ width: 390, height: 844 });
     await signUpAndInstall(page, email);
     await page.getByRole("link", { name: "Progrès" }).click();
+    // A new learner sees the first-days screen: immersion is folded under one line there.
+    await page.locator("details > summary").filter({ hasText: /hors de l’app/ }).click();
     const section = page.getByRole("region", { name: "Immersion" });
     const summary = section.getByTestId("immersion-summary");
     await expect(summary).toContainText("0 min dans l’app");

@@ -253,7 +253,10 @@
       "sessionLocked": "S’ouvre après la leçon 1",
       "further": "Aller plus loin · leçon {number}",
       "oral": "À voix haute",
-      "readText": "Lire le texte du jour"
+      "readText": "Lire le texte du jour",
+      "station": "Parcours · {language}",
+      "lessonOf": "Leçon {number} sur {total}",
+      "next": "Ensuite : {title}"
     },
     "more": {
       "title": "Pour aller plus loin",
@@ -262,7 +265,8 @@
       "roleplayHint": "Une conversation pour mettre en pratique",
       "mapHint": "Toutes les unités et ta progression",
       "historyHint": "Ce que tu as fait, jour après jour",
-      "readHint": "Le texte de ta séance dans le lecteur, à ton rythme"
+      "readHint": "Le texte de ta séance dans le lecteur, à ton rythme",
+      "summary": "Plus"
     },
     "done": {
       "title": "Tout est fait pour aujourd’hui",
@@ -274,7 +278,13 @@
       "start": "Commencer le parcours",
       "map": "Voir le parcours"
     },
-    "historyLink": "Mon historique"
+    "historyLink": "Mon historique",
+    "strip": {
+      "streak": "Série",
+      "days": "{count, plural, one {jour} other {jours}}",
+      "weeks": "{count, plural, one {semaine} other {semaines}}",
+      "streakStart": "Commence ta série aujourd’hui"
+    }
   },
   "reminderPush": {
     "title": "Daily Lingua",
@@ -848,7 +858,11 @@
     "testCount": "Question {index} sur {total}",
     "testStart": "Commencer le test",
     "testFinish": "Voir mon résultat",
-    "testNext": "Question suivante"
+    "testNext": "Question suivante",
+    "stepLabel": "{name} · {position}/{total}",
+    "subLine": "Réplique {current} sur {total}",
+    "subItem": "Question {current} sur {total}",
+    "xpPill": "{xp} XP"
   },
   "dialogue": {
     "position": "{title} · réplique {line} sur {total}",
@@ -919,7 +933,16 @@
     "end": ".",
     "seeMissed": "{count, plural, one {Voir la phrase} other {Voir les # phrases}}",
     "retake": "Repasser le test maintenant",
-    "invalid": "Ce test n’a pas pu être corrigé. Reprends-le."
+    "invalid": "Ce test n’a pas pu être corrigé. Reprends-le.",
+    "unitLine": "Unité {number} · {title}",
+    "unitLineBare": "{title}",
+    "factsXp": "+{xp} XP",
+    "goalReached": "Objectif atteint",
+    "goalProgress": "Objectif : {current} / {target} XP",
+    "streakDays": "{count, plural, one {Série : # jour} other {Série : # jours}}",
+    "streakWeeks": "{count, plural, one {Série : # semaine} other {Série : # semaines}}",
+    "continue": "Continuer",
+    "stationA11y": "Unité validée"
   },
   "path": {
     "meta": "Parcours · {language}",
@@ -1033,8 +1056,24 @@
       "dayClosed": "Ce jour est clos, il ne peut plus être modifié."
     },
     "switchLabel": "Mon suivi",
+    "immersionMore": "Du temps passé en {language} hors de l’app ?",
     "summary": "Résumé",
-    "history": "Historique"
+    "history": "Historique",
+    "first": {
+      "day": "Jour {count}",
+      "leadFirst": "Ton chemin commence aujourd’hui. Une unité suffit pour le premier pas.",
+      "leadNext": "Tu as déjà posé tes premiers pas. Une unité de plus et le chemin se dessine.",
+      "path": "Ton chemin",
+      "today": "Aujourd’hui",
+      "todaySub": "Ton chemin en {language}.",
+      "badge": "Premier jour",
+      "milestone": "Premier palier",
+      "milestoneTitle": "{target} mots connus",
+      "milestoneProgress": "{current} sur {target}",
+      "next": "Palier suivant : {target} mots connus",
+      "placement": "Tu as déjà des bases en {language} ?",
+      "placementLink": "Passer le test de niveau"
+    }
   },
   "quests": {
     "title": "Quêtes du jour",
@@ -1346,5 +1385,13 @@
     "saveError": "Impossible d’enregistrer l’entraînement pour le moment.",
     "retry": "Réessayer",
     "back": "Revoir l’alphabet"
+  },
+  "reminderPrompt": {
+    "ask": "Je te le rappelle demain à {time} ?",
+    "yes": "Oui",
+    "later": "Plus tard",
+    "done": "C’est noté : demain à {time}.",
+    "blocked": "Autorise les notifications pour activer le rappel.",
+    "failed": "Impossible d’activer le rappel pour le moment."
   }
 }

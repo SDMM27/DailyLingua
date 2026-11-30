@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { loadMessages } from "@dailylingua/i18n";
 import type { SessionPacket } from "@dailylingua/schemas";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -58,6 +58,11 @@ function show(props: { path?: TodayPathModel | null; goalMet?: boolean } = {}) {
 
 beforeEach(() => { packet = null; });
 
+/** Everything but the one action lives under « Plus ». */
+function openMore() {
+  fireEvent.click(screen.getByText("Plus"));
+}
+
 describe("TodaySession as a path", () => {
   it("leads a beginner with an empty packet to the path, never to an empty session", async () => {
     packet = makePacket();
@@ -66,7 +71,12 @@ describe("TodaySession as a path", () => {
     expect(action.getAttribute("href")).toBe("/parcours/ru/ru-u1");
     expect(screen.getByText("S’ouvre après la leçon 1")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Commencer la séance" })).toBeNull();
-    expect(screen.getByRole("list", { name: "Ton parcours du jour" }).querySelectorAll("li").length).toBeGreaterThanOrEqual(4);
+    // The current station is the unit, with its lesson; the one primary action is the only « Commencer ».
+    const stations = screen.getByRole("list", { name: "Ton parcours du jour" });
+    expect(stations.querySelector("[aria-current=step]")?.textContent).toContain("Les lettres familières");
+    expect(stations.textContent).toContain("Leçon 1 sur 3");
+    expect(screen.getAllByRole("link", { name: /^Commencer/ })).toHaveLength(1);
+    expect(screen.getByText("Environ 3 min")).toBeTruthy();
   });
 
   it("offers the lesson while the packet is still loading", () => {
@@ -84,16 +94,16 @@ describe("TodaySession as a path", () => {
     packet = makePacket({ text: { id: "t1", title: "Un texte" } as SessionPacket["text"] });
     show({ goalMet: false });
     expect(await screen.findByRole("link", { name: "Commencer le parcours" })).toBeTruthy();
-    const quiet = screen.getByRole("button", { name: "Commencer la séance" });
+    openMore();
+    const quiet = screen.getByRole("button", { name: /^Commencer la séance/ });
     expect((quiet as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByText("Un texte")).toBeTruthy();
   });
 
   it("leads with the reviews when they are due, the lesson staying reachable", async () => {
     packet = makePacket({ cards: [{ id: "c1", state: "review", dueAt: "2026-11-30T06:00:00.000Z" }] as unknown as SessionPacket["cards"] });
     show();
     expect(await screen.findByRole("button", { name: "Réviser · 1 carte" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Leçon 1/ }).getAttribute("href")).toBe("/parcours/ru/ru-u1");
+    expect(screen.getByRole("link", { name: /Les lettres familières/ }).getAttribute("href")).toBe("/parcours/ru/ru-u1");
   });
 
   it("falls back to the session of the day without a path", async () => {

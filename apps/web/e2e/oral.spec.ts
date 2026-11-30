@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { collectErrors, deleteTestUser, expectNoAxeViolations, expectNoHorizontalOverflow, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
+import { collectErrors, deleteTestUser, expectNoAxeViolations, expectNoHorizontalOverflow, openMore, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
 
 /**
  * « À voix haute » on an iPhone-sized screen, in light and in dark. The recognition is a fake one injected before the
@@ -55,7 +55,8 @@ test.describe("À voix haute", () => {
       await page.emulateMedia({ colorScheme: appearance });
       await signUpAndInstall(page, email);
 
-      // Today: a row of « Pour aller plus loin », below the path.
+      // Today: a row under « Plus », below the path.
+      await openMore(page);
       await expect(page.getByRole("link", { name: /^À voix haute/ })).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await page.getByRole("link", { name: /^À voix haute/ }).click();
@@ -164,6 +165,7 @@ test.describe("À voix haute", () => {
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await signUpAndInstall(page, email);
+    await openMore(page);
     await page.getByRole("link", { name: /^À voix haute/ }).click();
     await expect(page).toHaveURL(/\/oral$/);
     await page.getByRole("button", { name: "Commencer", exact: true }).click();

@@ -2,7 +2,7 @@
 
 import type { SituationUnit } from "@dailylingua/schemas";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { segmentLine } from "@/lib/units/words";
@@ -27,12 +27,16 @@ export interface DialoguePrefs {
  * the word panel; the translation and the transliteration (when the unit has one) are behind a tap; the player at the
  * bottom reads the line, slowly if asked, or the whole dialogue. The step ends when the last line has been shown.
  */
-export function DialogueStep({ language, locale, dialogue, prefs, onPrefs, onFinished }: {
+export function DialogueStep({ language, locale, dialogue, prefs, onPrefs, onProgress, onPosition, onFinished }: {
   language: string;
   locale: "fr" | "en";
   dialogue: Dialogue;
   prefs: DialoguePrefs;
   onPrefs(next: DialoguePrefs): void;
+  /** Share of the dialogue shown, 0 to 1, for the bar of the unit. */
+  onProgress?(share: number): void;
+  /** The line shown (1-based) out of the total, for the line under the bar. */
+  onPosition?(current: number, total: number): void;
   /** Called by the « Continuer » that appears once the last line has been shown. */
   onFinished(): void;
 }) {
@@ -57,6 +61,10 @@ export function DialogueStep({ language, locale, dialogue, prefs, onPrefs, onFin
   const pending = line.audio === null;
   const canPlay = !pending && !unavailable;
   const last = index === lines.length - 1;
+  useEffect(() => {
+    onProgress?.((index + 1) / lines.length);
+    onPosition?.(index + 1, lines.length);
+  }, [index, lines.length, onProgress, onPosition]);
 
   function show(next: number) {
     setIndex(next);

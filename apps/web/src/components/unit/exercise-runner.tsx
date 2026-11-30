@@ -3,7 +3,7 @@
 import { gradeUnitItem, type AccentTolerance } from "@dailylingua/core";
 import type { UnitItem } from "@dailylingua/schemas";
 import { useTranslations } from "next-intl";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { estimateItemXp, expectedText } from "@/lib/units/flow";
 import { FeedbackSheet, type Verdict } from "./feedback-sheet";
@@ -33,7 +33,7 @@ interface Feedback {
  * step (`requeue`) for a third and last try, which earns no XP. Every try is reported (`onAttempt`), the XP is an
  * estimate (the server decides).
  */
-export function ExerciseRunner({ items, language, locale, tolerance, requeue = true, showXp = true, context, onAttempt, onXp, onProgress, onDone }: {
+export function ExerciseRunner({ items, language, locale, tolerance, requeue = true, showXp = true, context, onAttempt, onXp, onProgress, onPosition, animate = true, onDone }: {
   items: UnitItem[];
   language: string;
   locale: "fr" | "en";
@@ -47,6 +47,10 @@ export function ExerciseRunner({ items, language, locale, tolerance, requeue = t
   onXp(xp: number): void;
   /** Share of the step done, 0 to 1, for the bar. */
   onProgress?(share: number): void;
+  /** The question shown (1-based) out of those of the step (the ones coming back included), for the line under the bar. */
+  onPosition?(current: number, total: number): void;
+  /** The "full" celebrations setting: the tick is drawn and the XP pill pops. */
+  animate?: boolean;
   onDone(): void;
 }) {
   const t = useTranslations("exercise");
@@ -60,6 +64,9 @@ export function ExerciseRunner({ items, language, locale, tolerance, requeue = t
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [wrongMark, setWrongMark] = useState(false);
   const shownAt = useRef(new Date().toISOString());
+
+  const queueLength = queue.length;
+  useEffect(() => { onPosition?.(position + 1, queueLength); }, [position, queueLength, onPosition]);
 
   const item = items.find((entry) => entry.id === queue[position]);
   if (!item) return null;
@@ -118,6 +125,7 @@ export function ExerciseRunner({ items, language, locale, tolerance, requeue = t
         <FeedbackSheet
           verdict={feedback.verdict}
           xp={showXp ? feedback.xp : null}
+          animate={animate}
           language={language}
           locale={locale}
           expected={feedback.verdict === "wrong" ? expectedText(item, locale) : null}

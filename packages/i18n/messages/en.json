@@ -253,7 +253,10 @@
       "sessionLocked": "Opens after lesson 1",
       "further": "Go further · lesson {number}",
       "oral": "Out loud",
-      "readText": "Read today’s text"
+      "readText": "Read today’s text",
+      "station": "Path · {language}",
+      "lessonOf": "Lesson {number} of {total}",
+      "next": "Next: {title}"
     },
     "more": {
       "title": "Go further",
@@ -262,7 +265,8 @@
       "roleplayHint": "A conversation to put it into practice",
       "mapHint": "Every unit and your progress",
       "historyHint": "What you did, day after day",
-      "readHint": "The text of your session in the reader, at your own pace"
+      "readHint": "The text of your session in the reader, at your own pace",
+      "summary": "More"
     },
     "done": {
       "title": "All done for today",
@@ -274,7 +278,13 @@
       "start": "Start the path",
       "map": "See the path"
     },
-    "historyLink": "My history"
+    "historyLink": "My history",
+    "strip": {
+      "streak": "Streak",
+      "days": "{count, plural, one {day} other {days}}",
+      "weeks": "{count, plural, one {week} other {weeks}}",
+      "streakStart": "Start your streak today"
+    }
   },
   "reminderPush": {
     "title": "Daily Lingua",
@@ -848,7 +858,11 @@
     "testCount": "Question {index} of {total}",
     "testStart": "Start the test",
     "testFinish": "See my result",
-    "testNext": "Next question"
+    "testNext": "Next question",
+    "stepLabel": "{name} · {position}/{total}",
+    "subLine": "Line {current} of {total}",
+    "subItem": "Question {current} of {total}",
+    "xpPill": "{xp} XP"
   },
   "dialogue": {
     "position": "{title} · line {line} of {total}",
@@ -919,7 +933,16 @@
     "end": ".",
     "seeMissed": "{count, plural, one {See the sentence} other {See the # sentences}}",
     "retake": "Retake the test now",
-    "invalid": "This test couldn’t be graded. Please take it again."
+    "invalid": "This test couldn’t be graded. Please take it again.",
+    "unitLine": "Unit {number} · {title}",
+    "unitLineBare": "{title}",
+    "factsXp": "+{xp} XP",
+    "goalReached": "Goal reached",
+    "goalProgress": "Goal: {current} / {target} XP",
+    "streakDays": "{count, plural, one {Streak: # day} other {Streak: # days}}",
+    "streakWeeks": "{count, plural, one {Streak: # week} other {Streak: # weeks}}",
+    "continue": "Continue",
+    "stationA11y": "Unit passed"
   },
   "path": {
     "meta": "Path · {language}",
@@ -1033,8 +1056,24 @@
       "dayClosed": "This day is closed and can no longer be changed."
     },
     "switchLabel": "My progress",
+    "immersionMore": "Spent time in {language} outside the app?",
     "summary": "Summary",
-    "history": "History"
+    "history": "History",
+    "first": {
+      "day": "Day {count}",
+      "leadFirst": "Your path starts today. One unit is enough for the first step.",
+      "leadNext": "You have already taken your first steps. One more unit and the path takes shape.",
+      "path": "Your path",
+      "today": "Today",
+      "todaySub": "Your path in {language}.",
+      "badge": "First day",
+      "milestone": "First milestone",
+      "milestoneTitle": "{target} known words",
+      "milestoneProgress": "{current} of {target}",
+      "next": "Next milestone: {target} known words",
+      "placement": "Already know some {language}?",
+      "placementLink": "Take the placement test"
+    }
   },
   "quests": {
     "title": "Today’s quests",
@@ -1346,5 +1385,13 @@
     "saveError": "The practice could not be saved right now.",
     "retry": "Try again",
     "back": "Back to the alphabet"
+  },
+  "reminderPrompt": {
+    "ask": "Shall I remind you tomorrow at {time}?",
+    "yes": "Yes",
+    "later": "Later",
+    "done": "Noted: tomorrow at {time}.",
+    "blocked": "Allow notifications to turn the reminder on.",
+    "failed": "The reminder could not be turned on right now."
   }
 }

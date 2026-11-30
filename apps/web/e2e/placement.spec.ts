@@ -37,11 +37,11 @@ test.describe("placement test", () => {
     await expect(page.getByRole("dialog", { name: "Arrêter le test ?" })).toBeVisible();
     await page.getByRole("button", { name: "Arrêter", exact: true }).click();
     await expect(page).toHaveURL(/\/progress\?lang=it$/);
-    await expect(page.getByRole("heading", { name: "Où en es-tu en italien ?" })).toBeVisible();
+    await expect(page.getByText(/Tu as déjà des bases en italien/)).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     // Skipping every question of the first block ends the test at A1 after five questions.
-    await page.getByRole("link", { name: "Faire le test de niveau" }).click();
+    await page.getByRole("link", { name: "Passer le test de niveau" }).click();
     await page.getByRole("dialog", { name: "Test de niveau" }).getByRole("button", { name: "Commencer" }).click();
     for (let question = 1; question <= 5; question++) {
       await expect(page.getByText(new RegExp(`^Question ${question} · `))).toBeVisible();
@@ -60,7 +60,7 @@ test.describe("placement test", () => {
 
     // A finished test on the current bank: the Progress page no longer offers it, and Read shows the level kept.
     await page.goto("/progress");
-    await expect(page.getByRole("heading", { name: "Où en es-tu en italien ?" })).toHaveCount(0);
+    await expect(page.getByText(/Tu as déjà des bases en italien/)).toHaveCount(0);
     await expect(page.getByRole("row", { name: /Lire A2 Test de niveau/ })).toBeVisible();
 
     // On a wide screen the question has the rail of the levels visited.

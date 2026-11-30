@@ -6,6 +6,7 @@ import { gameSettingsSchema } from "@dailylingua/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { DayStrip } from "@/components/today/day-strip";
 import { GoalRing } from "@/components/today/goal-ring";
 import { OralCard } from "@/components/today/oral-card";
 import { WarmupCard } from "@/components/today/warmup-card";
@@ -90,7 +91,11 @@ export default async function TodayPage() {
       accentTolerance={settings.answerTolerance.accents}
       animateSummary={settings.celebrations === "full"}
       prepareText={gradedTextGenerationEnabled()}
-      goal={settings.ring.enabled && <GoalRing current={progress.xp} target={dailyGoalXp(settings.ring.tier)} showValue={settings.xpVisible} compact={path !== null} />}
+      goal={path === null && settings.ring.enabled && <GoalRing current={progress.xp} target={dailyGoalXp(settings.ring.tier)} showValue={settings.xpVisible} />}
+      strip={path !== null && (settings.ring.enabled || streak !== null) && (
+        <DayStrip userId={user.id} day={day} xp={progress.xp} target={dailyGoalXp(settings.ring.tier)} showValue={settings.xpVisible} ring={settings.ring.enabled}
+          streak={streak && { current: streak.current, mode: streak.mode === "weekly" ? "weekly" : "daily" }} animate={settings.celebrations === "full"} />
+      )}
       goalMet={settings.ring.enabled && progress.xp >= dailyGoalXp(settings.ring.tier)}
       quests={settings.quests.enabled && <QuestList userId={user.id} period="day" embedded={path !== null} />}
       path={path}
@@ -98,7 +103,7 @@ export default async function TodayPage() {
       unitCard={path === null && warmups.length > 0 && <WarmupCard warmups={warmups} language={enrollment.language} locale={locale} />}
       oralCard={path === null && oralCount > 0 && <OralCard language={enrollment.language} locale={locale} count={oralCount} />}
       roleplayAvailable={!user.isGuest}
-      detail={streak && streak.current > 0 && (
+      detail={path === null && streak && streak.current > 0 && (
         <details className="mt-5 rounded-xl border border-line bg-surface px-4">
           <summary className="min-h-11 cursor-pointer py-3">
             {tSession(streak.mode === "weekly" ? "streakWeeks" : "streakDays", { count: streak.current })}

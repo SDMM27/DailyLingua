@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { resolveGameSettings } from "@dailylingua/core";
-import { DataError, getUnitXp, listEnrollments } from "@dailylingua/data";
+import { learningDay, resolveGameSettings } from "@dailylingua/core";
+import { DataError, getLearningProgress, getUnitXp, listEnrollments } from "@dailylingua/data";
 import { gameSettingsSchema, isAssessmentUnit } from "@dailylingua/schemas";
 import { getLocale } from "next-intl/server";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { UnitExtrasProvider } from "@/components/unit/unit-extras";
 import { UnitPlayer } from "@/components/unit/unit-player";
+import { dailyGoalXp } from "@/lib/goal";
+import { vapidPublicKey } from "@/lib/push/env";
 import { getRequestClient, getSessionProfile, getSessionUser } from "@/lib/session";
 import { loadUnitProgress } from "@/lib/units/progress";
 import { visibleUnit, visibleUnitsFor } from "@/lib/units/visibility";
@@ -41,11 +43,13 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/par
   if (!unit || unit.language !== lang || lang !== enrollment.language) notFound();
 
   const startAtTest = (await searchParams).start === "test";
-  const [progress, locale, unitXp, warmups] = await Promise.all([
+  const [progress, locale, unitXp, warmups, today] = await Promise.all([
     loadUnitProgress(user.id, unit.id),
     getLocale(),
     getUnitXp(client, user.id, unit.id).catch(() => 0),
     loadDueWarmups(user.id, lang, profile.timeZone).catch(() => []),
+    // Only the facts line of the result screen reads it: a failing read hides that line, never the unit.
+    getLearningProgress(client, learningDay(new Date(), profile.timeZone)).catch(() => null),
   ]);
   const settings = resolveGameSettings(gameSettingsSchema.safeParse(profile.gameSettings).data, enrollment.dailyMinutes);
   const explanation = locale === "fr" ? "fr" : "en";
@@ -64,7 +68,16 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/par
       )
     : {};
 
-  const extras = { pathHref: `/parcours/${lang}`, number, startAtTest, unitXp, warmupItemIds: warmups.find((warmup) => warmup.unit.id === unit.id)?.itemIds ?? [], sources };
+  const streak = settings.streak.enabled ? today?.streak : null;
+  const day = today && (settings.ring.enabled || streak)
+    ? { xp: today.xp, target: settings.ring.enabled ? dailyGoalXp(settings.ring.tier) : null, streak: streak ? { current: streak.current, mode: streak.mode === "weekly" ? "weekly" : "daily" } : null }
+    : null;
+  const reminder = {
+    userId: user.id, publicKey: vapidPublicKey(), time: profile.reminderTime ?? settings.notifications.time,
+    weeklySummary: settings.notifications.weeklySummary, enabled: settings.notifications.enabled,
+  };
+
+  const extras = { pathHref: `/parcours/${lang}`, number, startAtTest, unitXp, warmupItemIds: warmups.find((warmup) => warmup.unit.id === unit.id)?.itemIds ?? [], sources, day, reminder };
 
   return (
     <UnitExtrasProvider value={extras}>

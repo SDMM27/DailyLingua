@@ -57,7 +57,7 @@ export function Sheet({ labelledBy, onClose, children }: { labelledBy: string; o
         aria-modal="true"
         aria-labelledby={labelledBy}
         onKeyDown={onKeyDown}
-        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-dvh w-full max-w-md overflow-y-auto rounded-t-sheet border-t border-line bg-surface px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl motion-safe:animate-[sheet-in_180ms_ease-out] motion-reduce:animate-[sheet-fade_100ms_linear] lg:inset-y-0 lg:my-auto lg:h-fit lg:max-w-lg lg:rounded-sheet lg:border lg:p-6"
+        className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-dvh w-full max-w-md overflow-y-auto rounded-t-sheet border-t border-line bg-surface px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl motion-safe:animate-[sheet-in_var(--motion-base)_var(--ease-out)] motion-reduce:animate-[sheet-fade_100ms_linear] lg:inset-y-0 lg:my-auto lg:h-fit lg:max-w-lg lg:rounded-sheet lg:border lg:p-6"
       >
         {children}
       </div>

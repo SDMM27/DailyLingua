@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
-import { deleteTestUser, expectNoHorizontalOverflow, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
+import { deleteTestUser, expectNoHorizontalOverflow, openMore, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
 
 test("a published A2 text opens from Today and the library, and saves one review card with its context", async ({ page }, testInfo) => {
   const { url, serviceRoleKey } = requireLocalSupabase();
@@ -20,6 +20,7 @@ test("a published A2 text opens from Today and the library, and saves one review
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await signUpAndInstall(page, email);
+    await openMore(page);
     await page.getByRole("link", { name: /Ouvrir dans le lecteur|Lire le texte du jour/ }).click();
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
     await expect(page.getByText("Audio en préparation.", { exact: true })).toBeVisible();
