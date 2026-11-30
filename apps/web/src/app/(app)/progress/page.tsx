@@ -55,7 +55,7 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
   const longDate = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" });
 
   // A learner who has just started (no measured level, no passed unit, under three study days): a short path, not a table of zeros.
-  const firstDays = overview.studyDays.length < 3 && overview.passedUnits.length === 0 && overview.skills.every((entry) => entry.source === "declared");
+  const firstDays = overview.firstStudyDays.length < 3 && overview.passedUnits.length === 0 && overview.skills.every((entry) => entry.source === "declared");
   if (firstDays) {
     const wordsStep = badgeFacts && practiceHours !== null ? nextSteps(badgeFacts, practiceHours).find((step) => step.family === "words") : undefined;
     const nextWords = wordsStep ? WORD_THRESHOLDS.find((threshold) => threshold > wordsStep.target) ?? null : null;
@@ -80,7 +80,7 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
           </nav>
         )}
         <FirstDays language={language} languageName={languageDisplayName(language, locale)}
-          day={overview.studyDays.length + (overview.studyDays.includes(today) ? 0 : 1)}
+          day={overview.firstStudyDays.length + (overview.firstStudyDays.includes(today) ? 0 : 1)}
           words={wordsStep ? { current: wordsStep.current, target: wordsStep.target } : null} nextWords={nextWords}
           placement={!placementDone} />
       </div>

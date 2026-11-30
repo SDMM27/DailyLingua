@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { previousGoalXp, previousStreak, readSeen, writeSeen } from "@/lib/motion/seen";
 import { prefersReducedMotion } from "@/lib/motion/use-count-up";
 
@@ -31,7 +31,7 @@ export function DayStrip({ userId, day, xp, target, showValue, ring, streak, ani
   const [tickFrom, setTickFrom] = useState<number | null>(null);
   const streakNow = streak?.current ?? 0;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const goalKey = `${userId}.goal`;
     const streakKey = `${userId}.streak`;
     const motion = animate && !prefersReducedMotion();

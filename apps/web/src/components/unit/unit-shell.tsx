@@ -94,7 +94,7 @@ export function UnitShell({ style, bar, onClose, closeLabel, children }: {
                     <span key={index} className="relative h-[5px] flex-1 overflow-hidden rounded-[3px] bg-line">
                       {(done || here) && (
                         <i
-                          className="motion-fill absolute inset-0 origin-left rounded-[3px] bg-accent transition-transform duration-[var(--motion-base)] ease-[var(--ease-out)]"
+                          className="motion-fill absolute inset-0 origin-left rtl:origin-right rounded-[3px] bg-accent transition-transform duration-[var(--motion-base)] ease-[var(--ease-out)]"
                           style={{ transform: `scaleX(${done ? 1 : stepFill})` }}
                         />
                       )}
