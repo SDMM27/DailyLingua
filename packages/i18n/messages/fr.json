@@ -647,7 +647,10 @@
     "next": "Lettre suivante",
     "wordsIntro": "Lis chaque mot à voix haute, puis touche-le pour voir sa lecture et son sens.",
     "wordToggle": "{word} : voir la lecture et le sens",
-    "listenWord": "Écouter {word}"
+    "listenWord": "Écouter {word}",
+    "wordUnderstood": "Compris",
+    "wordsProgress": "{done} / {total} mots lus",
+    "wordsAllRead": "Tous les mots sont lus !"
   },
   "unitSheet": {
     "meta": "Unité {number} · environ {minutes} min",
