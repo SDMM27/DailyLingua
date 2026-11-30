@@ -253,8 +253,16 @@
       "sessionLocked": "Opens after lesson 1",
       "further": "Go further · lesson {number}",
       "oral": "Out loud",
-      "readText": "Read today’s text",
-      "quietLabel": "Other activities"
+      "readText": "Read today’s text"
+    },
+    "more": {
+      "title": "Go further",
+      "questsHint": "Three small challenges of the day to earn XP",
+      "oralHint": "Five minutes to work on your pronunciation",
+      "roleplayHint": "A conversation to put it into practice",
+      "mapHint": "Every unit and your progress",
+      "historyHint": "What you did, day after day",
+      "readHint": "The text of your session in the reader, at your own pace"
     },
     "done": {
       "title": "All done for today",

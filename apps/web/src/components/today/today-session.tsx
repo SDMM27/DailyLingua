@@ -21,7 +21,19 @@ import { TodayAction } from "./today-action";
 import { TodayPath } from "./today-path";
 import { WritingFeedback } from "./writing-feedback";
 
-const QUIET = "inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4";
+/** A row of « Pour aller plus loin »: a title, one line saying what it is, a chevron. */
+const MORE_ROW = "flex min-h-16 w-full items-center gap-3 border-b border-line py-3 text-start";
+function MoreRow({ title, hint }: { title: string; hint: string }) {
+  return (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-sm text-muted">{hint}</span>
+      </span>
+      <span aria-hidden="true" className="text-xl text-muted rtl:-scale-x-100">›</span>
+    </>
+  );
+}
 
 export function TodaySession({ language, timeZone, languageName, children, goal, goalMet = false, detail, quests, path, oralLink, unitCard, oralCard, roleplayAvailable, accentTolerance, animateSummary, prepareText }: {
   language: string;
@@ -144,6 +156,10 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
     goalMet,
   }) : null;
 
+  // The action sits under the stop it leads to; "done" (going further) and "loading" have no stop and sit under the header.
+  const stopLeads = next !== null && ["review", "session", "lesson", "bilan", "warmup"].includes(next.kind);
+  const actionButton = next && <TodayAction action={next} resumeStep={current ? stepNumber(current.step) : null} busy={starting || !sync} onStart={() => { void begin(); }} />;
+
   return (
     <>
       <SessionPrefetch language={language} timeZone={timeZone} retry={retry} prepareText={prepareText} offlineLocale={locale} onPacket={receive} onUnavailable={missing} />
@@ -158,7 +174,7 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
         <>
           {children}
           {path && next ? (
-            <div style={languageStyle(language)} className="pb-28">
+            <div style={languageStyle(language)} className="pb-6">
               <div className="mt-6 flex items-center justify-between gap-4">
                 <p aria-hidden="true" className="sd-display min-w-0 text-3xl">{today("title")}</p>
                 {goal}
@@ -172,33 +188,39 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
                   <p className="mt-1">{today("done.body")}</p>
                 </div>
               )}
+              {!stopLeads && actionButton}
               <TodayPath
                 model={path}
                 language={language}
                 session={{ state: sessionState, reviews, hasText: Boolean(packet?.text), minutes: packet?.session.format ?? null, textTitle: packet?.text?.title ?? null, resumeStep: current ? stepNumber(current.step) : null }}
                 action={next}
+                actionButton={stopLeads && actionButton}
                 online={online}
                 busy={starting || !sync}
                 onRetry={retrySession}
                 onStart={() => { void begin(); }}
               />
               {saveError && <FormMessage kind="error">{t("saveError")}</FormMessage>}
-              <nav aria-label={today("path.quietLabel")} className="mt-8 flex flex-wrap gap-x-5 border-t border-line pt-3">
-                {quests && (
-                  <details className="w-full">
-                    <summary className={`${QUIET} cursor-pointer`}>{questsText("title")}</summary>
-                    {quests}
-                  </details>
-                )}
-                {oralLink && <Link href="/oral" className={QUIET}>{today("path.oral")}</Link>}
-                {roleplayAvailable && finished && !empty && online && <Link href="/roleplay" className={QUIET}>{roleplay("open")}</Link>}
-                {online && <Link href="/history" className={QUIET}>{today("historyLink")}</Link>}
-                <Link href={`/parcours/${language}`} className={QUIET}>{today("unit.map")}</Link>
-                {online && packet?.text && <Link href={`/library/${packet.text.id}`} className={QUIET}>{today("path.readText")}</Link>}
+              <nav aria-labelledby="today-more" className="mt-10">
+                <h2 id="today-more" className="meta">{today("more.title")}</h2>
+                <div className="mt-2 border-t border-line">
+                  {quests && (
+                    <details className="group">
+                      <summary className={`${MORE_ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                        <MoreRow title={questsText("title")} hint={today("more.questsHint")} />
+                      </summary>
+                      <div className="border-b border-line pb-3">{quests}</div>
+                    </details>
+                  )}
+                  {oralLink && <Link href="/oral" className={MORE_ROW}><MoreRow title={today("path.oral")} hint={today("more.oralHint")} /></Link>}
+                  {roleplayAvailable && finished && !empty && online && <Link href="/roleplay" className={MORE_ROW}><MoreRow title={roleplay("open")} hint={today("more.roleplayHint")} /></Link>}
+                  {online && packet?.text && <Link href={`/library/${packet.text.id}`} className={MORE_ROW}><MoreRow title={today("path.readText")} hint={today("more.readHint")} /></Link>}
+                  <Link href={`/parcours/${language}`} className={MORE_ROW}><MoreRow title={today("unit.map")} hint={today("more.mapHint")} /></Link>
+                  {online && <Link href="/history" className={MORE_ROW}><MoreRow title={today("historyLink")} hint={today("more.historyHint")} /></Link>}
+                </div>
               </nav>
               <div className="mt-5 empty:hidden">{sync && <WritingFeedback sync={sync} language={language} />}</div>
               {detail}
-              <TodayAction action={next} resumeStep={current ? stepNumber(current.step) : null} busy={starting || !sync} onStart={() => { void begin(); }} />
             </div>
           ) : (
             <>

@@ -253,8 +253,16 @@
       "sessionLocked": "S’ouvre après la leçon 1",
       "further": "Aller plus loin · leçon {number}",
       "oral": "À voix haute",
-      "readText": "Lire le texte du jour",
-      "quietLabel": "Autres activités"
+      "readText": "Lire le texte du jour"
+    },
+    "more": {
+      "title": "Pour aller plus loin",
+      "questsHint": "Trois petits défis du jour pour gagner des XP",
+      "oralHint": "Cinq minutes pour travailler ta prononciation",
+      "roleplayHint": "Une conversation pour mettre en pratique",
+      "mapHint": "Toutes les unités et ta progression",
+      "historyHint": "Ce que tu as fait, jour après jour",
+      "readHint": "Le texte de ta séance dans le lecteur, à ton rythme"
     },
     "done": {
       "title": "Tout est fait pour aujourd’hui",

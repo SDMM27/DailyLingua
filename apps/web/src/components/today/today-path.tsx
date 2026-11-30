@@ -30,9 +30,9 @@ const NODE_CLASS: Record<Status, string> = {
 
 /**
  * The path of today: the lessons of the unit and the stops of the session, one `<ol>`. The stop `nextAction` points at
- * is the current one; the rest of the day is done or still to come. The stops only read; the action is the fixed bar.
+ * is the current one and carries the action of the day (`actionButton`); the rest of the day is done or still to come.
  */
-export function TodayPath({ model, language, session, action, online, busy, onRetry, onStart }: {
+export function TodayPath({ model, language, session, action, actionButton, online, busy, onRetry, onStart }: {
   model: TodayPathModel;
   language: string;
   session: {
@@ -45,6 +45,8 @@ export function TodayPath({ model, language, session, action, online, busy, onRe
     resumeStep: number | null;
   };
   action: NextAction;
+  /** The primary action, shown under the current stop. */
+  actionButton: ReactNode;
   online: boolean;
   /** The session is opening, or there is no event store to open it with. */
   busy: boolean;
@@ -149,10 +151,11 @@ export function TodayPath({ model, language, session, action, online, busy, onRe
           >
             <span aria-hidden="true" className={`${NODE} ${NODE_CLASS[stop.status]}`}>{stop.mark}</span>
             <div className="min-w-0 flex-1">
-              {stop.href && stop.status !== "done"
+              {stop.href && stop.status === "todo"
                 ? <Link href={stop.href} className="block min-h-11 py-0.5">{body}</Link>
                 : <div>{body}</div>}
               {stop.extra}
+              {current && actionButton}
             </div>
           </li>
         );
