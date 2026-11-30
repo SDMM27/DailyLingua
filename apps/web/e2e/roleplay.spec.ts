@@ -1,6 +1,6 @@
 import type { RoleplayGame, RoleplayTurnRequest } from "@dailylingua/schemas";
 import { expect, test } from "@playwright/test";
-import { deleteTestUser, expectNoHorizontalOverflow, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
+import { deleteTestUser, expectNoHorizontalOverflow, openMore, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
 
 test.use({ serviceWorkers: "block" });
 
@@ -85,6 +85,7 @@ test("plays by keyboard and voice, then reports only confirmed XP", async ({ pag
       return route.fulfill({ json: { rejected: [] } });
     });
 
+    await openMore(page);
     await page.getByRole("link", { name: /^À voix haute/ }).click();
     await page.getByRole("link", { name: "Ouvrir le jeu de rôle" }).click();
     await page.getByRole("button", { name: /Commander au café/ }).click();

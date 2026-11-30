@@ -133,3 +133,11 @@ export async function signUpAndInstallToPlacementOffer(page: Page, email: string
   await signUpAndCompleteInstallation(page, email, /Je comprends l’essentiel du quotidien/, knownLanguage);
   await expect(page).toHaveURL(/\/placement\/it\/bienvenue$/);
 }
+
+/** Today keeps everything but the one action under « Plus »: opens it (no-op on the screen without a path). */
+export async function openMore(page: Page) {
+  // Today renders after the redirect: wait for the disclosure before opening it, and open it only once.
+  const more = page.locator("details > summary").filter({ hasText: /^Plus/ });
+  await more.waitFor();
+  if (!(await more.locator("xpath=..").evaluate((details) => (details as HTMLDetailsElement).open))) await more.click();
+}

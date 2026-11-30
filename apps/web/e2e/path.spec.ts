@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { collectErrors, deleteTestUser, expectNoHorizontalOverflow, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
+import { collectErrors, deleteTestUser, expectNoHorizontalOverflow, openMore, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
 
 /** The path map on an iPhone-sized screen: the tab, the line, the unit sheet and « Je connais déjà ». Needs the local Supabase stack. */
 test.beforeAll(() => {
@@ -46,6 +46,7 @@ test.describe("path map", () => {
     await page.getByLabel("Mot de passe").fill("e2e-password-123");
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/$/);
+    await openMore(page);
     await page.getByRole("link", { name: "Voir le parcours" }).click();
     await expect(page).toHaveURL(/\/parcours\/it$/);
   });

@@ -1,11 +1,12 @@
 import { placementBankOf } from "@dailylingua/content/placement";
-import { addDays, immersionCloseThrough, languageDisplayName, learningDay, nextSteps, oldestEditableImmersionDay, resolveGameSettings, valueToLevel } from "@dailylingua/core";
+import { WORD_THRESHOLDS, addDays, immersionCloseThrough, languageDisplayName, learningDay, nextSteps, oldestEditableImmersionDay, resolveGameSettings, valueToLevel } from "@dailylingua/core";
 import { getBadgeLanguageFacts, getImmersionOverview, getPracticeHours, hasPlacementOnVersion, getProgressOverview, listBadgeAwards, listImmersionClosed } from "@dailylingua/data";
 import { gameSettingsSchema } from "@dailylingua/schemas";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PlacementEntryCard } from "@/components/placement/placement-entry-card";
+import { FirstDays } from "@/components/progress/first-days";
 import { MilestonesSection } from "@/components/progress/milestones-section";
 import { SectionSwitch } from "@/components/ui/section-switch";
 import { QuestList } from "@/components/quests/quest-list";
@@ -52,6 +53,39 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
   const contentLocale = locale === "fr" ? "fr" : "en";
   const shortDate = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", timeZone: "UTC" });
   const longDate = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" });
+
+  // A learner who has just started (no measured level, no passed unit, under three study days): a short path, not a table of zeros.
+  const firstDays = overview.studyDays.length < 3 && overview.passedUnits.length === 0 && overview.skills.every((entry) => entry.source === "declared");
+  if (firstDays) {
+    const wordsStep = badgeFacts && practiceHours !== null ? nextSteps(badgeFacts, practiceHours).find((step) => step.family === "words") : undefined;
+    const nextWords = wordsStep ? WORD_THRESHOLDS.find((threshold) => threshold > wordsStep.target) ?? null : null;
+    return (
+      <div className="progress-page">
+        <div className="mb-5">
+          <SectionSwitch
+            label={t("switchLabel")}
+            current="/progress"
+            items={[{ href: "/progress", label: t("summary") }, { href: "/history", label: t("history") }]}
+          />
+        </div>
+        {languages.length > 1 && (
+          <nav aria-label={t("languages")} className="mb-6 flex flex-wrap gap-2">
+            {languages.map((candidate) => (
+              <Link key={candidate} href={candidate === languages[0] ? "/progress" : `/progress?lang=${candidate}`}
+                aria-current={candidate === language ? "page" : undefined}
+                className={`inline-flex min-h-11 items-center rounded-lg border px-3 font-semibold ${candidate === language ? "border-accent text-accent-strong" : "border-line text-muted"}`}>
+                {languageDisplayName(candidate, locale)}
+              </Link>
+            ))}
+          </nav>
+        )}
+        <FirstDays language={language} languageName={languageDisplayName(language, locale)}
+          day={overview.studyDays.length + (overview.studyDays.includes(today) ? 0 : 1)}
+          words={wordsStep ? { current: wordsStep.current, target: wordsStep.target } : null} nextWords={nextWords}
+          placement={!placementDone} />
+      </div>
+    );
+  }
 
   return (
     <div className="progress-page">

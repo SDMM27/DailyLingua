@@ -3,7 +3,7 @@
 import { gradeUnitTest, stepValidated, type AccentTolerance, type UnitAttempt } from "@dailylingua/core";
 import { isAssessmentUnit, isScriptUnit, type Unit, type UnitItem } from "@dailylingua/schemas";
 import { useTranslations } from "next-intl";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import type { UnitEvent } from "@/lib/units/events";
@@ -61,7 +61,7 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
   const warmup = useTranslations("warmup");
   const actions = useTranslations("common.actions");
   const steps = useMemo(() => flatSteps(unit), [unit]);
-  const { openPath, startAtTest: asked, unitXp, warmupItemIds, sources } = useUnitExtras();
+  const { openPath, startAtTest: asked, unitXp, warmupItemIds, sources, number: unitNumber, day, reminder } = useUnitExtras();
   // The bilan is only a test: it opens on it, with no lessons before.
   const bilan = isAssessmentUnit(unit);
   const startAtTest = asked || bilan;
@@ -69,6 +69,7 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
   const [index, setIndex] = useState(() => (startAtTest ? Math.max(0, flatSteps(unit).findIndex((step) => step.step === "test")) : firstOpenStep(unit, progress)));
   const [infoDone, setInfoDone] = useState(false);
   const [share, setShare] = useState(0);
+  const [position, setPosition] = useState<{ kind: "subLine" | "subItem"; current: number; total: number } | null>(null);
   const [direct, setDirect] = useState(startAtTest);
   const [xp, setXp] = useState(0);
   const [prefs, setPrefs] = useState<DialoguePrefs>({ translation: false, transliteration: false });
@@ -77,6 +78,9 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
   const [result, setResult] = useState<Result | null>(null);
   const [testRun, setTestRun] = useState(startAtTest ? 1 : 0);
   const attempts = useRef<UnitAttempt[]>([]);
+  // Stable, and a no-op for the same position: the steps report theirs from an effect.
+  const onLine = useCallback((current: number, total: number) => setPosition((previous) => previous?.kind === "subLine" && previous.current === current && previous.total === total ? previous : { kind: "subLine", current, total }), []);
+  const onItem = useCallback((current: number, total: number) => setPosition((previous) => previous?.kind === "subItem" && previous.current === current && previous.total === total ? previous : { kind: "subItem", current, total }), []);
 
   const current = steps[index]!;
   const stepLabels = steps.map((step) => t(`steps.${step.step}`));
@@ -99,6 +103,7 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
     setIndex(next);
     setInfoDone(false);
     setShare(0);
+    setPosition(null);
   }
 
   function completeStep() {
@@ -179,7 +184,7 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
 
   if (screen === "warmup") {
     return (
-      <UnitShell style={style} bar={{ steps: [warmup("name")], position: 1, stepProgress: share, xp: null, offline }} onClose={() => setPaused(true)}>
+      <UnitShell style={style} bar={{ steps: [warmup("name")], position: 1, stepProgress: share, xp: null, offline, subLabel: position && t(position.kind, position), animate }} onClose={() => setPaused(true)}>
         {warning}
         <ExerciseRunner
           key="warmup"
@@ -191,6 +196,8 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
           onAttempt={onWarmupAttempt}
           onXp={() => undefined}
           onProgress={setShare}
+          onPosition={onItem}
+          animate={animate}
           onDone={() => { setShare(0); setScreen("warmupDone"); }}
         />
         {paused && <PauseSheet label={warmup("name")} onContinue={() => setPaused(false)} onLeave={onLeave} />}
@@ -234,6 +241,7 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
           language={language}
           locale={locale}
           unitTitle={unit.title[locale]}
+          unitNumber={unitNumber}
           passed={result.passed}
           correct={result.correct}
           total={result.total}
@@ -244,6 +252,10 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
           missed={result.missed}
           hasNext={nextUnit !== null}
           animate={animate}
+          xpVisible={xpVisible}
+          day={day}
+          gain={payXp ? xp + UNIT_TEST_XP_ESTIMATE : 0}
+          reminder={reminder}
           onNext={() => nextUnit && onOpenUnit(nextUnit.id)}
           onBack={openPath ?? onLeave}
           onRetake={() => startTest(direct)}
@@ -252,7 +264,7 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
     );
   }
 
-  const bar = { steps: stepLabels, position: index + 1, stepProgress: share, xp: xpVisible && !direct && payXp ? xp : null, offline };
+  const bar = { steps: stepLabels, position: index + 1, stepProgress: share, xp: xpVisible && !direct && payXp ? xp : null, offline, subLabel: position && t(position.kind, position), animate };
   const hasInfo = bilan
     ? false
     : isScriptUnit(unit)
@@ -268,7 +280,7 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
         unit.kind === "script" ? (
           <ScriptInfo unit={unit} step={current.step} locale={locale} onFinished={afterInfo} />
         ) : unit.kind !== "situation" ? null : current.step === "dialogue" ? (
-          <DialogueStep key="dialogue" language={language} locale={locale} dialogue={unit.dialogue} prefs={prefs} onPrefs={setPrefs} onFinished={afterInfo} />
+          <DialogueStep key="dialogue" language={language} locale={locale} dialogue={unit.dialogue} prefs={prefs} onPrefs={setPrefs} onProgress={setShare} onPosition={onLine} onFinished={afterInfo} />
         ) : current.step === "key_phrases" ? (
           <KeyPhrasesInfo key="key-phrases" phrases={unit.keyPhrases} language={language} locale={locale} onContinue={afterInfo} />
         ) : unit.grammar ? (
@@ -288,6 +300,8 @@ export function UnitFlow({ unit, progress, locale, tolerance, xpVisible, animate
           showXp={payXp && xpVisible}
           onXp={(gain) => { if (payXp) setXp((value) => value + gain); }}
           onProgress={setShare}
+          onPosition={onItem}
+          animate={animate}
           onDone={completeStep}
         />
       ) : (

@@ -35,6 +35,16 @@
   --lang-fern: #3d6b3a; --lang-fern-soft: #e1ecdc;
   --lang-graphite: #4a5563; --lang-graphite-soft: #e4e7eb;
   --on-lang: #ffffff;
+  /* Motion: press for taps, fast for ticks, base for reveals, slow for fills, reward for the one celebration per screen. */
+  --motion-press: 100ms;
+  --motion-fast: 160ms;
+  --motion-base: 240ms;
+  --motion-slow: 400ms;
+  --motion-reward: 700ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Reward moments only (a gain, a station that fills): never on navigation or on an error. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -150,7 +160,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .session-summary-enter {
-    animation: session-summary-enter 600ms ease-out;
+    animation: session-summary-enter var(--motion-slow) var(--ease-out);
   }
 }
 
@@ -161,10 +171,87 @@
 
 @keyframes sheet-in {
   from { transform: translateY(24px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes sheet-fade {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes reveal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes tick-draw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes digit-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-100%); }
+}
+
+@keyframes digit-in {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: none; }
+}
+
+/*
+ * Motion utilities of the reward screens. Each one plays once on mount; `--d` delays it. With the "reduced" game setting
+ * the components do not use them (they render the final state); with the system setting, transforms go away and
+ * only a short fade remains.
+ */
+@utility m-reveal {
+  animation: reveal-up var(--motion-base) var(--ease-out) var(--d, 0ms) both;
+}
+
+@utility m-fade {
+  animation: reveal-fade var(--motion-fast) linear both;
+}
+
+@utility m-pop {
+  animation: pop-in var(--motion-slow) var(--ease-spring) var(--d, 0ms) both;
+}
+
+@utility m-tick {
+  stroke-dasharray: 24;
+  animation: tick-draw var(--motion-fast) var(--ease-out) var(--d, 120ms) both;
+}
+
+@utility m-digit-out {
+  animation: digit-out var(--motion-base) var(--ease-in) var(--d, 0ms) forwards;
+}
+
+@utility m-digit-in {
+  animation: digit-in var(--motion-base) var(--ease-spring) var(--d, 0ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-reveal, .m-pop, .m-digit-in {
+    animation: reveal-fade 120ms linear var(--d, 0ms) both;
+  }
+  .m-digit-out {
+    animation: none;
+    opacity: 0;
+  }
+  .m-tick {
+    animation: none;
+  }
+  .motion-fill {
+    transition-property: opacity !important;
+    transition-duration: 120ms !important;
+  }
 }

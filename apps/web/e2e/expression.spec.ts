@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
-import { deleteTestUser, expectNoHorizontalOverflow, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
+import { deleteTestUser, expectNoHorizontalOverflow, openMore, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
 
 const port = Number(process.env.E2E_EXPRESSION_AI_PORT ?? 0);
 const score = { score: 4, comment: "La réponse est claire." };
@@ -66,7 +66,8 @@ test.describe("offline writing and server-verified rewrite", () => {
         await expect(page.getByText(title, { exact: true })).toBeVisible();
         await expect(page.getByText("Prête hors ligne")).toBeVisible();
         await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-        await page.getByRole("button", { name: "Commencer la séance" }).click();
+        await openMore(page);
+    await page.getByRole("button", { name: /^Commencer la séance/ }).click();
         await page.clock.install();
         await page.context().setOffline(true);
         try {

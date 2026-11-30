@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { CSSProperties, ReactNode } from "react";
+import { useCountUp } from "@/lib/motion/use-count-up";
 import { Icon } from "./icons";
 
 export interface UnitBarProps {
@@ -16,12 +17,28 @@ export interface UnitBarProps {
   offline: boolean;
   /** The name shown for the current position, when it is not `steps[position - 1]` (the workshop: several screens per item). */
   label?: string;
+  /** Where the learner is inside the step (« Réplique 5 sur 11 »), under the bar. */
+  subLabel?: string | null;
+  /** Counters count up (the "full" celebrations setting); otherwise they show the value at once. */
+  animate?: boolean;
+}
+
+/** The XP of the unit as a readable pill, counting up when it grows. The spoken value is the labelled estimate. */
+function XpPill({ xp, animate }: { xp: number; animate: boolean }) {
+  const t = useTranslations("unit");
+  const shown = useCountUp(xp, { animate, duration: 400 });
+  return (
+    <span role="img" className="inline-flex items-center rounded-full bg-xp-soft px-2.5 py-1.5 font-mono text-[15px] leading-none font-medium text-xp" aria-label={t("xpEstimate", { xp })}>
+      <span aria-hidden="true">{t("xpPill", { xp: shown })}</span>
+    </span>
+  );
 }
 
 /**
- * The frame of every screen of a unit: a thin bar (close, the name of the step with its number, a hairline of progress,
- * the XP or the offline mark), a scrolling zone and an action footer. Full screen, without the tab bar. `bar` is absent
- * on the entry and result screens, which show only the close button (or nothing).
+ * The frame of every screen of a unit: a thin bar (close, the name of the step with its number, the XP pill or the offline
+ * mark), one segment of progress per step (the current one fills as the learner moves through it), a scrolling zone and
+ * an action footer. Full screen, without the tab bar. `bar` is absent on the entry and result screens, which show only
+ * the close button (or nothing).
  */
 export function UnitShell({ style, bar, onClose, closeLabel, children }: {
   style?: CSSProperties;
@@ -35,46 +52,58 @@ export function UnitShell({ style, bar, onClose, closeLabel, children }: {
   const session = useTranslations("dailySession");
   const total = bar?.steps.length ?? 0;
   const name = bar ? (bar.label ?? bar.steps[bar.position - 1] ?? "") : "";
-  const fill = bar && total > 0 ? Math.min(1, Math.max(0, (bar.position - 1 + bar.stepProgress) / total)) : 0;
+  const stepFill = bar ? Math.min(1, Math.max(0, bar.stepProgress)) : 0;
   return (
     <section data-unit style={style} className="fixed inset-0 z-20 bg-bg text-ink">
       <div className="mx-auto flex h-full w-full max-w-md flex-col">
-        <header className="flex items-center gap-2 ps-2 pe-4 pt-[env(safe-area-inset-top)]">
-          {onClose && (
-            <button type="button" aria-label={closeLabel ?? t("pause")} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full">
-              <Icon name="close" />
-            </button>
-          )}
+        <header className="ps-2 pe-4 pt-[env(safe-area-inset-top)]">
+          <div className="flex min-h-11 items-center gap-2">
+            {onClose && (
+              <button type="button" aria-label={closeLabel ?? t("pause")} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-full">
+                <Icon name="close" />
+              </button>
+            )}
+            {bar && (
+              <>
+                <span aria-hidden="true" className="meta min-w-0 flex-1 truncate">{t("stepLabel", { name, position: bar.position, total })}</span>
+                <div className="shrink-0 text-end">
+                  {bar.offline ? (
+                    <span className="meta" role="status">{session("offline")}</span>
+                  ) : bar.xp !== null ? (
+                    <XpPill xp={bar.xp} animate={bar.animate ?? false} />
+                  ) : null}
+                </div>
+              </>
+            )}
+          </div>
           {bar && (
-            <>
-              <div
-                className="min-w-0 flex-1"
-                role="progressbar"
-                aria-label={name}
-                aria-valuemin={1}
-                aria-valuemax={total}
-                aria-valuenow={bar.position}
-                aria-valuetext={t("progress", { position: bar.position, total, name })}
-              >
-                <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px] leading-tight text-muted">
-                  <b className="truncate font-semibold text-ink">{name}</b>
-                  <span className="font-mono">{t("stepCount", { position: bar.position, total })}</span>
-                </div>
-                <div aria-hidden="true" className="h-[3px] overflow-hidden rounded-full bg-surface-2">
-                  <i className="block h-full rounded-full bg-accent transition-[width] duration-base motion-reduce:transition-none" style={{ width: `${fill * 100}%` }} />
-                </div>
+            <div
+              className="px-3 pt-1 pb-0.5"
+              role="progressbar"
+              aria-label={name}
+              aria-valuemin={1}
+              aria-valuemax={total}
+              aria-valuenow={bar.position}
+              aria-valuetext={t("progress", { position: bar.position, total, name })}
+            >
+              <div aria-hidden="true" className="flex gap-1">
+                {bar.steps.map((step, index) => {
+                  const done = index + 1 < bar.position;
+                  const here = index + 1 === bar.position;
+                  return (
+                    <span key={index} className="relative h-[5px] flex-1 overflow-hidden rounded-[3px] bg-line">
+                      {(done || here) && (
+                        <i
+                          className="motion-fill absolute inset-0 origin-left rounded-[3px] bg-accent transition-transform duration-[var(--motion-base)] ease-[var(--ease-out)]"
+                          style={{ transform: `scaleX(${done ? 1 : stepFill})` }}
+                        />
+                      )}
+                    </span>
+                  );
+                })}
               </div>
-              <div className="min-w-14 text-end">
-                {bar.offline ? (
-                  <span className="meta" role="status">{session("offline")}</span>
-                ) : bar.xp !== null ? (
-                  <span role="img" className="inline-flex items-center gap-1 font-mono text-sm font-medium text-xp" aria-label={t("xpEstimate", { xp: bar.xp })}>
-                    <Icon name="xp" className="size-3.5" />
-                    <span aria-hidden="true">≈{bar.xp}</span>
-                  </span>
-                ) : null}
-              </div>
-            </>
+              {bar.subLabel && <p aria-hidden="true" className="meta mt-2">{bar.subLabel}</p>}
+            </div>
           )}
         </header>
         {children}

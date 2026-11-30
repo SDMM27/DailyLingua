@@ -61,7 +61,7 @@ export function TodayAction({ action, resumeStep, busy, onStart }: {
 
   const className = `${buttonClass(primary ? "primary" : "secondary")} w-full sm:w-auto sm:min-w-64 ${primary ? "" : "bg-surface"}`;
   return (
-    <div aria-live="polite" className="mt-3">
+    <div aria-live="polite">
       {href ? (
         <Link href={href} className={className}>{label}</Link>
       ) : (

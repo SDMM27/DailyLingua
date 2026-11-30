@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { deleteTestUser, expectNoHorizontalOverflow, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
+import { deleteTestUser, expectNoHorizontalOverflow, openMore, requireLocalSupabase, signUpAndInstall, uniqueEmail } from "./helpers";
 
 /**
  * "Dire" in the expression step at 390 px: a fake SpeechRecognition (the test plays the learner voice through
@@ -94,7 +94,8 @@ test.describe("spoken production", () => {
 
   async function reachExpression(page: Page, email: string) {
     await signUpAndInstall(page, email);
-    await page.getByRole("button", { name: "Commencer la séance" }).click();
+    await openMore(page);
+    await page.getByRole("button", { name: /^Commencer la séance/ }).click();
     await page.clock.install();
     await page.getByRole("button", { name: "Lire le texte" }).click();
     await page.clock.fastForward(5_000);

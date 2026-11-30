@@ -65,7 +65,7 @@ export function BottomSheet({ labelledBy, modal = true, tone = "rule", onClose, 
         aria-modal={modal ? true : undefined}
         aria-labelledby={labelledBy}
         onKeyDown={onKeyDown}
-        className={`fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-md rounded-t-sheet border-t-[3px] border-double border-ink bg-surface px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] ${tone === "rule" ? "shadow-2xl" : "shadow-lg"} motion-safe:animate-[sheet-in_180ms_ease-out] motion-reduce:animate-[sheet-fade_100ms_linear]`}
+        className={`fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-md rounded-t-sheet border-t-[3px] border-double border-ink bg-surface px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] ${tone === "rule" ? "shadow-2xl" : "shadow-lg"} motion-safe:animate-[sheet-in_var(--motion-base)_var(--ease-out)] motion-reduce:animate-[sheet-fade_100ms_linear]`}
       >
         {modal && <div aria-hidden="true" className="mx-auto mb-4 h-1.5 w-9 rounded-full bg-border-strong" />}
         {children}
