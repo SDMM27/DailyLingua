@@ -286,11 +286,12 @@ export function fluencyPass(proof: FluencyProof): RuleOutcome {
 
 /**
  * `session.complete` (10 XP): once a day, for the session of the day whose steps are all validated. A `review_only`
- * session counts too: the app had no text to offer that day, and the learner did all it asked (M4 acceptance, #10).
- * A `catch_up` session never does.
+ * session counts too when it had cards to review: the app had no text to offer that day, and the learner did all it
+ * asked (M4 acceptance, #10). An empty `review_only` session and a `catch_up` session never do.
  */
-export function sessionComplete(proof: { kind: "daily" | "catch_up" | "review_only"; allStepsValidated: boolean }): RuleOutcome {
-  return outcome("session.complete", proof.kind !== "catch_up" && proof.allStepsValidated ? RULE_XP["session.complete"] : 0);
+export function sessionComplete(proof: { kind: "daily" | "catch_up" | "review_only"; allStepsValidated: boolean; reviewedCards?: number }): RuleOutcome {
+  const earns = proof.kind === "daily" || (proof.kind === "review_only" && (proof.reviewedCards ?? 0) > 0);
+  return outcome("session.complete", earns && proof.allStepsValidated ? RULE_XP["session.complete"] : 0);
 }
 
 /**
