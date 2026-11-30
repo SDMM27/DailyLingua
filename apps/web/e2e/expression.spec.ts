@@ -63,11 +63,12 @@ test.describe("offline writing and server-verified rewrite", () => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.emulateMedia({ colorScheme: appearance });
         await signUpAndInstall(page, email);
-        await expect(page.getByText(title, { exact: true })).toBeVisible();
+        // The session of the day sits under « Plus » on a Today that leads with the path.
+        await openMore(page);
+        await expect(page.getByRole("button", { name: /^Commencer la séance/ })).toBeVisible();
         await expect(page.getByText("Prête hors ligne")).toBeVisible();
         await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-        await openMore(page);
-    await page.getByRole("button", { name: /^Commencer la séance/ }).click();
+        await page.getByRole("button", { name: /^Commencer la séance/ }).click();
         await page.clock.install();
         await page.context().setOffline(true);
         try {
