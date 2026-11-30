@@ -303,6 +303,7 @@
     "saveError": "This device couldn’t save your progress. Try again.",
     "dayEnded": "A new learning day has started. Go back to Today to load the new session.",
     "reopen": "View wrap-up",
+    "nothingDue": "Nothing to review today.",
     "pauseTitle": "Session paused",
     "pauseBody": "You’ll pick up at {step}.",
     "continue": "Continue",
