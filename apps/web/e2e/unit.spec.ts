@@ -57,7 +57,12 @@ test.describe("unit player", () => {
     await page.getByLabel("Mot de passe").fill("e2e-password-123");
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/$/);
-    expect((await page.goto("/parcours/ru/ru-a1-01-saluer"))?.status()).toBe(404);
-    expect((await page.goto("/parcours/it/it-a1-99-nope"))?.status()).toBe(404);
+    // The signed-in screens stream behind a loading screen: the status is already sent when the page says « not found »,
+    // so the 404 is the not-found screen (marked noindex), not the HTTP status.
+    for (const path of ["/parcours/ru/ru-a1-01-saluer", "/parcours/it/it-a1-99-nope"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+      await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
+    }
   });
 });
