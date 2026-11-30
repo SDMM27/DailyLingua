@@ -88,7 +88,7 @@ export function TodayPath({ model, language, session, action, actionButton, onli
   const reviewOnly = !session.hasText;
   const sessionCurrent = action.kind === "review" || action.kind === "session";
   const sessionStatus: Status = session.state === "finished" ? "done" : sessionCurrent ? "current" : "todo";
-  // The session stays reachable while a lesson comes first: its stop has a quiet button, the bar keeps the one primary action.
+  // The session stays reachable while a lesson comes first: its stop has a quiet button, the current stop keeps the one primary action.
   let sessionButton: string | null = null;
   if (session.state === "finished") sessionButton = tSession("reopen");
   else if ((session.state === "ready" || session.state === "resume") && !sessionCurrent) {

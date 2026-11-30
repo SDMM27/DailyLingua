@@ -44,11 +44,11 @@ export function TodaySession({ language, timeZone, languageName, children, goal,
   /** The daily goal is reached: the lesson of the path is then optional. */
   goalMet?: boolean;
   detail: ReactNode;
-  /** The quests of the day, behind a quiet link. */
+  /** The quests of the day, a row of « Pour aller plus loin » that unfolds. */
   quests?: ReactNode;
   /** The path of today (a learner on the beginner path); without it the screen is the session of the day alone. */
   path?: TodayPathModel | null;
-  /** « À voix haute » as a quiet link of the path. */
+  /** « À voix haute » as a row of « Pour aller plus loin ». */
   oralLink?: boolean;
   /** Without a path: the warm-up card, under the session. */
   unitCard?: ReactNode;
