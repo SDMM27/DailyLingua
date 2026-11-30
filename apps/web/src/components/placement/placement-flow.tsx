@@ -1,7 +1,7 @@
 "use client";
 
 import { nextPlacementStep, pickPlacementItem, shufflePlacementItems } from "@dailylingua/core";
-import type { CefrLevel, PlacementAnswer, PlacementItem } from "@dailylingua/schemas";
+import type { CefrLevel, PlacementAnswer, PlacementItem, SkillEstimateSource } from "@dailylingua/schemas";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -20,12 +20,15 @@ import { PlacementStopSheet } from "./placement-stop-sheet";
 type Phase = "entry" | "questions" | "result";
 const SKILLS = ["reading", "listening", "writing", "speaking"] as const;
 
+/** The current level of a skill and where it comes from, as the progress page shows it. */
+export type PlacementSkillLevel = { skill: (typeof SKILLS)[number]; level: "A0" | CefrLevel; source: SkillEstimateSource };
+
 /**
  * The adaptive placement test of one language: the entry screen with its introduction sheet, one question at a time,
  * then the result the learner keeps or corrects. The engine runs here (`nextPlacementStep`), but the server replays the
  * answers against the bank and computes the estimate itself. Stopping keeps nothing: the test restarts from the start.
  */
-export function PlacementFlow({ userId, language, languageName, startLevel, items, doneHref }: {
+export function PlacementFlow({ userId, language, languageName, startLevel, items, doneHref, levels = [] }: {
   userId: string;
   language: string;
   languageName: string;
@@ -35,6 +38,8 @@ export function PlacementFlow({ userId, language, languageName, startLevel, item
   items: PlacementItem[];
   /** Where to go once the result is saved. */
   doneHref: string;
+  /** The levels already known for this language (declared, taken over, tested); a missing skill is not measured. */
+  levels?: PlacementSkillLevel[];
 }) {
   const t = useTranslations("placement");
   const progress = useTranslations("progress");
@@ -174,12 +179,17 @@ export function PlacementFlow({ userId, language, languageName, startLevel, item
       >
         <h1 className="py-4 font-display text-[32px] leading-tight font-medium min-[900px]:text-[44px]">{t("title", { language: languageName })}</h1>
         <ul className="rounded-3xl border border-line bg-surface px-6 py-2">
-          {SKILLS.map((skill, index) => (
-            <li key={skill} className={`flex min-h-14 items-center justify-between gap-3 ${index > 0 ? "border-t border-line" : ""}`}>
-              <span>{progress(skill)}</span>
-              <span className="meta rounded-full bg-surface-2 px-2.5 py-1">{progress("unmeasured")}</span>
-            </li>
-          ))}
+          {SKILLS.map((skill, index) => {
+            const known = levels.find((entry) => entry.skill === skill);
+            return (
+              <li key={skill} className={`flex min-h-14 items-center justify-between gap-3 ${index > 0 ? "border-t border-line" : ""}`}>
+                <span>{progress(skill)}</span>
+                <span className="meta rounded-full bg-surface-2 px-2.5 py-1">
+                  {known ? `${known.level} · ${progress(`source.${known.source}`)}` : progress("unmeasured")}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </PlacementShell>
       {introOpen && <PlacementIntroSheet onStart={begin} onLater={leave} />}

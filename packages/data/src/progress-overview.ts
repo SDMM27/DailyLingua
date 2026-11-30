@@ -14,7 +14,7 @@ export async function getProgressOverview(
   firstDay: DateKey,
   lastDay: DateKey,
 ) {
-  const [skills, units, days, firstDays] = await Promise.all([
+  const [skills, units, days, firstDays, legacyDays, firstLegacyDays] = await Promise.all([
     listSkillEstimates(client, language),
     getUnitProgress(client, userId, language),
     appSchema(client)
@@ -33,13 +33,34 @@ export async function getProgressOverview(
       .not("first_activity_at", "is", null)
       .order("day")
       .limit(3),
+    // The study days taken over from the old app (`migrate_user`): they have no learning day of their own.
+    appSchema(client)
+      .from("study_day")
+      .select("day")
+      .eq("user_id", userId)
+      .eq("origin", "legacy")
+      .gte("day", firstDay)
+      .lte("day", lastDay)
+      .order("day"),
+    appSchema(client)
+      .from("study_day")
+      .select("day")
+      .eq("user_id", userId)
+      .eq("origin", "legacy")
+      .order("day")
+      .limit(3),
   ]);
 
   return {
     skills,
     passedUnits: units.filter((unit) => unit.passedAt !== null),
-    studyDays: unwrapRows(days).map((day) => day.day),
-    /** At most the first three study days of the account, all time. */
-    firstStudyDays: unwrapRows(firstDays).map((day) => day.day),
+    studyDays: mergeDays(unwrapRows(days), unwrapRows(legacyDays)),
+    /** At most the first three study days of the account, all time, old app included. */
+    firstStudyDays: mergeDays(unwrapRows(firstDays), unwrapRows(firstLegacyDays)).slice(0, 3),
   };
+}
+
+/** The distinct days of both sources, in order. */
+function mergeDays(...sources: { day: DateKey }[][]): DateKey[] {
+  return [...new Set(sources.flat().map((row) => row.day))].sort();
 }

@@ -88,8 +88,8 @@ describe("match exercise", () => {
     runner([item("i03")], { onAttempt: (attempt) => attempts.push(attempt) });
     const match = item("i03");
     if (match.kind !== "match") throw new Error("match expected");
-    const left = () => within(screen.getByRole("list", { name: "Phrases" }));
-    const right = () => within(screen.getByRole("list", { name: "Traductions" }));
+    const left = () => within(screen.getByRole("list", { name: "Éléments" }));
+    const right = () => within(screen.getByRole("list", { name: "Correspondances" }));
 
     // Verify stays unusable until every phrase is paired.
     await user.click(check());
@@ -189,8 +189,8 @@ describe("unit flow", () => {
           const bank = screen.queryByRole("list", { name: "Mots à placer" });
           if (bank) await user.click(within(bank).getAllByRole("button")[0]!);
           else {
-            const lefts = within(screen.getByRole("list", { name: "Phrases" })).getAllByRole("button");
-            const rights = within(screen.getByRole("list", { name: "Traductions" })).getAllByRole("button");
+            const lefts = within(screen.getByRole("list", { name: "Éléments" })).getAllByRole("button");
+            const rights = within(screen.getByRole("list", { name: "Correspondances" })).getAllByRole("button");
             for (let i = 0; i < lefts.length; i++) {
               await user.click(lefts[i]!);
               await user.click(rights[i]!);
