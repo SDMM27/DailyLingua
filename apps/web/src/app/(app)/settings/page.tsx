@@ -116,11 +116,14 @@ export default async function SettingsPage() {
           </SignOutForm>
         </section>
 
-        <p>
-          <Link href="/lab" className="inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4">
-            {t("lab.link")}
-          </Link>
-        </p>
+        {/* The test tools are for the owner on the preview, not for every learner. */}
+        {isPreviewLabelled() && (
+          <p>
+            <Link href="/lab" className="inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4">
+              {t("lab.link")}
+            </Link>
+          </p>
+        )}
 
         <p className="text-sm text-muted">
           {t("version", { version: appVersion() })}

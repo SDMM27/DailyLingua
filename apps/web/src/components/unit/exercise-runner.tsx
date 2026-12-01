@@ -28,7 +28,7 @@ interface Feedback {
 }
 
 /**
- * Runs the items of a step one at a time. A first wrong try says « À revoir » and offers « Réessayer » without the
+ * Runs the items of a step one at a time. A first wrong try says « Pas tout à fait » and offers « Réessayer » without the
  * answer; a second one shows the expected answer and the explanation, and the item comes back once at the end of the
  * step (`requeue`) for a third and last try, which earns no XP. Every try is reported (`onAttempt`), the XP is an
  * estimate (the server decides).

@@ -40,7 +40,7 @@ test.describe("placement test", () => {
     await expect(page.getByText(/Tu as déjà des bases en italien/)).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
-    // Skipping every question of the first block ends the test at A1 after five questions.
+    // Skipping every question of the first block ends the test after five questions: a beginner, shown as A0.
     await page.getByRole("link", { name: "Passer le test de niveau" }).click();
     await page.getByRole("dialog", { name: "Test de niveau" }).getByRole("button", { name: "Commencer" }).click();
     for (let question = 1; question <= 5; question++) {
@@ -48,7 +48,8 @@ test.describe("placement test", () => {
       await page.getByRole("button", { name: "Je ne sais pas" }).click();
     }
     await expect(page.getByText("Niveau estimé")).toBeVisible();
-    await expect(page.getByText("A1 · mesuré")).toBeVisible();
+    await expect(page.getByText("A0 · mesuré")).toBeVisible();
+    await expect(page.getByText(/Tu débutes/)).toBeVisible();
     await expect(page.getByText("Ce test mesure la lecture.")).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);

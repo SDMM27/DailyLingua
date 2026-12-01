@@ -8,13 +8,15 @@ import {
   type PlacementItem,
   type PlacementSkill,
 } from "@dailylingua/schemas";
+import { levelToValue } from "./levels";
 
 /**
  * Adaptive placement test. Levels are tested in blocks of 5 questions at the same level; a block
  * is passed from 3 right answers (an "I don't know" counts as wrong). The test starts at the
  * declared level, climbs while blocks pass and goes down while they fail; it stops at the first
  * pass/fail boundary, so it asks at most one block per level, 30 questions. The estimate is the
- * highest passed level (A1 when even A1 fails).
+ * highest passed level. When even the A1 block fails the estimate stays A1 (the bottom of the scale) and the step
+ * says `belowA1`: the learner is a beginner, and a kept A1 is written as A0 (see `placementReadingValue`).
  * Confidence looks at the two blocks of the boundary: a block is clear with 0, 1, 4 or 5 right
  * answers, and borderline with 2 or 3. Both clear → high, one borderline → medium, both
  * borderline → low (a single boundary block, at A1 or C2, is high when clear, medium otherwise).
@@ -27,7 +29,7 @@ export interface PlacementResponse {
 
 export type PlacementStep =
   | { kind: "ask"; level: CefrLevel }
-  | { kind: "done"; estimate: CefrLevel; confidence: PlacementConfidence };
+  | { kind: "done"; estimate: CefrLevel; confidence: PlacementConfidence; belowA1?: true };
 
 /** The level at a position of the scale; the engine never leaves it. */
 function levelAt(index: number): CefrLevel {
@@ -86,7 +88,7 @@ export function nextPlacementStep(start: CefrLevel, responses: readonly Placemen
         return { kind: "done", estimate: levelAt(current - 1), confidence: confidenceOf([below, outcome]) };
       }
       if (current === 0) {
-        return { kind: "done", estimate: levelAt(0), confidence: confidenceOf([outcome]) };
+        return { kind: "done", estimate: levelAt(0), confidence: confidenceOf([outcome]), belowA1: true };
       }
       current -= 1;
     }
@@ -152,7 +154,7 @@ export function pickPlacementItem(
 }
 
 export type PlacementReplay =
-  | { ok: true; estimate: CefrLevel; confidence: PlacementConfidence }
+  | { ok: true; estimate: CefrLevel; confidence: PlacementConfidence; belowA1?: true }
   | { ok: false; reason: string };
 
 /**
@@ -181,8 +183,15 @@ export function replayPlacement(
   }
   const step = nextPlacementStep(start, responses);
   if (step.kind !== "done") return { ok: false, reason: "the test is not finished" };
-  return { ok: true, estimate: step.estimate, confidence: step.confidence };
+  return { ok: true, estimate: step.estimate, confidence: step.confidence, ...(step.belowA1 ? { belowA1: true as const } : {}) };
 }
+
+/** Reading level value written for a finished test: a kept A1 after a failed A1 block is a beginner, written as A0. */
+export function placementReadingValue(chosen: CefrLevel, belowA1: boolean): number {
+  return belowA1 && chosen === "A1" ? A0_VALUE : levelToValue(chosen);
+}
+
+const A0_VALUE = 0.5;
 
 /** How unsure the reading estimate written from a test is (`skill_estimate.uncertainty`): the less confident the test, the more. */
 export function placementUncertainty(confidence: PlacementConfidence): number {

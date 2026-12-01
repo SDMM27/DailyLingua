@@ -1,4 +1,4 @@
-import { levelToValue, placementUncertainty, replayPlacement } from "@dailylingua/core";
+import { placementReadingValue, placementUncertainty, replayPlacement } from "@dailylingua/core";
 import { placementBankOf } from "@dailylingua/content/placement";
 import { listEnrollments, recordPlacementResult, type AppClient } from "@dailylingua/data";
 import { completePlacementInput } from "@dailylingua/schemas";
@@ -65,7 +65,7 @@ export async function completePlacement(request: Request, getService: GetService
       })),
       bankVersion: bank.version,
       takenAt: new Date().toISOString(),
-      reading: { levelValue: levelToValue(test.chosenLevel), uncertainty: placementUncertainty(replay.confidence) },
+      reading: { levelValue: placementReadingValue(test.chosenLevel, replay.belowA1 === true), uncertainty: placementUncertainty(replay.confidence) },
     });
     return Response.json({ estimate: replay.estimate, confidence: replay.confidence }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {

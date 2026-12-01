@@ -204,7 +204,7 @@
     "stepCount": "Étape {current} sur {total}",
     "native": {
       "title": "Ta langue maternelle",
-      "hint": "On s’en sert pour t’expliquer les choses dans la langue que tu comprends le mieux.",
+      "hint": "Les explications et les traductions seront dans cette langue. L’interface de l’app reste en français ou en anglais.",
       "search": "Chercher une langue",
       "noResult": "Aucune langue ne correspond."
     },
@@ -249,7 +249,7 @@
       "optional": "Facultative aujourd’hui",
       "bilan": "Bilan de l’unité",
       "reviewMeta": "{count, plural, one {# carte} other {# cartes}}",
-      "reviewAction": "Réviser · {count, plural, one {# carte} other {# cartes}}",
+      "reviewAction": "Commencer les révisions",
       "sessionLocked": "S’ouvre après la leçon 1",
       "further": "Aller plus loin · leçon {number}",
       "oral": "À voix haute",
@@ -350,6 +350,7 @@
     "correct": "Juste",
     "almost": "Attention aux accents",
     "wrong": "À revoir",
+    "notQuite": "Pas tout à fait",
     "startReading": "Lire le texte",
     "questions": "Passer aux questions",
     "readAgain": "Prends encore un instant pour lire le passage.",
@@ -468,6 +469,8 @@
     "invalid": "Certaines informations ne sont pas valides. Vérifie-les et réessaie.",
     "conflict": "Ces informations ont changé entre-temps. Recharge la page et réessaie.",
     "notFound": "On ne trouve pas ce que tu cherches.",
+    "notFoundTitle": "Page introuvable",
+    "backHome": "Revenir à Aujourd’hui",
     "invalidCredentials": "Adresse e-mail ou mot de passe incorrect.",
     "emailRequired": "Indique ton adresse e-mail.",
     "passwordTooShort": "Le mot de passe doit contenir au moins {min} caractères.",
@@ -902,6 +905,7 @@
     "count": "{index} sur {total}",
     "retry": "Réessayer",
     "comesBack": "Elle revient en fin d’étape.",
+    "secondTry": "Tu as droit à un second essai.",
     "xp": "+{xp} XP",
     "expected": "La réponse",
     "listen": "Écouter",
@@ -1311,7 +1315,8 @@
       "saving": "Enregistrement…",
       "error": "Impossible d’enregistrer ton niveau pour le moment. Réessaie.",
       "measured": "{level} · mesuré",
-      "readingNote": "Ce test mesure la lecture."
+      "readingNote": "Ce test mesure la lecture.",
+      "beginner": "Tu débutes : les questions de niveau A1 sont encore trop difficiles. Ton parcours commence par les bases."
     }
   },
   "grammar": {

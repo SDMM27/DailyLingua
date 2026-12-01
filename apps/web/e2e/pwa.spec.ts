@@ -110,10 +110,11 @@ test.describe("lab", () => {
         }),
     );
 
-    // The link in the settings is discreet but there.
+    // Outside the labelled preview the settings do not offer the lab: it stays reachable by its address.
     await page.getByRole("link", { name: "Réglages" }).click();
-    await page.getByRole("link", { name: /Outils de test/ }).click();
-    await expect(page).toHaveURL(/\/lab$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Réglages" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Outils de test/ })).toHaveCount(0);
+    await page.goto("/lab");
     await expect(page.getByRole("heading", { level: 1, name: "Outils de test" })).toBeVisible();
 
     const cards = page.locator("details");

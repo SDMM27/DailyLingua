@@ -55,17 +55,17 @@ Grille de la spec : [j8-bascule §4](specs/j8-bascule.md#4-les-deux-conditions-a
 
 | # | Retour | État |
 |---|---|---|
-| 1 | Langue maternelle : présélection d'après le navigateur, aide plus claire (l'interface reste en français ou en anglais) | À faire |
+| 1 | Langue maternelle : présélection d'après le navigateur, aide plus claire (l'interface reste en français ou en anglais) | Fait : la langue devinée est en tête de liste, l'aide le précise |
 | 2 | Aujourd'hui : un débutant ne savait pas où aller | Fait (PR #86, #87) |
-| 3 | Leçon, 1re erreur : titre « À revoir » sans explication ; proposer « Pas tout à fait » et « Tu as droit à un second essai. » | À faire |
-| 4 | Aujourd'hui : nombre de cartes affiché deux fois en mode révisions ; parcours aligné à gauche sur grand écran | À décider |
+| 3 | Leçon, 1re erreur : titre « À revoir » sans explication ; proposer « Pas tout à fait » et « Tu as droit à un second essai. » | Fait |
+| 4 | Aujourd'hui : nombre de cartes affiché deux fois en mode révisions ; parcours aligné à gauche sur grand écran | Fait : bouton « Commencer les révisions », bloc du parcours centré à partir de 1024 px |
 | 5 | Test de niveau : l'écran d'accueil affichait « Non mesuré » partout, même après un test | Fait (cette PR) |
 | 6 | Progrès › Jours d'étude : les jours de l'ancienne app (compte repris) n'apparaissaient pas, alors que l'historique les montre | Fait (cette PR) |
 | 7 | Leçon des lettres : consigne « Associe chaque phrase à sa traduction » pour des lettres et des sons | Fait (cette PR) |
 | 8 | Leçon des lettres : « Lettre suivante » changeait de place dès la 2e lettre (risque de toucher « précédente ») | Fait (cette PR) |
-| 9 | Test de niveau presque tout en « Je ne sais pas » : Lire A1, généreux | À décider |
-| 10 | Séance réduite aux révisions (pas de texte du jour) : la quête « Termine ta séance » reste à 0/1 | À décider |
-| 11 | Page 404 en anglais brut ; pages Lire sans titre d'onglet ; « Outils de test » visibles dans les réglages | À faire |
+| 9 | Test de niveau presque tout en « Je ne sais pas » : Lire A1, généreux | Fait : bloc A1 échoué → « Tu débutes », A0 enregistré si l'apprenant garde ce niveau |
+| 10 | Séance réduite aux révisions (pas de texte du jour) : la quête « Termine ta séance » reste à 0/1 | Fait : une séance `review_only` terminée rapporte `session.complete` (toujours 1/jour), ce qui fait évoluer la décision D6 de `specs/j2-pr1-lot-w.md` |
+| 11 | Page 404 en anglais brut ; pages Lire sans titre d'onglet ; « Outils de test » visibles dans les réglages | Fait : 404 traduite, titres « Bibliothèque » et titre du texte, outils de test visibles seulement sur l'aperçu étiqueté |
 
 Recette locale du 2026-11-30 (Claude, pile Supabase jetable, compte neuf et compte démo repris, 390/1280/1440 px, clair et sombre ; E2E 21/28 réussis, 2 échecs propres à WebKit sous Windows). Reste à faire sur l'aperçu par le propriétaire : vrai compte repris, installation iPhone, corrections IA, source d'un article, étapes lecture/atelier/expression de la séance, bilan d'unité, alphabet russe, mot de passe.
 

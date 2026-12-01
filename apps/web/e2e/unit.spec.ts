@@ -62,7 +62,8 @@ test.describe("unit player", () => {
     // so the 404 is the not-found screen (marked noindex), not the HTTP status.
     for (const path of ["/parcours/ru/ru-a1-01-saluer", "/parcours/it/it-a1-99-nope"]) {
       await page.goto(path);
-      await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Page introuvable" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Revenir à Aujourd’hui" })).toBeVisible();
       await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
     }
   });

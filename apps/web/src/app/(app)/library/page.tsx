@@ -1,9 +1,15 @@
 import { listEnrollments, listReaderTexts } from "@dailylingua/data";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { SectionSwitch } from "@/components/ui/section-switch";
 import { getRequestClient, getSessionUser } from "@/lib/session";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("reader");
+  return { title: t("library") };
+}
 
 export default async function LibraryPage() {
   if (!(await getSessionUser())) redirect("/sign-in");

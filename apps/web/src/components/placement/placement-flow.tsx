@@ -105,6 +105,8 @@ export function PlacementFlow({ userId, language, languageName, startLevel, item
 
   if (phase === "result" && step.kind === "done") {
     const selectedLevel = chosen ?? step.estimate;
+    // Even the A1 block failed: a kept A1 is written as A0, and the screen says so.
+    const beginner = step.belowA1 === true && selectedLevel === "A1";
     return (
       // A key per screen: each one opens at the top of its scrolling zone.
       <PlacementShell
@@ -116,12 +118,12 @@ export function PlacementFlow({ userId, language, languageName, startLevel, item
           <>
             {failed && <p role="alert" className="mb-3 text-error">{t("result.error")}</p>}
             <Button disabled={saving} onClick={() => void save(step.estimate)} className="min-h-14 rounded-full bg-ink text-bg">
-              {saving ? t("result.saving") : t(selectedLevel === step.estimate ? "result.keep" : "result.choose", { level: selectedLevel })}
+              {saving ? t("result.saving") : t(selectedLevel === step.estimate ? "result.keep" : "result.choose", { level: beginner ? "A0" : selectedLevel })}
             </Button>
           </>
         )}
       >
-        <PlacementResult estimate={step.estimate} confidence={step.confidence} answered={answers.length} selected={selectedLevel} onSelect={setChosen} />
+        <PlacementResult estimate={step.estimate} confidence={step.confidence} answered={answers.length} selected={selectedLevel} onSelect={setChosen} belowA1={step.belowA1 === true} />
       </PlacementShell>
     );
   }

@@ -1230,7 +1230,7 @@ class Ingestion {
         if (session.startedAt === null) session.startedAt = trigger.at;
         if (session.kind === "catch_up" && !trigger.att.late && !this.s.catchUpDays.includes(trigger.att.day)) this.s.catchUpDays.push(trigger.att.day);
         if (session.kind === "daily" && !trigger.att.late) this.completedDaily.set(trigger.att.day, true);
-        const outcome = sessionComplete({ kind: session.kind, allStepsValidated: true });
+        const outcome = sessionComplete({ kind: session.kind, allStepsValidated: true, reviewedCards: this.wakeItems(session).length });
         if (outcome.amount > 0) {
           const d = this.day(trigger.att.day);
           const granted = capCount(outcome.amount, { rewardsToday: d.rewards["session.complete"] ?? 0, max: COUNT_CAPS["session.complete"] as number });
