@@ -7,9 +7,14 @@ const item = (id: string) => unit.items.find((entry) => entry.id === id)!;
 
 describe("beginner path units", () => {
   it("loads the ported units through the schema", () => {
-    expect(unitsFor("it").map((entry) => entry.id)).toEqual(["it-a1-01-saluer"]);
+    const ids = (language: "it" | "ru") => unitsFor(language).map((entry) => entry.id);
+    expect(ids("it")).toHaveLength(10);
+    expect(ids("it")[0]).toBe("it-a1-01-saluer");
+    expect(ids("it")[9]).toBe("it-a1-10-week-end");
     expect(flatSteps(unit).map((step) => step.key)).toEqual(["l1:dialogue", "l1:key_phrases", "l2:grammar", "l2:exercises", "l3:conversation", "l3:test"]);
-    expect(unitsFor("ru").map((u) => u.id)).toEqual(["ru-a1-01-saluer"]);
+    expect(ids("ru")).toHaveLength(10);
+    expect(ids("ru")[0]).toBe("ru-a1-01-saluer");
+    expect(ids("ru")[9]).toBe("ru-a1-10-week-end");
   });
 
   it("grades typed answers with the old app's normalisation and accepts an accent slip as a near miss", () => {
