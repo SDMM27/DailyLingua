@@ -13,7 +13,7 @@ import { nextPathUnit } from "@/lib/units/path";
 /** What a language on the beginner path works on today: learning to read its script, then its next unit. */
 export type PathRow =
   | { language: Language; kind: "alphabet"; label: string }
-  | { language: Language; kind: "unit"; unitId: string; order: number; title: string; minutes: number; started: boolean };
+  | { language: Language; kind: "unit"; unitId: string; order: number; title: string; minutes: number; started: boolean; bilan: boolean };
 
 /**
  * The path rows of the day's goals (`goalsForDate`): one per language on the beginner path (A1 with an
@@ -31,7 +31,7 @@ export async function loadPathRows(repo: DailyLinguaRepository, goals: Preferenc
       return [{ language: goal.language, kind: "alphabet", label: `Apprendre à lire ${ALPHABET_SCRIPT_NAMES[alphabet.script]}` }];
     }
     const { unit, started } = next;
-    return [{ language: goal.language, kind: "unit", unitId: unit.id, order: unitNumber(unit), title: unit.title.fr, minutes: unit.minutes, started }];
+    return [{ language: goal.language, kind: "unit", unitId: unit.id, order: unitNumber(unit), title: unit.title.fr, minutes: unit.minutes, started, bilan: unit.kind === "assessment" }];
   });
 }
 
@@ -59,9 +59,19 @@ export function PathMission({ rows, primary }: { rows: PathRow[]; primary: boole
                 {row.kind === "unit" ? (
                   <>
                     <p className="mt-2 font-serif text-xl leading-snug font-semibold">
-                      <span className={languageStyle(row.language).text}>Unité {row.order}</span> · {row.title}
+                      {row.bilan ? (
+                        <span className={languageStyle(row.language).text}>{row.title}</span>
+                      ) : (
+                        <>
+                          <span className={languageStyle(row.language).text}>Unité {row.order}</span> · {row.title}
+                        </>
+                      )}
                     </p>
-                    <p className="mt-1 text-sm text-ink-soft">Des dialogues de la vie courante, pas à pas. Environ {row.minutes} minutes.</p>
+                    <p className="mt-1 text-sm text-ink-soft">
+                      {row.bilan
+                        ? `Dix questions sur les unités 6 à 10, pour confirmer ton niveau A1. Environ ${row.minutes} minutes.`
+                        : `Des dialogues de la vie courante, pas à pas. Environ ${row.minutes} minutes.`}
+                    </p>
                   </>
                 ) : (
                   <>
