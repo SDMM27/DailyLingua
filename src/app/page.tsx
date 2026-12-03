@@ -145,7 +145,7 @@ export default async function DashboardPage() {
     // Desktop: the mission column, and a quieter rail for reviews, the week and the shortcuts
     // (docs/refonte/maquettes/hybride/option-a.html). Phone: one column, the rail below.
     <div data-wide className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-14">
-      <div className="space-y-8">
+      <div className="min-w-0 space-y-8">
       <header>
         <Eyebrow className="mb-2">{formatLongDate(today)}</Eyebrow>
         <h1 className="font-serif text-[2.1rem] leading-[1.08] font-semibold tracking-tight sm:text-5xl">
@@ -208,7 +208,7 @@ export default async function DashboardPage() {
       {assessmentInviteFor && <AssessmentInviteCard {...assessmentInviteFor} today={today} />}
       </div>
 
-      <aside aria-label="À côté de la mission" className="space-y-6 lg:border-l lg:border-line lg:pt-[4.5rem] lg:pl-10">
+      <aside aria-label="À côté de la mission" className="min-w-0 space-y-6 lg:border-l lg:border-line lg:pt-[4.5rem] lg:pl-10">
       {orderedModules}
 
       <WeekCard days={recentDays(studyDates, today)} stats={stats} showStreak={preferences.showStreak} />
