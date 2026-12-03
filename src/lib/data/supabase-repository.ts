@@ -103,6 +103,7 @@ import type {
   RequestWritingFeedbackInput,
   WritingFeedbackOutcome,
 } from "@/lib/generation/writing-feedback-service";
+import type { ProgressFacts } from "@/lib/domain/progress";
 import { UserFacingError } from "./errors";
 import type { DailyLinguaRepository, PrepareMissionResult, ReplaceContentResult, UnitTestOutcome } from "./repository";
 
@@ -660,6 +661,77 @@ export function createSupabaseRepository(
       for (const r of rows) days.add(r.reviewed_on);
       if (rows.length < PAGE) return [...days];
     }
+  }
+
+  /** Rows of a query read page by page (PostgREST caps a response at 1000 rows). */
+  async function readAll<T>(
+    what: string,
+    page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  ): Promise<T[]> {
+    const PAGE = 1000;
+    const rows: T[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const batch = unwrap(await page(from, from + PAGE - 1), what);
+      rows.push(...batch);
+      if (batch.length < PAGE) return rows;
+    }
+  }
+
+  async function getProgressData(): Promise<ProgressFacts> {
+    const [profile, activities, reviews, words, productions] = await Promise.all([
+      client.from("profiles").select("time_zone").eq("id", userId).single(),
+      readAll("activités terminées", (from, to) =>
+        client
+          .from("activity_progress")
+          .select("activity_id, completed_at, mission_activities!inner ( kind, estimated_minutes, session_id, mission_sessions!inner ( language ) )")
+          .eq("user_id", userId)
+          .not("completed_at", "is", null)
+          .order("completed_at")
+          .order("activity_id")
+          .range(from, to),
+      ),
+      readAll("révisions", (from, to) =>
+        client
+          .from("vocabulary_reviews")
+          .select("id, reviewed_at, vocabulary_items!inner ( language )")
+          .eq("user_id", userId)
+          .order("reviewed_at")
+          .order("id")
+          .range(from, to),
+      ),
+      readAll("mots sauvés", (from, to) =>
+        client
+          .from("vocabulary_items")
+          .select("id, language, added_on")
+          .eq("user_id", userId)
+          .order("added_on")
+          .order("id")
+          .range(from, to),
+      ),
+      readAll("productions écrites", (from, to) =>
+        client
+          .from("production_entries")
+          .select("session_id, body, created_at, mission_sessions!inner ( language )")
+          .eq("user_id", userId)
+          .order("session_id")
+          .range(from, to),
+      ),
+    ]);
+    return {
+      timeZone: unwrap(profile, "profil").time_zone,
+      activities: activities.map((r) => ({
+        language: r.mission_activities.mission_sessions.language,
+        kind: r.mission_activities.kind,
+        sessionId: r.mission_activities.session_id,
+        minutes: r.mission_activities.estimated_minutes,
+        completedAt: r.completed_at!,
+      })),
+      reviews: reviews.map((r) => ({ language: r.vocabulary_items.language, at: r.reviewed_at })),
+      words: words.map((w) => ({ language: w.language, addedOn: w.added_on })),
+      productions: productions
+        .filter((p) => p.body.trim() !== "")
+        .map((p) => ({ language: p.mission_sessions.language, at: p.created_at })),
+    } as ProgressFacts;
   }
 
   async function listVocabulary(): Promise<VocabularyItem[]> {
@@ -1824,6 +1896,7 @@ export function createSupabaseRepository(
     saveExpression,
     getHistory,
     getStudyDates,
+    getProgressData,
     listProductions,
     listCorrectionCards,
     addCorrectionCard,
