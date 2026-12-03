@@ -25,6 +25,8 @@ import type {
   ProductionTask,
 } from "@/lib/schemas/mission";
 import type { Preferences, Topic } from "@/lib/schemas/preferences";
+import type { UnitProgress } from "@/lib/schemas/unit";
+import { onPath } from "@/lib/units/path";
 import { GenerationError } from "./errors";
 import { chooseProductionMode, planActivities, productionActivityKind, productionTargetLength } from "./plan-activities";
 import { diversePicks, rankCandidates, type ContentOption } from "./select-contents";
@@ -42,6 +44,8 @@ const MAX_FREQUENT_WORDS = 10;
 /** Storage used by the orchestrator; implemented on Supabase by the app, in memory by the tests. */
 export interface MissionStore {
   getPreferences(userId: string): Promise<Preferences | null>;
+  /** Progress in the beginner path units: a language on the path gets its unit instead of a content. Absent: no path. */
+  listUnitProgress?(userId: string): Promise<UnitProgress[]>;
   /** Recent usable contents of a language (licence policy, active sources, not broken), newest first. `contentTypes` undefined = any type; `declaredSourceIds` = the paid sources the user declared they can read (free sources are always readable). `topics` undefined = any domain; otherwise only the contents sharing at least one of them. */
   listCandidates(
     language: Language,
@@ -309,6 +313,22 @@ export function describeError(error: unknown): { reason: string; message: string
 type DayInput = Pick<GenerateMissionInput, "userId" | "date" | "store" | "log" | "loadFrequency">;
 
 /**
+ * The goals of the day that get an authentic content: worked on that weekday and not on the beginner
+ * path. The path is a refinement: when its progress cannot be read, every language gets a content.
+ */
+async function contentGoals(input: Pick<DayInput, "userId" | "store" | "log">, preferences: Preferences, date: DateKey) {
+  const todays = goalsForDate(preferences.goals, date);
+  if (!input.store.listUnitProgress || todays.every((g) => g.level !== "A1")) return todays;
+  try {
+    const progress = await input.store.listUnitProgress(input.userId);
+    return todays.filter((goal) => !onPath(goal, progress));
+  } catch (error) {
+    (input.log ?? (() => {}))(`generation: no unit progress: ${describeError(error).message}`);
+    return todays;
+  }
+}
+
+/**
  * What the day's sessions can be built from: the usable candidates of each language worked today,
  * and the context they were chosen with. Shared by the proposals and the mission itself, so the
  * content the learner picks is among those the mission would accept.
@@ -367,7 +387,7 @@ export interface ContentProposal {
 export async function proposeContents(input: DayInput & { now?: () => Date }): Promise<ContentProposal[]> {
   const preferences = await input.store.getPreferences(input.userId);
   if (!preferences) return [];
-  const todays = goalsForDate(preferences.goals, input.date);
+  const todays = await contentGoals(input, preferences, input.date);
   if (todays.length === 0) return [];
   const { pools, poolOptions } = await loadDayPools(input, preferences, todays, (input.now ?? (() => new Date()))());
   return todays.flatMap((goal) => {
@@ -397,8 +417,10 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
   const preferences = await store.getPreferences(userId);
   if (!preferences) return { status: "no-preferences" };
 
-  // Only the languages worked on this weekday count; their minutes are the day's budget.
-  const todays = goalsForDate(preferences.goals, date);
+  // Only the languages worked on this weekday count; their minutes are the day's budget. A language
+  // on the beginner path works on its unit instead: with only such languages, there is no content
+  // mission to write (the app shows the units; nothing to generate, as on a rest day).
+  const todays = await contentGoals(input, preferences, date);
   if (todays.length === 0) return { status: "rest-day" };
   const budgetMinutes = totalMinutes(todays);
 

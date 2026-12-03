@@ -679,3 +679,45 @@ describe("content choice", () => {
     expect(generator.requests[0].sessions[0].candidates.map((c) => c.id)).not.toContain("it-3");
   });
 });
+
+describe("beginner path", () => {
+  const beginner: Preferences = {
+    ...preferences,
+    goals: [{ ...preferences.goals[0], level: "A1" }, preferences.goals[1]],
+  };
+  const pools = { it: [content("it", 1)], es: [content("es", 1)] };
+
+  it("leaves a language on the path out of the content mission", async () => {
+    const { store, calls } = memoryStore({ prefs: beginner, pools });
+    const generator = aiGenerator();
+    await generateMission({
+      userId: "u1", date: "2026-10-13", now: () => NOW, generator,
+      store: { ...store, listUnitProgress: async () => [] },
+    });
+    expect(generator.requests[0].sessions.map((s) => s.language)).toEqual(["es"]);
+    expect(calls.claims).toEqual([10]);
+    const proposals = await proposeContents({ userId: "u1", date: "2026-10-13", now: () => NOW, store: { ...store, listUnitProgress: async () => [] } });
+    expect(proposals.map((p) => p.language)).toEqual(["es"]);
+  });
+
+  it("writes nothing when every language of the day is on the path", async () => {
+    const onlyIt: Preferences = { ...beginner, goals: [beginner.goals[0]] };
+    const { store, calls } = memoryStore({ prefs: onlyIt, pools });
+    const outcome = await generateMission({
+      userId: "u1", date: "2026-10-13", now: () => NOW, generator: aiGenerator(),
+      store: { ...store, listUnitProgress: async () => [] },
+    });
+    expect(outcome).toEqual({ status: "rest-day" });
+    expect(calls.claims).toEqual([]);
+  });
+
+  it("gives every language a content when the path progress cannot be read", async () => {
+    const { store } = memoryStore({ prefs: beginner, pools });
+    const generator = aiGenerator();
+    await generateMission({
+      userId: "u1", date: "2026-10-13", now: () => NOW, generator,
+      store: { ...store, listUnitProgress: async () => { throw new Error("down"); } },
+    });
+    expect(generator.requests[0].sessions.map((s) => s.language)).toEqual(["it", "es"]);
+  });
+});

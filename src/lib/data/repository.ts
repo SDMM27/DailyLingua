@@ -67,6 +67,8 @@ import {
 } from "@/lib/schemas/vocabulary";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { RecordUnitStepInput, SubmitUnitTestInput, UnitProgress } from "@/lib/schemas/unit";
+import type { UnitTestGrade } from "@/lib/domain/units";
 import { UserFacingError } from "./errors";
 import { buildMockContents, buildMockSources } from "./mock/contents";
 import { buildMockHistory, buildMockStudyDates } from "./mock/history";
@@ -200,6 +202,16 @@ export interface DailyLinguaRepository {
   reviewCorrectionCard(input: ReviewCorrectionInput): Promise<CorrectionCard>;
   deleteCorrectionCard(id: string): Promise<void>;
 
+  /** Progress in the units of the beginner path, one entry per unit started. */
+  listUnitProgress(): Promise<UnitProgress[]>;
+  /** Records a validated step of a unit (idempotent: the first validation instant is kept). */
+  recordUnitStep(input: RecordUnitStepInput): Promise<UnitProgress>;
+  /**
+   * Grades the test of a unit on the server and records the attempt; a pass adds the unit's new words to
+   * « Mes mots » (in a list named after the unit), skipping those the learner already has.
+   */
+  submitUnitTest(input: SubmitUnitTestInput): Promise<UnitTestOutcome>;
+
   /** Grammar points practised successfully, as review cards (due date order). */
   listGrammarCards(): Promise<GrammarCard[]>;
   /**
@@ -294,6 +306,8 @@ export interface DailyLinguaRepository {
   setSourceAccess(sourceId: string, hasAccess: boolean): Promise<void>;
 }
 
+export type UnitTestOutcome = Extract<UnitTestGrade, { valid: true }> & { progress: UnitProgress; wordsAdded: number };
+
 export function createMockRepository(): DailyLinguaRepository {
   const today = () => toDateKey(new Date(), MOCK_PREFERENCES.timeZone);
   const readOnly = async (): Promise<never> => {
@@ -376,6 +390,11 @@ export function createMockRepository(): DailyLinguaRepository {
       return z.array(grammarCardSchema).parse(buildMockGrammarCards(today()));
     },
     recordGrammarPractice: readOnly,
+    async listUnitProgress() {
+      return [];
+    },
+    recordUnitStep: readOnly,
+    submitUnitTest: readOnly,
     deleteGrammarCard: readOnly,
     async listAlphabetCards() {
       return z.array(alphabetCardSchema).parse(buildMockAlphabetCards(today()));
