@@ -91,8 +91,12 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-  // Today's mission is prepared on first visit (template generator).
+  // Today's mission: the learner picks a content (the recommended one is selected), then the
+  // mission is written (template generator).
   await page.goto("/mission");
+  await expect(page.getByText("Recommandé").first()).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: "Préparer ma mission" }).click();
   await expect(page.getByText("Exercices simplifiés")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mission du jour");
   await expectNoHorizontalOverflow(page);

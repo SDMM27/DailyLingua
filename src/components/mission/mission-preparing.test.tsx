@@ -79,4 +79,33 @@ describe("MissionPreparing", () => {
     expect(screen.getByRole("link", { name: "Retour à l’accueil" }).getAttribute("href")).toBe("/");
     expect(prepare).toHaveBeenCalledTimes(1);
   });
+
+  describe("with contents to choose from", () => {
+    const proposals = [
+      {
+        language: "it" as const,
+        options: [
+          { id: "c1", type: "article" as const, title: "La pausa caffè", sourceName: "Il Post", difficulty: "B1" as const, durationMinutes: 5 },
+          { id: "c2", type: "podcast" as const, title: "Buongiorno, come stai ?", sourceName: "Slow Italian", difficulty: "A2" as const, durationMinutes: 3 },
+        ],
+      },
+    ];
+
+    it("waits for the learner, the first content recommended and selected", () => {
+      render(<MissionPreparing proposals={proposals} />);
+      expect(prepare).not.toHaveBeenCalled();
+      expect(screen.getByText("Recommandé")).toBeTruthy();
+      expect((screen.getByRole("radio", { name: /La pausa caffè/ }) as HTMLInputElement).checked).toBe(true);
+    });
+
+    it("prepares the mission on the picked content", async () => {
+      const user = userEvent.setup();
+      prepare.mockResolvedValue({ ok: true, data: { status: "ready" } });
+      render(<MissionPreparing proposals={proposals} />);
+      await user.click(screen.getByRole("radio", { name: /Buongiorno/ }));
+      await user.click(screen.getByRole("button", { name: /Préparer ma mission/ }));
+      expect(prepare).toHaveBeenCalledWith({ choices: { it: "c2" } });
+      await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    });
+  });
 });

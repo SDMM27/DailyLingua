@@ -9,6 +9,7 @@ import { readContentLicensePolicy } from "@/lib/content/policy";
 import {
   assessmentGrader,
   prepareMission,
+  proposeMissionContents,
   replaceSession,
   reserveGuestMission,
   vocabularyTranslator,
@@ -77,6 +78,7 @@ import { buildMockCorrectionCards, buildMockProductions } from "./mock/productio
 import { buildMockVocabulary, buildMockVocabularyLists } from "./mock/vocabulary";
 import { createSupabaseRepository } from "./supabase-repository";
 import type { WritingFeedbackResult } from "@/lib/schemas/writing-feedback";
+import type { ContentProposal } from "@/lib/generation/generate-mission";
 
 /** Outcome of asking for today's mission; internal reasons never leave the server. */
 export interface PrepareMissionResult {
@@ -153,7 +155,12 @@ export interface DailyLinguaRepository {
    * Writes today's mission if it does not exist yet (idempotent; today is the user's, computed
    * server side). Can take several seconds: it calls the language model.
    */
-  prepareTodayMission(): Promise<PrepareMissionResult>;
+  prepareTodayMission(choices?: Partial<Record<Language, string>>): Promise<PrepareMissionResult>;
+  /**
+   * The contents the user can choose from for today's mission, per language (best first). Empty
+   * when there is nothing to choose: the mission is then prepared without asking.
+   */
+  listContentChoices(): Promise<ContentProposal[]>;
   /**
    * « Je n’ai pas accès »: remembers that the user cannot read the content of this session (it is
    * never proposed to them again, even when nothing can replace it) and swaps it for another
@@ -340,6 +347,9 @@ export function createMockRepository(): DailyLinguaRepository {
     async prepareTodayMission() {
       return { status: "ready" }; // the demo always has its mission
     },
+    async listContentChoices() {
+      return [];
+    },
     replaceInaccessibleContent: readOnly,
     setActivityDone: readOnly,
     answerQuestion: readOnly,
@@ -473,6 +483,7 @@ export const getRepository = cache(async (): Promise<DailyLinguaRepository> => {
     isGuest: data.user.is_anonymous === true,
     reserveGuestMission,
     prepareMission,
+    proposeContents: proposeMissionContents,
     replaceSession,
     reviewWriting: writingFeedbackReviewer(),
     gradeAssessment: assessmentGrader(),
