@@ -144,7 +144,7 @@ export default async function DashboardPage() {
   return (
     // Desktop: the mission column, and a quieter rail for reviews, the week and the shortcuts
     // (docs/refonte/maquettes/hybride/option-a.html). Phone: one column, the rail below.
-    <div data-wide className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-14">
+    <div data-wide className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-14">
       <div className="space-y-8">
       <header>
         <Eyebrow className="mb-2">{formatLongDate(today)}</Eyebrow>
