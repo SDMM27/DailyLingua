@@ -173,7 +173,7 @@ export default async function DashboardPage() {
         </DemoNotice>
       )}
 
-      {pathOnly ? (
+      {pathOnly && !mission ? (
         <PathMission rows={pathRows} primary />
       ) : mission ? (
         <MissionSummaryCard
@@ -199,7 +199,7 @@ export default async function DashboardPage() {
       )}
 
       {/* A beginner language next to content ones: its unit is its part of the mission. */}
-      {!pathOnly && pathRows.length > 0 && <PathMission rows={pathRows} primary={false} />}
+      {(!pathOnly || mission) && pathRows.length > 0 && <PathMission rows={pathRows} primary={false} />}
 
       {unassessed && (
         <Link

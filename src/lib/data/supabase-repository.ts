@@ -26,6 +26,7 @@ import {
   type RecordAlphabetPracticeInput,
 } from "@/lib/schemas/alphabet";
 import { grammarCardSchema, type GrammarCard, type RecordGrammarPracticeInput } from "@/lib/schemas/grammar";
+import { languageInfo } from "@/lib/domain/languages";
 import { dateKeySchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
 import {
   assessmentAnswersSchema,
@@ -1380,13 +1381,27 @@ export function createSupabaseRepository(
     });
     let wordsAdded = 0;
     if (grade.passed) {
-      const entries = unitVocabulary(unit);
-      const result = await importVocabulary({
-        language: unit.language,
-        newListName: `Parcours · ${unit.title.fr}`.slice(0, 60),
-        entries: entries.map((entry) => ({ term: entry.term, translation: entry.translation, example: entry.example ?? undefined })),
-      });
-      wordsAdded = result.added.length;
+      // One list per unit and language (list names are unique per user, and units of two languages can
+      // share a title); a retake fills the same list. The pass is already recorded: a failed import
+      // costs the words, not the result.
+      try {
+        const name = `Parcours ${languageInfo(unit.language).nameFr.toLowerCase()} · ${unit.title.fr}`.slice(0, 60);
+        const { data: list, error } = await client
+          .from("vocabulary_lists")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("name", name)
+          .maybeSingle();
+        if (error) throw new Error(`Supabase (liste du parcours) : ${error.message}`);
+        const result = await importVocabulary({
+          language: unit.language,
+          ...(list ? { listId: list.id } : { newListName: name }),
+          entries: unitVocabulary(unit).map((entry) => ({ term: entry.term, translation: entry.translation, example: entry.example ?? undefined })),
+        });
+        wordsAdded = result.added.length;
+      } catch (error) {
+        console.warn(`unit ${unit.id}: words not added:`, error);
+      }
     }
     return { ...grade, progress, wordsAdded };
   }
