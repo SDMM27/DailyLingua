@@ -5,7 +5,6 @@ import { nextPathUnit } from "./path";
 
 describe("nextPathUnit", () => {
   const unit = unitsFor("it")[0];
-  const done = Object.fromEntries(flatSteps(unit).map((s) => [s.key, "2026-12-01T10:00:00Z"]));
 
   it("puts an A1 learner of a language with units on its first unfinished unit", () => {
     expect(nextPathUnit({ language: "it", level: "A1" }, [])).toEqual({ unit, started: false });
@@ -16,8 +15,15 @@ describe("nextPathUnit", () => {
   it("is off the path above A1, without units, or once every unit is finished", () => {
     expect(nextPathUnit({ language: "it", level: "A2" }, [])).toBeNull();
     expect(nextPathUnit({ language: "es", level: "A1" }, [])).toBeNull();
-    const finished = [{ unitId: unit.id, steps: done, bestScore: 10, testAttempts: 1, passedAt: "2026-12-01T10:00:00Z" }];
-    expect(nextPathUnit({ language: "it", level: "A1" }, finished)).toBeNull();
+    const finish = (u: typeof unit) => ({
+      unitId: u.id,
+      steps: Object.fromEntries(flatSteps(u).map((s) => [s.key, "2026-12-01T10:00:00Z"])),
+      bestScore: 10,
+      testAttempts: 1,
+      passedAt: "2026-12-01T10:00:00Z",
+    });
+    expect(nextPathUnit({ language: "it", level: "A1" }, [finish(unit)])).toEqual({ unit: unitsFor("it")[1], started: false });
+    expect(nextPathUnit({ language: "it", level: "A1" }, unitsFor("it").map(finish))).toBeNull();
   });
 
   it("registers the Russian unit 1 as valid", () => {
