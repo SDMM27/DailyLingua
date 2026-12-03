@@ -28,7 +28,9 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   const goal = preferences.goals.find((g) => g.language === params.langue) ?? preferences.goals[0];
   const language = goal.language;
 
-  const units = unitsFor(language);
+  // The beginner path is an A1 thing; a learner who already started it keeps seeing it after a level change.
+  const onPath = goal.level === "A1" || unitProgress.some((p) => p.unitId.startsWith(`${language}-`));
+  const units = onPath ? unitsFor(language) : [];
   const unitFacts: PathUnitFact[] = units.map((unit) => {
     const progress = unitProgress.find((p) => p.unitId === unit.id) ?? null;
     return { id: unit.id, minutes: unit.minutes, finished: unitFinished(unit, progress), passedAt: progress?.passedAt ?? null };

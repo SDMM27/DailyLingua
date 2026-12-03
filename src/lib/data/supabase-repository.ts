@@ -711,7 +711,7 @@ export function createSupabaseRepository(
       readAll("productions écrites", (from, to) =>
         client
           .from("production_entries")
-          .select("session_id, body, updated_at, mission_sessions!inner ( language )")
+          .select("session_id, body, created_at, mission_sessions!inner ( language )")
           .eq("user_id", userId)
           .order("session_id")
           .range(from, to),
@@ -730,7 +730,7 @@ export function createSupabaseRepository(
       words: words.map((w) => ({ language: w.language, addedOn: w.added_on })),
       productions: productions
         .filter((p) => p.body.trim() !== "")
-        .map((p) => ({ language: p.mission_sessions.language, at: p.updated_at })),
+        .map((p) => ({ language: p.mission_sessions.language, at: p.created_at })),
     } as ProgressFacts;
   }
 
