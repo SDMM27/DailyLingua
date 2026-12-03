@@ -11,6 +11,9 @@ import { RETENTION_MIN_DELAY_DAYS, RETENTION_WINDOW_DAYS, retentionByMode, type 
 import { applyReview, initialReviewState } from "@/lib/domain/spaced-repetition";
 import { busiestDayMinutes } from "@/lib/domain/schedule";
 import type { Database } from "@/lib/supabase/database.types";
+import { flatSteps, gradeUnitTest, stepKey, unitVocabulary } from "@/lib/domain/units";
+import { getUnit } from "@/lib/units";
+import type { RecordUnitStepInput, SubmitUnitTestInput, Unit, UnitProgress } from "@/lib/schemas/unit";
 import { availableLanguages } from "@/lib/content/availability";
 import { SOURCE_CATALOG } from "@/lib/content/catalog";
 import { readContentLicensePolicy } from "@/lib/content/policy";
@@ -23,6 +26,7 @@ import {
   type RecordAlphabetPracticeInput,
 } from "@/lib/schemas/alphabet";
 import { grammarCardSchema, type GrammarCard, type RecordGrammarPracticeInput } from "@/lib/schemas/grammar";
+import { languageInfo } from "@/lib/domain/languages";
 import { dateKeySchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
 import {
   assessmentAnswersSchema,
@@ -100,7 +104,7 @@ import type {
   WritingFeedbackOutcome,
 } from "@/lib/generation/writing-feedback-service";
 import { UserFacingError } from "./errors";
-import type { DailyLinguaRepository, PrepareMissionResult, ReplaceContentResult } from "./repository";
+import type { DailyLinguaRepository, PrepareMissionResult, ReplaceContentResult, UnitTestOutcome } from "./repository";
 
 /** How many past missions the history screen loads. */
 const HISTORY_LIMIT = 30;
@@ -614,17 +618,27 @@ export function createSupabaseRepository(
   }
 
   async function getStudyDates(): Promise<DateKey[]> {
-    // A study day = a completed activity or a vocabulary review. Grammar and alphabet practice are
-    // not counted: they only keep last_reviewed_on, overwritten at each review, so past days would vanish.
-    const [missions, reviews] = await Promise.all([
+    // A study day = a completed activity, a vocabulary review or a step of a path unit (each step keeps
+    // the instant it was validated). Grammar and alphabet practice are not counted: they only keep
+    // last_reviewed_on, overwritten at each review, so past days would vanish.
+    const [missions, reviews, units, profile] = await Promise.all([
       client
         .from("mission_stats")
         .select("mission_date")
         .eq("user_id", userId)
         .gt("completed_activities", 0),
       selectReviewDays(),
+      client.from("unit_progress").select("steps, passed_at").eq("user_id", userId),
+      client.from("profiles").select("time_zone").eq("id", userId).single(),
     ]);
-    const days = new Set([...unwrap(missions, "jours étudiés").map((r) => r.mission_date), ...reviews]);
+    const timeZone = unwrap(profile, "profil").time_zone;
+    const unitDays = unwrap(units, "jours étudiés (parcours)").flatMap((row) =>
+      [...Object.values((row.steps ?? {}) as Record<string, string>), ...(row.passed_at ? [row.passed_at] : [])]
+        .map((instant) => new Date(instant))
+        .filter((instant) => !Number.isNaN(instant.getTime()))
+        .map((instant) => toDateKey(instant, timeZone)),
+    );
+    const days = new Set([...unwrap(missions, "jours étudiés").map((r) => r.mission_date), ...reviews, ...unitDays]);
     return z.array(dateKeySchema).parse([...days].sort());
   }
 
@@ -1295,6 +1309,103 @@ export function createSupabaseRepository(
     return { outcome: plan.outcome, card: (await readGrammarCard(input.pointId)) ?? null };
   }
 
+  // ---- Beginner path units ----
+
+  function toUnitProgress(row: Database["public"]["Tables"]["unit_progress"]["Row"]): UnitProgress {
+    return {
+      unitId: row.unit_id,
+      steps: (row.steps ?? {}) as Record<string, string>,
+      bestScore: row.best_score,
+      testAttempts: row.test_attempts,
+      passedAt: row.passed_at,
+    };
+  }
+
+  async function listUnitProgress(): Promise<UnitProgress[]> {
+    const rows = unwrap(await client.from("unit_progress").select("*").eq("user_id", userId), "progression du parcours");
+    return rows.map(toUnitProgress);
+  }
+
+  async function readUnitProgress(unitId: string): Promise<UnitProgress | null> {
+    const { data, error } = await client.from("unit_progress").select("*").eq("user_id", userId).eq("unit_id", unitId).maybeSingle();
+    if (error) throw new Error(`Supabase (progression de l’unité) : ${error.message}`);
+    return data ? toUnitProgress(data) : null;
+  }
+
+  async function writeUnitProgress(unit: Unit, progress: UnitProgress): Promise<UnitProgress> {
+    const { data, error } = await client
+      .from("unit_progress")
+      .upsert({
+        user_id: userId,
+        unit_id: unit.id,
+        language: unit.language,
+        steps: progress.steps,
+        best_score: progress.bestScore,
+        test_attempts: progress.testAttempts,
+        passed_at: progress.passedAt,
+      })
+      .select("*")
+      .single();
+    if (error) throw new Error(`Supabase (progression de l’unité) : ${error.message}`);
+    return toUnitProgress(data);
+  }
+
+  function findUnit(unitId: string): Unit {
+    const unit = getUnit(unitId);
+    if (!unit || unit.status !== "published") throw new UserFacingError("Cette unité n’existe pas.");
+    return unit;
+  }
+
+  async function recordUnitStep(input: RecordUnitStepInput): Promise<UnitProgress> {
+    const unit = findUnit(input.unitId);
+    if (!flatSteps(unit).some((step) => step.lesson === input.lesson && step.step === input.step)) {
+      throw new UserFacingError("Données invalides.");
+    }
+    const current = (await readUnitProgress(unit.id)) ?? { unitId: unit.id, steps: {}, bestScore: null, testAttempts: 0, passedAt: null };
+    const key = stepKey(input.lesson, input.step);
+    if (Object.hasOwn(current.steps, key)) return current;
+    // Read then write: two devices validating two steps at the same instant could lose one (an RPC with jsonb || would not).
+    return writeUnitProgress(unit, { ...current, steps: { ...current.steps, [key]: new Date().toISOString() } });
+  }
+
+  async function submitUnitTest(input: SubmitUnitTestInput): Promise<UnitTestOutcome> {
+    const unit = findUnit(input.unitId);
+    const grade = gradeUnitTest(unit, input.answers);
+    if (!grade.valid) throw new UserFacingError("Données invalides.");
+    const current = (await readUnitProgress(unit.id)) ?? { unitId: unit.id, steps: {}, bestScore: null, testAttempts: 0, passedAt: null };
+    const progress = await writeUnitProgress(unit, {
+      ...current,
+      bestScore: Math.max(current.bestScore ?? 0, grade.score),
+      testAttempts: current.testAttempts + 1,
+      passedAt: current.passedAt ?? (grade.passed ? new Date().toISOString() : null),
+    });
+    let wordsAdded = 0;
+    if (grade.passed) {
+      // One list per unit and language (list names are unique per user, and units of two languages can
+      // share a title); a retake fills the same list. The pass is already recorded: a failed import
+      // costs the words, not the result.
+      try {
+        const name = `Parcours ${languageInfo(unit.language).nameFr.toLowerCase()} · ${unit.title.fr}`.slice(0, 60);
+        const { data: list, error } = await client
+          .from("vocabulary_lists")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("name", name)
+          .maybeSingle();
+        if (error) throw new Error(`Supabase (liste du parcours) : ${error.message}`);
+        const result = await importVocabulary({
+          language: unit.language,
+          ...(list ? { listId: list.id } : { newListName: name }),
+          entries: unitVocabulary(unit).map((entry) => ({ term: entry.term, translation: entry.translation, example: entry.example ?? undefined })),
+        });
+        wordsAdded = result.added.length;
+      } catch (error) {
+        console.warn(`unit ${unit.id}: words not added:`, error);
+      }
+    }
+    return { ...grade, progress, wordsAdded };
+  }
+
   async function deleteGrammarCard(id: string): Promise<void> {
     const { error } = await client.from("grammar_cards").delete().eq("id", id).eq("user_id", userId);
     if (error) throw new Error(`Supabase (suppression de la fiche) : ${error.message}`);
@@ -1721,6 +1832,9 @@ export function createSupabaseRepository(
     listGrammarCards,
     recordGrammarPractice,
     deleteGrammarCard,
+    listUnitProgress,
+    recordUnitStep,
+    submitUnitTest,
     listAlphabetCards,
     recordAlphabetPractice,
     recordAlphabetCheck,

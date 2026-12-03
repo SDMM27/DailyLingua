@@ -92,6 +92,21 @@ export function createSupabaseMissionStore(
       return requests;
     },
 
+    async listUnitProgress(userId) {
+      const { data, error } = await client
+        .from("unit_progress")
+        .select("unit_id, steps, best_score, test_attempts, passed_at")
+        .eq("user_id", userId);
+      if (error) fail("progression du parcours", error);
+      return data.map((row) => ({
+        unitId: row.unit_id,
+        steps: (row.steps ?? {}) as Record<string, string>,
+        bestScore: row.best_score,
+        testAttempts: row.test_attempts,
+        passedAt: row.passed_at,
+      }));
+    },
+
     async listDeclaredSourceIds(userId) {
       const { data, error } = await client.from("user_source_access").select("source_id").eq("user_id", userId);
       if (error) fail("sources déclarées", error);

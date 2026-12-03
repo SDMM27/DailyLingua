@@ -10,6 +10,7 @@ import { MissionSummaryCard } from "@/components/dashboard/mission-summary-card"
 import { RestDayCard } from "@/components/mission/rest-day-card";
 import { ReviewPreview } from "@/components/dashboard/review-preview";
 import { WeekCard } from "@/components/dashboard/week-card";
+import { PathMission, loadPathRows } from "@/components/mission/path-mission";
 import { languageStyle } from "@/components/ui/language-style";
 import { ArrowRightIcon, HistoryIcon, PenIcon, SlidersIcon } from "@/components/icons";
 import { Card, DemoNotice, Eyebrow } from "@/components/ui/primitives";
@@ -46,6 +47,10 @@ export default async function DashboardPage() {
     repo.listPlacementTests(),
     repo.getGuestTrial(),
   ]);
+  // Beginner path: a language at A1 with an unfinished unit works on that unit as its part of the
+  // day's mission. With only such languages today, the path is the whole mission.
+  const pathRows = await loadPathRows(repo, goalsForDate(preferences.goals, today));
+  const pathOnly = pathRows.length > 0 && pathRows.length === goalsForDate(preferences.goals, today).length;
   const unassessed = !repo.isDemo && preferences.goals.some((g) => !placements.some((p) => p.language === g.language));
   // Invitation to the full assessment: the first language that has a dossier to offer and a reason to. The
   // assessments are only read when some language has a dossier (and never in the demo nor for a guest).
@@ -168,7 +173,9 @@ export default async function DashboardPage() {
         </DemoNotice>
       )}
 
-      {mission ? (
+      {pathOnly && !mission ? (
+        <PathMission rows={pathRows} primary />
+      ) : mission ? (
         <MissionSummaryCard
           mission={mission}
           doneMinutes={completedMinutes(mission, new Set(progress?.completedActivityIds))}
@@ -190,6 +197,9 @@ export default async function DashboardPage() {
           )}
         </Card>
       )}
+
+      {/* A beginner language next to content ones: its unit is its part of the mission. */}
+      {(!pathOnly || mission) && pathRows.length > 0 && <PathMission rows={pathRows} primary={false} />}
 
       {unassessed && (
         <Link

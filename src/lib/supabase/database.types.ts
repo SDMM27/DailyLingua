@@ -537,6 +537,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"unit_progress": {
+                  Row: {
+                    "best_score": number | null,"created_at": string,"language": string,"passed_at": string | null,"steps": NonNullable<Json>,"test_attempts": number,"unit_id": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "best_score"?: number | null,"created_at"?: string,"language": string,"passed_at"?: string | null,"steps"?: NonNullable<Json>,"test_attempts"?: number,"unit_id": string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "best_score"?: number | null,"created_at"?: string,"language"?: string,"passed_at"?: string | null,"steps"?: NonNullable<Json>,"test_attempts"?: number,"unit_id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "unit_progress_language_fkey"
+      columns: ["language"]
+isOneToOne: false
+      referencedRelation: "languages"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "unit_progress_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"vocabulary_items": {
                   Row: {
                     "added_on": string,"box": number,"content_id": string | null,"created_at": string,"definition": string | null,"due_on": string,"example": string | null,"id": string,"language": string,"last_reviewed_on": string | null,"list_id": string | null,"review_count": number,"source_name": string | null,"source_url": string | null,"status": string,"term": string,"translation": string,"updated_at": string,"user_id": string

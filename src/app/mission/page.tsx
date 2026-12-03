@@ -6,6 +6,7 @@ import { TrialOverCard } from "@/components/auth/trial-over-card";
 import { RestDayCard } from "@/components/mission/rest-day-card";
 import { MissionPreparing } from "@/components/mission/mission-preparing";
 import { MissionView } from "@/components/mission/mission-view";
+import { PathMission, loadPathRows } from "@/components/mission/path-mission";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import { formatLongDate } from "@/lib/domain/dates";
@@ -26,6 +27,14 @@ export default async function MissionPage() {
   const mission = await repo.getMission(today);
   const guestTrial = await repo.getGuestTrial();
   const requests = await repo.listMissionRequests();
+  // Languages on the beginner path work on their unit; with only those today, there is nothing to write.
+  const pathRows = await loadPathRows(repo, goalsForDate(preferences.goals, today));
+  const pathOnly = pathRows.length > 0 && pathRows.length === goalsForDate(preferences.goals, today).length;
+  const pathBlock = pathRows.length > 0 && (
+    <div className="mb-6">
+      <PathMission rows={pathRows} primary={pathOnly} />
+    </div>
+  );
   const trialBanner = guestTrial && (
     <div className="mb-6">
       <GuestTrialBanner trial={guestTrial} startedToday={mission !== null} />
@@ -35,7 +44,7 @@ export default async function MissionPage() {
   if (!mission && !repo.isDemo) {
     // A rest day has no mission to prepare (the server would answer "rest-day" anyway).
     const restDay = goalsForDate(preferences.goals, today).length === 0;
-    const blocked = restDay || (guestTrial && !guestTrial.canStartToday);
+    const blocked = restDay || pathOnly || (guestTrial && !guestTrial.canStartToday);
     // The contents to choose from; when they cannot be read, the mission is prepared without asking.
     const proposals = blocked
       ? []
@@ -47,7 +56,8 @@ export default async function MissionPage() {
       <>
         <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour" />
         {trialBanner}
-        {restDay ? <RestDayCard homeLink /> : blocked ? <TrialOverCard /> : <MissionPreparing proposals={proposals} />}
+        {pathBlock}
+        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing proposals={proposals} />}
       </>
     );
   }
@@ -93,6 +103,7 @@ export default async function MissionPage() {
         )}
       </PageHeader>
       {trialBanner}
+      {pathBlock}
       <MissionView
         mission={mission}
         progress={await repo.getMissionProgress(mission)}

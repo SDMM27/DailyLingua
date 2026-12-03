@@ -1,0 +1,105 @@
+import { createClient } from "@supabase/supabase-js";
+import { expect, test, type Page } from "@playwright/test";
+import { itA101Saluer as unit } from "../src/lib/units/it/01-saluer";
+import { collectErrors, expectNoHorizontalOverflow, requireLocalSupabase, signIn } from "./helpers";
+
+// An A1 learner of Italian plays unit 1 of the beginner path from the home page to « Mes mots ».
+const EMAIL = `parcours-${Date.now()}@dailylingua.test`;
+const PASSWORD = "parcours-password-123";
+
+function admin() {
+  const { url, serviceRoleKey } = requireLocalSupabase();
+  return createClient(url, serviceRoleKey!, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+test.beforeAll(async () => {
+  const { data, error } = await admin().auth.admin.createUser({ email: EMAIL, password: PASSWORD, email_confirm: true });
+  if (error) throw error;
+  await admin().from("profiles").update({ time_zone: "Europe/Paris", daily_minutes: 20 }).eq("id", data.user.id);
+  const added = await admin().from("user_languages").insert({ user_id: data.user.id, language: "it", level: "A1", target_level: "A2", days: [1, 2, 3, 4, 5, 6, 7] });
+  if (added.error) throw added.error;
+});
+
+test.afterAll(async () => {
+  const { data } = await admin().auth.admin.listUsers({ perPage: 1000 });
+  const user = data.users.find((entry) => entry.email === EMAIL);
+  if (user) await admin().auth.admin.deleteUser(user.id);
+});
+
+type Item = (typeof unit.items)[number];
+
+async function answer(page: Page, item: Item) {
+  switch (item.kind) {
+    case "mcq":
+    case "listen_mcq":
+      await page.getByRole("radio", { name: item.options.find((option) => option.id === item.answer)!.text, exact: true }).click();
+      break;
+    case "order":
+      for (const word of item.answer.split(" ")) {
+        const tile = item.tokens.find((token) => token === word) ?? item.tokens.find((token) => token === word.replace(/\p{P}+$/u, ""))!;
+        await page.getByRole("button", { name: tile, exact: true }).and(page.locator(":enabled")).first().click();
+      }
+      break;
+    case "cloze":
+      await page.getByLabel("Mot manquant").fill(item.accept[0]!);
+      break;
+    case "type":
+      await page.getByLabel("Ta réponse").fill(item.accept[0]!);
+      break;
+    case "match":
+      for (const pair of item.pairs) {
+        await page.getByRole("button", { name: pair.left, exact: true }).click();
+        await page.getByRole("button", { name: pair.right.fr, exact: true }).click();
+      }
+      break;
+  }
+}
+
+test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { errors } = collectErrors(page);
+  await signIn(page, EMAIL, PASSWORD);
+
+  const start = page.getByRole("link", { name: "Commencer le parcours" });
+  await expect(start).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await start.click();
+
+  await page.getByRole("button", { name: "Commencer", exact: true }).click();
+  const byId = new Map(unit.items.map((item) => [item.id, item]));
+  for (const lesson of unit.lessons) {
+    for (const step of lesson.steps) {
+      if (step.step === "test") continue;
+      if (step.step === "dialogue") {
+        await page.getByRole("button", { name: /Réplique suivante/ }).click();
+        await page.getByRole("button", { name: /Réplique suivante/ }).click();
+        await page.getByRole("button", { name: /^piacere$/i }).first().click();
+        await expect(page.getByRole("dialog", { name: /Le mot piacere/i })).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+      }
+      if (step.step !== "exercises") await page.getByRole("button", { name: "Continuer", exact: true }).click();
+      for (const id of step.itemIds) {
+        await answer(page, byId.get(id)!);
+        await page.getByRole("button", { name: "Vérifier" }).click();
+        await expect(page.getByRole("status").filter({ hasText: "Bravo" })).toBeVisible();
+        await page.getByRole("button", { name: "Continuer", exact: true }).click();
+      }
+    }
+  }
+
+  await expect(page.getByRole("heading", { name: "Test final" })).toBeVisible();
+  for (const [index, id] of unit.test.itemIds.entries()) {
+    await answer(page, byId.get(id)!);
+    await page.getByRole("button", { name: index === unit.test.itemIds.length - 1 ? "Terminer le test" : "Valider" }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Unité réussie !" })).toBeVisible();
+  await expect(page.getByText("10 / 10 au test")).toBeVisible();
+  await expect(page.getByText(/mots de l’unité sont entrés dans/)).toBeVisible();
+
+  // Progress is stored: the home page no longer offers the (only) unit, and the words are in « Mes mots ».
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /le parcours/ })).toHaveCount(0);
+  await page.goto("/vocabulaire");
+  await expect(page.getByText("piacere", { exact: true }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
