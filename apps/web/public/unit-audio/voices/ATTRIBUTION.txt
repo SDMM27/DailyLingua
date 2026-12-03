@@ -1,3 +1,0 @@
-Audio of the beginner units: synthesised with the neural voices of Microsoft Azure AI Speech
-(ru-RU-SvetlanaNeural, ru-RU-DmitryNeural, ru-RU-Lev:MAI-Voice-2, it-IT-ElsaNeural, it-IT-DiegoNeural).
-Generated with `npm run units:audio`. No attribution is required by the service; this note records the source.

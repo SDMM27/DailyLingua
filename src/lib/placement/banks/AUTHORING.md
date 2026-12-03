@@ -2,13 +2,11 @@
 
 One file per study language: `src/lib/placement/banks/<code>.ts`, exporting
 `export const <code>Bank = { ... } satisfies PlacementBank;` (type from `@/lib/schemas/placement`).
-The banks of Russian and Italian, shared with `apps/web`, live in `packages/content/src/placement/` (`ru.ts`, `it.ts`); the files of `src/lib/placement/banks/` for these two re-export them. Check a bank with `npm run placement:check -- <code>` (all banks without argument).
+Check a bank with `npm run placement:check -- <code>` (all banks without argument).
 
 ## Shape
 
 - `version`: date of the last change to the questions (`YYYY-MM-DD`). Bump it when questions change.
-- `aiReview` (optional): bank-level record with `on`, `model`, and `rubric`. Add it after the whole
-  bank has passed independent reviews and arbitration. Keep the reports under `docs/reviews/placement/`.
 - One flat list `items` of 60 questions, 10 per level, in the order A1, A2, B1, B2, C1, C2. Within a
   level, in this order:
   - 1 to 4 — `grammar`: a sentence with one gap `___`, four forms to choose from.

@@ -5,9 +5,8 @@ import { languageInfo } from "./languages";
 import { applyReview, initialReviewState, isDue } from "./spaced-repetition";
 import { stripStress } from "./stress";
 
-/** Share of right answers needed to keep a point as a review card (shared with `apps/web`). */
-export { GRAMMAR_PASS_RATIO } from "@dailylingua/content";
-import { GRAMMAR_PASS_RATIO } from "@dailylingua/content";
+/** Share of right answers needed to keep a point as a review card. */
+export const GRAMMAR_PASS_RATIO = 0.6;
 /** From this Leitner box a point counts as mastered. */
 export const GRAMMAR_MASTERED_BOX = 4;
 /** Levels the pilot courses cover; a learner above them gets every point as a reference. */
