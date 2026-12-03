@@ -73,6 +73,7 @@ export function PathPanel({
   language,
   level,
   evaluated,
+  confirmed,
   unitsDone,
   unitsTotal,
   next,
@@ -81,6 +82,8 @@ export function PathPanel({
   level: CefrLevel;
   /** A placement test or a graded assessment backs the level. */
   evaluated: boolean;
+  /** The bilan of the beginner path is passed: it confirms A1. */
+  confirmed: boolean;
   unitsDone: number;
   unitsTotal: number;
   next: { href: string; title: string } | null;
@@ -89,10 +92,14 @@ export function PathPanel({
   return (
     <div>
       <PanelTitle title={`Niveau ${level}`}>
-        {evaluated ? "Estimé par ton test de placement et tes évaluations." : "Le niveau que tu as indiqué, pas encore vérifié."}
+        {confirmed
+          ? "Confirmé par ton bilan de fin de parcours."
+          : evaluated
+            ? "Estimé par ton test de placement et tes évaluations."
+            : "Le niveau que tu as indiqué, pas encore vérifié."}
       </PanelTitle>
       <CefrLadder level={level} language={language} />
-      {!evaluated && (
+      {!evaluated && !confirmed && (
         <Link
           href={`/niveau/${language}`}
           className="mt-3 inline-flex min-h-13 w-full items-center justify-center rounded-full bg-ink px-7 text-base font-semibold text-paper sm:w-auto"

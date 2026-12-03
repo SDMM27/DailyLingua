@@ -1452,7 +1452,7 @@ export function createSupabaseRepository(
       passedAt: current.passedAt ?? (grade.passed ? new Date().toISOString() : null),
     });
     let wordsAdded = 0;
-    if (grade.passed) {
+    if (grade.passed && unit.kind === "situation") {
       // One list per unit and language (list names are unique per user, and units of two languages can
       // share a title); a retake fills the same list. The pass is already recorded: a failed import
       // costs the words, not the result.

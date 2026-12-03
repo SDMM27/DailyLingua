@@ -5,7 +5,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { recordUnitStep, submitUnitTest } from "@/app/actions/units";
 import { ProgressBar } from "@/components/ui/primitives";
 import { firstOpenStep, flatSteps, segmentLine, stepItems, stepValidated, unitStarted, type UnitAttempt } from "@/lib/domain/units";
-import type { Gloss, Unit, UnitItem, UnitProgress, UnitStep } from "@/lib/schemas/unit";
+import type { Gloss, SituationUnit, Unit, UnitItem, UnitProgress, UnitStep } from "@/lib/schemas/unit";
 import { ExerciseRunner } from "./exercise-runner";
 import { ClipButton, PRIMARY_BUTTON, SECONDARY_BUTTON, useClip } from "./item-view";
 
@@ -20,19 +20,26 @@ const STEP_LABELS: Record<UnitStep, string> = {
 
 type TestResult = { score: number; total: number; passed: boolean; missed: string[]; wordsAdded: number };
 
+/** A unit a bilan draws questions from, to point at it when they are missed. */
+export type BilanSource = { id: string; number: number; title: string };
+
 /** A beginner path unit from its entry screen to its result (ported from the rewrite's `UnitFlow`). */
 export function UnitPlayer({
   unit,
   number,
   progress,
   persist,
+  sources = [],
 }: {
   unit: Unit;
   /** Shown as « unité N » (`unitNumber`). */
   number: number;
   progress: UnitProgress | null;
   persist: boolean;
+  /** For a bilan: the units its questions come from. */
+  sources?: BilanSource[];
 }) {
+  const bilan = unit.kind === "assessment";
   const steps = useMemo(() => flatSteps(unit), [unit]);
   const [screen, setScreen] = useState<"intro" | "step" | "result">("intro");
   const [index, setIndex] = useState(() => firstOpenStep(unit, progress));
@@ -81,12 +88,12 @@ export function UnitPlayer({
       <div className="space-y-7">
         <Back />
         <header>
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Parcours · unité {number}</p>
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">{bilan ? "Parcours · fin du niveau A1" : `Parcours · unité ${number}`}</p>
           <h1 className="mt-2 font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight">{unit.title.fr}</h1>
           <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">{unit.situation.fr}</p>
         </header>
         <section aria-labelledby="can-do" className="space-y-2">
-          <h2 id="can-do" className="font-semibold">À la fin, tu pourras :</h2>
+          <h2 id="can-do" className="font-semibold">{bilan ? "Ce bilan vérifie que :" : "À la fin, tu pourras :"}</h2>
           <ul className="space-y-1.5 text-[15px]">
             {unit.canDo.map((entry) => (
               <li key={entry.id} className="flex gap-2">
@@ -95,12 +102,15 @@ export function UnitPlayer({
               </li>
             ))}
           </ul>
-          <p className="text-sm text-muted">Environ {unit.minutes} minutes, en trois leçons.</p>
+          <p className="text-sm text-muted">
+            Environ {unit.minutes} minutes, {bilan ? "10 questions. Tu peux le repasser autant que tu veux." : "en trois leçons."}
+          </p>
         </section>
         <div className="space-y-3">
           <button type="button" className={PRIMARY_BUTTON} onClick={() => setScreen("step")}>
-            {unitStarted(unit, progress) ? "Reprendre" : "Commencer"}
+            {bilan ? (progress?.passedAt ? "Repasser le bilan" : "Commencer le bilan") : unitStarted(unit, progress) ? "Reprendre" : "Commencer"}
           </button>
+          {!bilan && (
           <button
             type="button"
             className={SECONDARY_BUTTON}
@@ -111,6 +121,7 @@ export function UnitPlayer({
           >
             Je connais déjà : passer le test
           </button>
+          )}
         </div>
       </div>
     );
@@ -121,11 +132,33 @@ export function UnitPlayer({
       <div className="space-y-6">
         <p className="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">{unit.title.fr}</p>
         <h1 className="font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight">
-          {result.passed ? "Unité réussie !" : "Presque !"}
+          {bilan ? (result.passed ? "Niveau A1 confirmé !" : "Pas encore") : result.passed ? "Unité réussie !" : "Presque !"}
         </h1>
         <p className="text-lg">
-          {result.score} / {result.total} au test {result.passed ? "" : "(il en faut 8 pour valider)"}
+          {result.score} / {result.total} {bilan ? "au bilan" : "au test"} {result.passed ? "" : `(il en faut 8 pour ${bilan ? "confirmer le niveau" : "valider"})`}
         </p>
+        {bilan && result.passed && (
+          <p className="rounded-3xl border border-line bg-surface p-5 text-[15px]">
+            Tu as terminé le parcours débutant. Tes missions te proposent maintenant de vrais contenus dans la langue.
+          </p>
+        )}
+        {bilan && !result.passed && missedSources(result.missed, unit, sources).length > 0 && (
+          <section className="space-y-2">
+            <h2 className="font-semibold">Les unités à revoir</h2>
+            <ul className="space-y-2">
+              {missedSources(result.missed, unit, sources).map((source) => (
+                <li key={source.id}>
+                  <Link
+                    href={`/parcours/${unit.language}/${source.id}`}
+                    className="flex min-h-11 items-center rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] font-medium"
+                  >
+                    Unité {source.number} · {source.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {result.passed && result.wordsAdded > 0 && (
           <p className="rounded-3xl border border-line bg-surface p-5 text-[15px]">
             {result.wordsAdded} mots de l’unité sont entrés dans <Link href="/vocabulaire" className="font-semibold underline">Mes mots</Link> : tu les
@@ -153,7 +186,7 @@ export function UnitPlayer({
                 setScreen("step");
               }}
             >
-              Repasser le test
+              {bilan ? "Repasser le bilan" : "Repasser le test"}
             </button>
           )}
           <Link href="/" className={result.passed ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
@@ -172,7 +205,7 @@ export function UnitPlayer({
         <div className="flex items-center justify-between gap-3">
           <Back />
           <span className="text-xs text-muted">
-            Leçon {current.lesson.slice(1)} · {STEP_LABELS[current.step]}
+            {bilan ? "Bilan A1" : `Leçon ${current.lesson.slice(1)} · ${STEP_LABELS[current.step]}`}
           </span>
         </div>
         <ProgressBar value={index / steps.length} label={`Étape ${index + 1} sur ${steps.length}`} />
@@ -185,9 +218,9 @@ export function UnitPlayer({
 
       {hasInfo && phase === "info" ? (
         <>
-          {current.step === "dialogue" && <DialogueView unit={unit} />}
-          {current.step === "key_phrases" && <KeyPhrases unit={unit} />}
-          {current.step === "grammar" && unit.grammar && (
+          {current.step === "dialogue" && !bilan && <DialogueView unit={unit} />}
+          {current.step === "key_phrases" && !bilan && <KeyPhrases unit={unit} />}
+          {current.step === "grammar" && !bilan && unit.grammar && (
             <section className="space-y-3">
               <h1 className="font-serif text-2xl font-semibold">Le point de grammaire</h1>
               <ul className="space-y-3 text-[15px] leading-relaxed">
@@ -199,7 +232,7 @@ export function UnitPlayer({
               </ul>
             </section>
           )}
-          {current.step === "conversation" && (
+          {current.step === "conversation" && !bilan && (
             <section className="space-y-2">
               <h1 className="font-serif text-2xl font-semibold">À toi de parler</h1>
               <p className="text-[15px] text-ink-soft">
@@ -216,8 +249,10 @@ export function UnitPlayer({
         <>
           {isTest && (
             <div className="space-y-1">
-              <h1 className="font-serif text-2xl font-semibold">Test final</h1>
-              <p className="text-sm text-muted">10 questions, sans correction en cours de route. 8 bonnes réponses pour valider l’unité.</p>
+              <h1 className="font-serif text-2xl font-semibold">{bilan ? "Bilan A1" : "Test final"}</h1>
+              <p className="text-sm text-muted">
+                10 questions, sans correction en cours de route. 8 bonnes réponses pour {bilan ? "confirmer ton niveau A1" : "valider l’unité"}.
+              </p>
             </div>
           )}
           <ExerciseRunner
@@ -225,7 +260,7 @@ export function UnitPlayer({
             items={items}
             language={unit.language}
             testMode={isTest}
-            context={current.step === "conversation" ? (item) => <ConversationContext unit={unit} item={item} /> : undefined}
+            context={current.step === "conversation" && !bilan ? (item) => <ConversationContext unit={unit} item={item} /> : undefined}
             onAttempt={(attempt) => attempts.current.push(attempt)}
             onDone={completeStep}
             onSubmitTest={finishTest}
@@ -235,6 +270,13 @@ export function UnitPlayer({
       )}
     </div>
   );
+}
+
+/** The units a bilan's missed questions come from, in path order. */
+function missedSources(missed: readonly string[], unit: Unit, sources: readonly BilanSource[]): BilanSource[] {
+  if (unit.kind !== "assessment") return [];
+  const ids = new Set(missed.map((id) => unit.drawnFrom[id]));
+  return sources.filter((source) => ids.has(source.id));
 }
 
 function Back() {
@@ -260,7 +302,7 @@ function MissedLine({ item, language }: { item: UnitItem; language: string }) {
 }
 
 /** The dialogue line by line: each line plays, its words open their gloss, the translation is a switch. */
-function DialogueView({ unit }: { unit: Unit }) {
+function DialogueView({ unit }: { unit: SituationUnit }) {
   const [shown, setShown] = useState(1);
   const [translation, setTranslation] = useState(false);
   const [gloss, setGloss] = useState<Gloss | null>(null);
@@ -348,7 +390,7 @@ function DialogueView({ unit }: { unit: Unit }) {
   );
 }
 
-function KeyPhrases({ unit }: { unit: Unit }) {
+function KeyPhrases({ unit }: { unit: SituationUnit }) {
   return (
     <section className="space-y-3">
       <h1 className="font-serif text-2xl font-semibold">Phrases clés</h1>
@@ -370,7 +412,7 @@ function KeyPhrases({ unit }: { unit: Unit }) {
 }
 
 /** The turns of the conversation up to the one the learner answers. */
-function ConversationContext({ unit, item }: { unit: Unit; item: UnitItem }) {
+function ConversationContext({ unit, item }: { unit: SituationUnit; item: UnitItem }) {
   const turns = unit.conversation.turns;
   const until = turns.findIndex((turn) => turn.itemId === item.id);
   const speakers = new Map(unit.dialogue.speakers.map((speaker) => [speaker.id, speaker.name]));
