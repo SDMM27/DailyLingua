@@ -12,7 +12,7 @@ import { ReviewPreview } from "@/components/dashboard/review-preview";
 import { WeekCard } from "@/components/dashboard/week-card";
 import { PathMission, loadPathRows } from "@/components/mission/path-mission";
 import { languageStyle } from "@/components/ui/language-style";
-import { ArrowRightIcon, HistoryIcon, PenIcon, SlidersIcon } from "@/components/icons";
+import { ArrowRightIcon, CheckIcon, HistoryIcon, PenIcon, SlidersIcon } from "@/components/icons";
 import { Card, DemoNotice, Eyebrow } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import { addDays, diffInDays, formatLongDate, toDateKey } from "@/lib/domain/dates";
@@ -226,6 +226,7 @@ export default async function DashboardPage() {
       <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
         {[
           { href: "/historique" as const, label: "Historique", hint: `${history.length} missions`, icon: HistoryIcon },
+          { href: "/progres" as const, label: "Progrès", hint: "Semaine, parcours, badges", icon: CheckIcon },
           { href: "/productions" as const, label: "Productions", hint: "Mes textes corrigés", icon: PenIcon },
           { href: "/preferences" as const, label: "Préférences", hint: "Niveaux, temps, sujets", icon: SlidersIcon },
         ].map(({ href, label, hint, icon: Icon }, i, all) => (

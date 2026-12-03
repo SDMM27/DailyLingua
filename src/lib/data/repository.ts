@@ -16,6 +16,7 @@ import {
   writingFeedbackReviewer,
 } from "@/lib/generation/server";
 import { addDays, toDateKey } from "@/lib/domain/dates";
+import type { ProgressFacts } from "@/lib/domain/progress";
 import type { GuestTrialStatus } from "@/lib/domain/guest-trial";
 import { dateKeySchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
 import type { MissionRequest } from "@/lib/schemas/mission-request";
@@ -71,6 +72,7 @@ import type { RecordUnitStepInput, SubmitUnitTestInput, UnitProgress } from "@/l
 import type { UnitTestGrade } from "@/lib/domain/units";
 import { UserFacingError } from "./errors";
 import { buildMockContents, buildMockSources } from "./mock/contents";
+import { buildMockProgressFacts } from "./mock/progress";
 import { buildMockHistory, buildMockStudyDates } from "./mock/history";
 import { buildMockMission } from "./mock/mission";
 import { MOCK_PREFERENCES } from "./mock/preferences";
@@ -186,6 +188,12 @@ export interface DailyLinguaRepository {
 
   getHistory(): Promise<MissionHistoryEntry[]>;
   getStudyDates(): Promise<DateKey[]>;
+  /**
+   * The raw facts behind the Progress page: activities completed, vocabulary reviews, words saved and
+   * written productions, each with its language and instant. Nothing is stored for the page; it is
+   * computed from these (`languageProgress`).
+   */
+  getProgressData(): Promise<ProgressFacts>;
   /**
    * Written productions of past missions (today included), newest first, at most 300: those with
    * a saved text or a review. `body` is the reviewed text when there is a review, the draft otherwise.
@@ -376,6 +384,9 @@ export function createMockRepository(): DailyLinguaRepository {
     },
     async getStudyDates() {
       return z.array(dateKeySchema).parse(buildMockStudyDates(today()));
+    },
+    async getProgressData() {
+      return buildMockProgressFacts(today(), MOCK_PREFERENCES.timeZone);
     },
     async listProductions() {
       return z.array(productionEntrySchema).parse(buildMockProductions(today()));
