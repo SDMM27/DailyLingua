@@ -1,4 +1,4 @@
-import { Fragment, Suspense, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
@@ -7,7 +7,6 @@ import { GrammarPreview } from "@/components/dashboard/grammar-preview";
 import { AssessmentInviteCard } from "@/components/assessment/assessment-invite-card";
 import { InstallBanner } from "@/components/install/install-banner";
 import { MissionSummaryCard } from "@/components/dashboard/mission-summary-card";
-import { NextTopicCard } from "@/components/mission/next-topic-card";
 import { RestDayCard } from "@/components/mission/rest-day-card";
 import { ReviewPreview } from "@/components/dashboard/review-preview";
 import { WeekCard } from "@/components/dashboard/week-card";
@@ -143,7 +142,10 @@ export default async function DashboardPage() {
   ));
 
   return (
-    <div className="space-y-8">
+    // Desktop: the mission column, and a quieter rail for reviews, the week and the shortcuts
+    // (docs/refonte/maquettes/hybride/option-a.html). Phone: one column, the rail below.
+    <div data-wide className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-14">
+      <div className="space-y-8">
       <header>
         <Eyebrow className="mb-2">{formatLongDate(today)}</Eyebrow>
         <h1 className="font-serif text-[2.1rem] leading-[1.08] font-semibold tracking-tight sm:text-5xl">
@@ -189,11 +191,6 @@ export default async function DashboardPage() {
         </Card>
       )}
 
-      {/* Streamed: the domains available per language are extra queries the page need not wait for. */}
-      <Suspense fallback={null}>
-        <NextTopicCard today={today} />
-      </Suspense>
-
       {unassessed && (
         <Link
           href="/niveau"
@@ -209,12 +206,14 @@ export default async function DashboardPage() {
       )}
 
       {assessmentInviteFor && <AssessmentInviteCard {...assessmentInviteFor} today={today} />}
+      </div>
 
+      <aside aria-label="À côté de la mission" className="space-y-6 lg:border-l lg:border-line lg:pt-[4.5rem] lg:pl-10">
       {orderedModules}
 
       <WeekCard days={recentDays(studyDates, today)} stats={stats} showStreak={preferences.showStreak} />
 
-      <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
         {[
           { href: "/historique" as const, label: "Historique", hint: `${history.length} missions`, icon: HistoryIcon },
           { href: "/productions" as const, label: "Productions", hint: "Mes textes corrigés", icon: PenIcon },
@@ -225,7 +224,7 @@ export default async function DashboardPage() {
             href={href}
             className={`group flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4 transition-colors hover:bg-surface-sunk ${
               // An odd last tile spans the row on a phone instead of leaving a hole.
-              i === all.length - 1 && all.length % 2 === 1 ? "col-span-2 sm:col-span-1" : ""
+              i === all.length - 1 && all.length % 2 === 1 ? "col-span-2 sm:col-span-1 lg:col-span-1" : ""
             }`}
           >
             <Icon className="text-ink-soft" />
@@ -239,6 +238,7 @@ export default async function DashboardPage() {
           </Link>
         ))}
       </nav>
+      </aside>
     </div>
   );
 }
