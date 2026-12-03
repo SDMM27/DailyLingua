@@ -89,3 +89,25 @@ export function rankCandidates(candidates: CandidateContent[], options: RankOpti
     .slice(0, options.limit ?? 5)
     .map((entry) => entry.candidate);
 }
+
+/** What the learner is shown to choose from: kept apart from the model's fields. */
+export type ContentOption = Pick<CandidateContent, "id" | "type" | "title" | "sourceName" | "difficulty" | "durationMinutes">;
+
+/**
+ * Picks `size` contents among ranked candidates (best first) so that the choice is a real one: the
+ * best stays first (it is the recommended one), then each next pick prefers a type not yet offered,
+ * then a source not yet offered, and keeps the ranking order otherwise. Pure and deterministic.
+ */
+export function diversePicks(ranked: readonly CandidateContent[], size = 3): CandidateContent[] {
+  const picks: CandidateContent[] = [];
+  const rest = [...ranked];
+  while (picks.length < size && rest.length > 0) {
+    const types = new Set(picks.map((c) => c.type));
+    const sources = new Set(picks.map((c) => c.sourceName));
+    const novelty = (c: CandidateContent) => (types.has(c.type) ? 0 : 2) + (sources.has(c.sourceName) ? 0 : 1);
+    let best = 0;
+    for (let i = 1; i < rest.length; i++) if (novelty(rest[i]) > novelty(rest[best])) best = i;
+    picks.push(...rest.splice(best, 1));
+  }
+  return picks;
+}

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
 import { TrialOverCard } from "@/components/auth/trial-over-card";
-import { NextTopicCard } from "@/components/mission/next-topic-card";
 import { RestDayCard } from "@/components/mission/rest-day-card";
 import { MissionPreparing } from "@/components/mission/mission-preparing";
 import { MissionView } from "@/components/mission/mission-view";
@@ -36,12 +35,19 @@ export default async function MissionPage() {
   if (!mission && !repo.isDemo) {
     // A rest day has no mission to prepare (the server would answer "rest-day" anyway).
     const restDay = goalsForDate(preferences.goals, today).length === 0;
+    const blocked = restDay || (guestTrial && !guestTrial.canStartToday);
+    // The contents to choose from; when they cannot be read, the mission is prepared without asking.
+    const proposals = blocked
+      ? []
+      : await repo.listContentChoices().catch((error: unknown) => {
+          console.warn("mission: no content choices:", error);
+          return [];
+        });
     return (
       <>
         <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour" />
         {trialBanner}
-        {restDay ? <RestDayCard homeLink /> : guestTrial && !guestTrial.canStartToday ? <TrialOverCard /> : <MissionPreparing />}
-        {restDay && <NextTopicCard today={today} requests={requests} />}
+        {restDay ? <RestDayCard homeLink /> : blocked ? <TrialOverCard /> : <MissionPreparing proposals={proposals} />}
       </>
     );
   }
@@ -94,9 +100,6 @@ export default async function MissionPage() {
         canReviewWriting={repo.canReviewWriting}
         requestedTopics={requestedTopics}
       />
-      <div className="mt-12">
-        <NextTopicCard today={today} requests={requests} />
-      </div>
     </>
   );
 }

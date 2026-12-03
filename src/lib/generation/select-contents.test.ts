@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CandidateContent } from "@/lib/schemas/generation";
 import { buildRanks } from "@/lib/domain/frequency";
-import { rankCandidates, targetLevel, type RankOptions } from "./select-contents";
+import { diversePicks, rankCandidates, targetLevel, type RankOptions } from "./select-contents";
 
 const NOW = new Date("2026-10-13T12:00:00Z");
 
@@ -137,5 +137,35 @@ describe("rankCandidates, vocabulary at A1–A2", () => {
     const list = [candidate("far-easy", { ...easy, difficulty: "A2", sourceKey: "kids" }), candidate("fit-hard", { ...hard, difficulty: "A1" })];
     const traitsOf = (key: string | null | undefined) => (key === "kids" ? { audience: "children" as const } : {});
     expect(ids(rankCandidates(list, { ...a1, traitsOf }))[0]).toBe("fit-hard");
+  });
+});
+
+describe("diversePicks", () => {
+  const ids = (list: CandidateContent[]) => list.map((c) => c.id);
+
+  it("keeps the best first, then prefers another type, then another source", () => {
+    const ranked = [
+      candidate("a1", { type: "article", sourceName: "ANSA" }),
+      candidate("a2", { type: "article", sourceName: "ANSA" }),
+      candidate("a3", { type: "article", sourceName: "Il Post" }),
+      candidate("p1", { type: "podcast", sourceName: "ANSA" }),
+      candidate("v1", { type: "video", sourceName: "Rai" }),
+    ];
+    expect(ids(diversePicks(ranked))).toEqual(["a1", "v1", "p1"]);
+  });
+
+  it("falls back to another source of the same type, in ranking order", () => {
+    const ranked = [
+      candidate("a1", { sourceName: "ANSA" }),
+      candidate("a2", { sourceName: "ANSA" }),
+      candidate("a3", { sourceName: "Il Post" }),
+      candidate("a4", { sourceName: "Il Post" }),
+    ];
+    expect(ids(diversePicks(ranked))).toEqual(["a1", "a3", "a2"]);
+  });
+
+  it("returns what there is when fewer candidates are left", () => {
+    expect(ids(diversePicks([candidate("a1")]))).toEqual(["a1"]);
+    expect(diversePicks([])).toEqual([]);
   });
 });

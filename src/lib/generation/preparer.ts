@@ -5,7 +5,8 @@ import type { ExerciseGenerator } from "@/lib/schemas/generation";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClaudeGenerator } from "./claude-generator";
 import { readGenerationConfig } from "./config";
-import { generateMission, type GenerateMissionOutcome } from "./generate-mission";
+import { generateMission, proposeContents, type ContentProposal, type GenerateMissionOutcome } from "./generate-mission";
+import type { Language } from "@/lib/schemas/common";
 import { replaceMissionSession, type ReplaceSessionOutcome } from "./replace-session";
 import { createSupabaseMissionStore } from "./supabase-store";
 import { createTemplateGenerator } from "./template-generator";
@@ -32,13 +33,25 @@ function resolveGenerator(options: MissionPreparerOptions): ExerciseGenerator {
 export function createMissionPreparer(
   client: SupabaseClient<Database>,
   options: MissionPreparerOptions = {},
-): (userId: string, date: DateKey) => Promise<GenerateMissionOutcome> {
+): (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>) => Promise<GenerateMissionOutcome> {
   // Configuration errors surface when the preparer is built, not on the first user.
   const policy = readContentLicensePolicy();
   const generator = resolveGenerator(options);
   const store = createSupabaseMissionStore(client, { policy });
   const { log } = options;
-  return (userId, date) => generateMission({ userId, date, store, generator, log });
+  return (userId, date, choices) => generateMission({ userId, date, store, generator, log, choices });
+}
+
+/**
+ * Builds the function that lists the contents a user can choose from for a day's mission. Reads
+ * only. Same rules as the preparer: `client` is the service role, only for the signed-in user.
+ */
+export function createContentProposer(
+  client: SupabaseClient<Database>,
+  options: Pick<MissionPreparerOptions, "log"> = {},
+): (userId: string, date: DateKey) => Promise<ContentProposal[]> {
+  const store = createSupabaseMissionStore(client, { policy: readContentLicensePolicy() });
+  return (userId, date) => proposeContents({ userId, date, store, log: options.log });
 }
 
 /**
