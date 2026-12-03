@@ -10,7 +10,7 @@ export function TopBar() {
   if (hidesNavigation(pathname)) return null;
   return (
     <header className="sticky top-0 z-30 hidden border-b border-line bg-paper/85 backdrop-blur-xl md:block">
-      <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-3">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
         <Link href="/" className="font-serif text-lg font-semibold tracking-tight">
           Daily Lingua
         </Link>

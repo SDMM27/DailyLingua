@@ -50,8 +50,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="fr" className={`${inter.variable} ${literata.variable} ${literataItalic.variable} antialiased`}>
       <body className="min-h-dvh">
         <TopBar />
-        {/* Bottom padding keeps content clear of the fixed tab bar + home indicator. */}
-        <main className="mx-auto w-full max-w-3xl px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-10 md:pb-16">
+        {/* Bottom padding keeps content clear of the fixed tab bar + home indicator. A page marked
+            data-wide (the home's two columns on desktop) widens the column. */}
+        <main className="mx-auto w-full max-w-3xl px-4 has-[[data-wide]]:max-w-6xl pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-10 md:pb-16">
           {children}
         </main>
         <TabBar />
