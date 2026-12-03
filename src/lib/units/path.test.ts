@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { flatSteps } from "@/lib/domain/units";
-import { getUnit, unitsFor } from ".";
+import { getUnit, unitNumber, unitsFor } from ".";
 import { nextPathUnit } from "./path";
 
 describe("nextPathUnit", () => {
@@ -22,5 +22,12 @@ describe("nextPathUnit", () => {
 
   it("registers the Russian unit 1 as valid", () => {
     expect(getUnit("ru-a1-01-saluer")?.language).toBe("ru");
+  });
+});
+
+describe("unitNumber", () => {
+  it("numbers the units by their place in the language, not their stored order", () => {
+    expect(unitNumber(getUnit("ru-a1-01-saluer")!)).toBe(1);
+    expect(unitNumber(getUnit("it-a1-01-saluer")!)).toBe(1);
   });
 });

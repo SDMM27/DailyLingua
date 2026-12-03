@@ -21,7 +21,18 @@ const STEP_LABELS: Record<UnitStep, string> = {
 type TestResult = { score: number; total: number; passed: boolean; missed: string[]; wordsAdded: number };
 
 /** A beginner path unit from its entry screen to its result (ported from the rewrite's `UnitFlow`). */
-export function UnitPlayer({ unit, progress, persist }: { unit: Unit; progress: UnitProgress | null; persist: boolean }) {
+export function UnitPlayer({
+  unit,
+  number,
+  progress,
+  persist,
+}: {
+  unit: Unit;
+  /** Shown as « unité N » (`unitNumber`). */
+  number: number;
+  progress: UnitProgress | null;
+  persist: boolean;
+}) {
   const steps = useMemo(() => flatSteps(unit), [unit]);
   const [screen, setScreen] = useState<"intro" | "step" | "result">("intro");
   const [index, setIndex] = useState(() => firstOpenStep(unit, progress));
@@ -70,7 +81,7 @@ export function UnitPlayer({ unit, progress, persist }: { unit: Unit; progress: 
       <div className="space-y-7">
         <Back />
         <header>
-          <p className="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Parcours · unité {unit.order}</p>
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Parcours · unité {number}</p>
           <h1 className="mt-2 font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight">{unit.title.fr}</h1>
           <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">{unit.situation.fr}</p>
         </header>

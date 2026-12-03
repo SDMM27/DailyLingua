@@ -7,6 +7,7 @@ import { ALPHABET_SCRIPT_NAMES, isAlphabetComplete } from "@/lib/domain/alphabet
 import type { DailyLinguaRepository } from "@/lib/data/repository";
 import type { Preferences } from "@/lib/schemas/preferences";
 import type { Language } from "@/lib/schemas/common";
+import { unitNumber } from "@/lib/units";
 import { nextPathUnit } from "@/lib/units/path";
 
 /** What a language on the beginner path works on today: learning to read its script, then its next unit. */
@@ -30,7 +31,7 @@ export async function loadPathRows(repo: DailyLinguaRepository, goals: Preferenc
       return [{ language: goal.language, kind: "alphabet", label: `Apprendre à lire ${ALPHABET_SCRIPT_NAMES[alphabet.script]}` }];
     }
     const { unit, started } = next;
-    return [{ language: goal.language, kind: "unit", unitId: unit.id, order: unit.order, title: unit.title.fr, minutes: unit.minutes, started }];
+    return [{ language: goal.language, kind: "unit", unitId: unit.id, order: unitNumber(unit), title: unit.title.fr, minutes: unit.minutes, started }];
   });
 }
 

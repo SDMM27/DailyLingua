@@ -19,6 +19,14 @@ export function getUnit(id: string): Unit | undefined {
   return UNITS.find((unit) => unit.id === id);
 }
 
+/**
+ * The number shown to the learner: the unit's place among the published units of its language (the
+ * stored `order` counts units of the rewrite that are not ported, such as the Russian writing ones).
+ */
+export function unitNumber(unit: Pick<Unit, "id" | "language">): number {
+  return unitsFor(unit.language).findIndex((u) => u.id === unit.id) + 1;
+}
+
 /** The published units of a language, by `order`. */
 export function unitsFor(language: Language): Unit[] {
   return UNITS.filter((unit) => unit.language === language && unit.status === "published").sort((a, b) => a.order - b.order);

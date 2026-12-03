@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { UnitPlayer } from "@/components/unit/unit-player";
 import { getRepository, requirePreferences } from "@/lib/data/repository";
-import { getUnit } from "@/lib/units";
+import { getUnit, unitNumber } from "@/lib/units";
 
 type Params = Promise<{ langue: string; unite: string }>;
 
@@ -22,5 +22,5 @@ export default async function UnitPage({ params }: { params: Params }) {
   if (!preferences.goals.some((goal) => goal.language === unit.language)) notFound();
   const repo = await getRepository();
   const progress = (await repo.listUnitProgress()).find((entry) => entry.unitId === unit.id) ?? null;
-  return <UnitPlayer unit={unit} progress={progress} persist={!repo.isDemo} />;
+  return <UnitPlayer unit={unit} number={unitNumber(unit)} progress={progress} persist={!repo.isDemo} />;
 }
