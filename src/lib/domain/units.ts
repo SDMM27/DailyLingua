@@ -135,7 +135,8 @@ export function stepItems(unit: Pick<Unit, "lessons" | "items" | "test">, lesson
 }
 
 /** The words of a unit for « Mes mots »: the new glossed forms (names of people and places are not new), with their meaning in context. */
-export function unitVocabulary(unit: Pick<Unit, "dialogue">): { term: string; translation: string; example: string | null }[] {
+export function unitVocabulary(unit: Unit): { term: string; translation: string; example: string | null }[] {
+  if (unit.kind === "assessment") return []; // a bilan teaches no new words
   const seen = new Set<string>();
   return unit.dialogue.glosses.flatMap((gloss) => {
     if (!gloss.isNew || seen.has(gloss.form.toLowerCase())) return [];

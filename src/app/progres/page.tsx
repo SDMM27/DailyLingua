@@ -37,6 +37,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   });
   const progress = languageProgress(facts, language, unitFacts, today);
   const nextUnit = units.find((_, i) => !unitFacts[i].finished);
+  const confirmed = goal.level === "A1" && units.some((unit, i) => unit.kind === "assessment" && unitFacts[i].passedAt !== null);
   const evaluated =
     tests.some((t) => t.language === language && t.status === "completed") ||
     assessments.some((a) => a.language === language && a.status === "graded");
@@ -68,11 +69,12 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
                 language={language}
                 level={goal.level}
                 evaluated={evaluated}
+                confirmed={confirmed}
                 unitsDone={progress.unitsDone}
                 unitsTotal={units.length}
                 next={
                   nextUnit
-                    ? { href: `/parcours/${language}/${nextUnit.id}`, title: `Unité ${unitNumber(nextUnit)} · ${nextUnit.title.fr}` }
+                    ? { href: `/parcours/${language}/${nextUnit.id}`, title: nextUnit.kind === "assessment" ? nextUnit.title.fr : `Unité ${unitNumber(nextUnit)} · ${nextUnit.title.fr}` }
                     : null
                 }
               />

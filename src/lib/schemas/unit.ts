@@ -2,8 +2,8 @@ import { z } from "zod";
 import { dateKeySchema, languageSchema } from "./common";
 
 /**
- * Beginner path units, ported from the rewrite (`packages/schemas/src/unit.ts` on `dev`). Only the
- * situation units; the writing units (Cyrillic) and the end-of-path bilan are left out.
+ * Beginner path units, ported from the rewrite (`packages/schemas/src/unit.ts` on `dev`): the situation
+ * units and the end-of-path bilan; the writing units (Cyrillic) are left out.
  */
 export const UNIT_ID_PATTERN = /^[a-z]{2}-(a0|a1)-\d{2}-[a-z0-9-]{2,40}$/;
 export const unitIdSchema = z.string().regex(UNIT_ID_PATTERN, "Expected a unit id like it-a1-01-saluer");
@@ -91,7 +91,8 @@ const lessonSchema = z.strictObject({
   steps: z.array(z.strictObject({ step: unitStepSchema, itemIds: z.array(idSchema), threshold: z.number().min(0).max(1) })).min(1),
 });
 
-export const unitSchema = z.strictObject({
+/** Fields every kind of unit has, the bilan included. */
+const headerFields = {
   id: unitIdSchema,
   language: languageSchema,
   order: z.number().int().min(1),
@@ -101,6 +102,11 @@ export const unitSchema = z.strictObject({
   canDo: z.array(z.strictObject({ id: idSchema, text: l10nSchema })).min(2).max(3),
   aiReview: z.strictObject({ reviewedOn: dateKeySchema, passes: z.number().int().min(2), arbiter: textSchema }).nullable(),
   status: z.enum(["draft", "reviewed", "published"]).default("draft"),
+};
+
+/** A situation unit: a dialogue, its key phrases, a grammar point, exercises, a conversation and the end test. */
+export const situationUnitSchema = z.strictObject({
+  ...headerFields,
   items: z.array(unitItemSchema).min(1),
   lessons: z.array(lessonSchema).length(3),
   test: z.strictObject({ itemIds: z.array(idSchema).length(10), passScore: z.literal(8) }),
@@ -136,9 +142,41 @@ export const unitSchema = z.strictObject({
   }),
 });
 
+/**
+ * The end-of-path bilan (ported from the rewrite, `j4-pr3.md` §2): only a test of 10 items drawn from the tests of
+ * other units of its language. The author writes the draws; the registry resolves them (`AssessmentUnit`).
+ */
+export const assessmentUnitSourceSchema = z.strictObject({
+  ...headerFields,
+  kind: z.literal("assessment"),
+  level: z.literal("A1"),
+  /** The 10 questions, in the order shown (units mixed). */
+  draws: z.array(z.strictObject({ unit: unitIdSchema, item: idSchema })).length(10),
+});
+
+export const unitSchema = z.discriminatedUnion("kind", [situationUnitSchema, assessmentUnitSourceSchema]);
+
+/** What an author writes (`transliteration` may be left out). */
 export type UnitSource = z.input<typeof unitSchema>;
-export type Unit = z.output<typeof unitSchema>;
-export type Gloss = Unit["dialogue"]["glosses"][number];
+export type SituationUnit = z.output<typeof situationUnitSchema>;
+export type UnitLesson = SituationUnit["lessons"][number];
+
+/** A bilan once its draws are resolved: one lesson holding only the test, made of the drawn items. */
+export type AssessmentUnit = z.output<typeof assessmentUnitSourceSchema> & {
+  /** The drawn items, ids rewritten `<nn>-<itemId>` (`nn` = number of the source unit in its id). */
+  items: UnitItem[];
+  lessons: UnitLesson[];
+  test: SituationUnit["test"];
+  /** For each drawn item id, the unit it comes from (the fail screen lists those to review). */
+  drawnFrom: Record<string, string>;
+};
+
+export type Unit = SituationUnit | AssessmentUnit;
+export type Gloss = SituationUnit["dialogue"]["glosses"][number];
+
+export function isAssessmentUnit(unit: Unit): unit is AssessmentUnit {
+  return unit.kind === "assessment";
+}
 
 /** What the client sends when a step is done: the step and, for the test, the answers (graded again on the server). */
 export const recordUnitStepInputSchema = z.strictObject({
