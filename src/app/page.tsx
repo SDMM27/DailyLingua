@@ -7,6 +7,7 @@ import { GrammarPreview } from "@/components/dashboard/grammar-preview";
 import { AssessmentInviteCard } from "@/components/assessment/assessment-invite-card";
 import { InstallBanner } from "@/components/install/install-banner";
 import { MissionSummaryCard } from "@/components/dashboard/mission-summary-card";
+import { MissionProgressRail } from "@/components/mission/mission-progress-rail";
 import { RestDayCard } from "@/components/mission/rest-day-card";
 import { ReviewPreview } from "@/components/dashboard/review-preview";
 import { WeekCard } from "@/components/dashboard/week-card";
@@ -155,7 +156,7 @@ export default async function DashboardPage() {
   return (
     // Desktop: the mission column, and a quieter rail for reviews, the week and the shortcuts
     // (docs/refonte/maquettes/hybride/option-a.html). Phone: one column, the rail below.
-    <div data-wide className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-14">
+    <div data-wide className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-14">
       <div className="min-w-0 space-y-8">
       <header>
         <Eyebrow className="mb-2">{formatLongDate(today)}</Eyebrow>
@@ -230,6 +231,12 @@ export default async function DashboardPage() {
       </div>
 
       <aside aria-label="À côté de la mission" className="min-w-0 space-y-6 lg:border-l lg:border-line lg:pt-[4.5rem] lg:pl-10">
+      {mission && (
+        <div className="hidden lg:block">
+          <MissionProgressRail mission={mission} done={new Set(progress?.completedActivityIds)} />
+        </div>
+      )}
+
       {orderedModules}
 
       {/* Day one: a row of zeros says nothing yet; the week shows from the first day studied. */}

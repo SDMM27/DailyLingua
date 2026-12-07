@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   answerQuestion,
   requestWritingFeedback,
@@ -19,6 +19,7 @@ import type { LanguageSession, Mission, MissionProgress } from "@/lib/schemas/mi
 import type { WritingFeedbackResult, WritingReviewState } from "@/lib/schemas/writing-feedback";
 import { ContentCard } from "./content-card";
 import { ExpressionList } from "./expression-list";
+import { MissionProgressRail } from "./mission-progress-rail";
 import { ProductionTask } from "./production-task";
 import { Quiz } from "./quiz";
 
@@ -42,6 +43,7 @@ export function MissionView({
   persist,
   canReviewWriting = false,
   requestedTopics = {},
+  header,
 }: {
   mission: Mission;
   progress: MissionProgress;
@@ -49,6 +51,8 @@ export function MissionView({
   canReviewWriting?: boolean;
   /** Domain asked for today, per language (« Demain, plutôt » of the day before). */
   requestedTopics?: Partial<Record<Language, Topic>>;
+  /** Title and banners, shown above the mission in the main column. */
+  header?: ReactNode;
 }) {
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(progress.completedActivityIds));
   const [answers, setAnswers] = useState<Answers>(progress.answers);
@@ -125,9 +129,13 @@ export function MissionView({
   const finished = doneMinutes === total;
 
   return (
-    <>
+    // Desktop: the mission, and the day's progress in a sticky side column. Phone: one column, with
+    // the progress as a sticky strip at the top instead.
+    <div data-wide className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-14">
+      <div className="min-w-0 lg:max-w-[760px]">
+      {header}
       {/* Sticky progress, always visible while scrolling through long content. */}
-      <div className="sticky top-0 z-20 -mx-4 mb-6 border-b border-line bg-paper/90 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 md:top-[57px]">
+      <div className="sticky top-0 z-20 -mx-4 mb-6 border-b border-line bg-paper/90 px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6 md:top-[57px] lg:hidden">
         <div className="flex items-center justify-between text-xs font-medium">
           <span className="text-ink-soft">Progression</span>
           <span>
@@ -174,7 +182,12 @@ export function MissionView({
           </Card>
         )}
       </div>
-    </>
+      </div>
+
+      <aside aria-label="Avancement de la mission" className="hidden lg:sticky lg:top-24 lg:block">
+        <MissionProgressRail mission={mission} done={done} />
+      </aside>
+    </div>
   );
 }
 
