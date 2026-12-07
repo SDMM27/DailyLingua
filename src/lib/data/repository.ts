@@ -290,12 +290,12 @@ export interface DailyLinguaRepository {
    * Latest authentic contents of `languages` (at most `perLanguage` each, newest first), from the
    * active sources allowed by the licence policy. Broken links are left out. `types` keeps only
    * those content types (all of them when absent); `topics` keeps contents sharing at least one of
-   * those domains.
+   * those domains; `levels` keeps those CEFR levels.
    */
   listContents(
     languages: Language[],
     perLanguage: number,
-    options?: { types?: ContentType[]; topics?: Topic[] },
+    options?: { types?: ContentType[]; topics?: Topic[]; levels?: CefrLevel[] },
   ): Promise<ContentListItem[]>;
   /** Sources of the catalogue allowed by the licence policy, with their licence. */
   listSources(): Promise<SourceInfo[]>;
@@ -462,11 +462,13 @@ export function createMockRepository(): DailyLinguaRepository {
     async listContents(languages, perLanguage, options) {
       const types = options?.types;
       const topics = options?.topics?.length ? options.topics : undefined;
+      const levels = options?.levels?.length ? options.levels : undefined;
       const items = buildMockContents(new Date()).filter(
         (c) =>
           languages.includes(c.language) &&
           (!types || types.includes(c.type)) &&
-          (!topics || c.topics.some((t) => topics.includes(t))),
+          (!topics || c.topics.some((t) => topics.includes(t))) &&
+          (!levels || levels.includes(c.difficulty)),
       );
       const kept = languages.flatMap((l) => items.filter((c) => c.language === l).slice(0, perLanguage));
       return z.array(contentListItemSchema).parse(kept);

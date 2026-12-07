@@ -152,6 +152,14 @@ describe.skipIf(!stackIsUp)("content ingestion on Supabase (local database)", ()
     expect(unclassified.find((c) => c.title.endsWith(" b"))?.topics).toEqual([]);
   });
 
+  it("filters the list by CEFR level", async () => {
+    const repo = createSupabaseRepository(userClient, userId, { contentPolicy: "all" });
+    const atB1 = (await repo.listContents(["it"], 200, { levels: ["A2", "B1"] })).filter((c) => c.url.includes(HOST));
+    expect(atB1).toHaveLength(2);
+    const easy = (await repo.listContents(["it"], 200, { levels: ["A1", "A2"] })).filter((c) => c.url.includes(HOST));
+    expect(easy).toEqual([]);
+  });
+
   it("hides contents whose link is broken", async () => {
     // The local database may hold more than a page (1,000 rows) of real contents waiting for a
     // check after `content:ingest`; the oldest fetched come first, so date this run's rows back.
