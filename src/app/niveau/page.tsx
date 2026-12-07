@@ -35,7 +35,8 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
         {preferences.goals.map((goal) => {
           const test = tests.find((t) => t.language === goal.language);
           // The full assessment is offered only where a dossier is published; a result already there stays reachable.
-          const hasDossier = visibleDossiers(goal.language, goal.level, assessmentPolicy).length > 0;
+          // Not for a pure beginner (A1): 20 minutes on four skills they cannot use yet.
+          const hasDossier = goal.level !== "A1" && visibleDossiers(goal.language, goal.level, assessmentPolicy).length > 0;
           const hasResult = assessments.some((a) => a.language === goal.language && a.status === "graded");
           return (
             <li key={goal.language}>
@@ -63,7 +64,11 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Link
                     href={`/niveau/${goal.language}`}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-paper"
+                    className={`inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold ${
+                      test?.status === "completed"
+                        ? "border border-line text-ink hover:bg-surface-sunk" // done: the page's main action is the mission
+                        : "bg-ink text-paper"
+                    }`}
                   >
                     {test?.status === "completed" ? "Refaire le test" : "Faire le test"}
                     <ArrowRightIcon width={14} height={14} />
@@ -83,15 +88,14 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
           );
         })}
       </ul>
-      {onboarding && (
-        <Link
-          href="/"
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
-        >
-          Continuer vers ma mission
-          <ArrowRightIcon width={16} height={16} />
-        </Link>
-      )}
+      {/* Always a way on: the level list is never a dead end, during onboarding or after a test. */}
+      <Link
+        href="/"
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
+      >
+        Continuer vers ma mission
+        <ArrowRightIcon width={16} height={16} />
+      </Link>
     </>
   );
 }

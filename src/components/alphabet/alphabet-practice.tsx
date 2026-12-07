@@ -5,6 +5,7 @@ import { recordAlphabetPractice } from "@/app/actions/alphabet";
 import { languageStyle } from "@/components/ui/language-style";
 import { ListenButton, useHasLocalVoice } from "@/components/ui/listen-button";
 import { Card, Eyebrow, ProgressBar } from "@/components/ui/primitives";
+import { StickyAction } from "@/components/ui/sticky-action";
 import { GRAMMAR_PASS_RATIO, type GrammarPracticeOutcome } from "@/lib/domain/grammar";
 import { languageInfo } from "@/lib/domain/languages";
 import { relativeDueLabel } from "@/lib/domain/spaced-repetition";
@@ -211,13 +212,15 @@ export function AlphabetPractice({
         </div>
 
         {answered && (
-          <button
-            type="button"
-            onClick={next}
-            className="mt-5 min-h-12 w-full rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
-          >
-            {isLast ? "Voir mon score" : "Suivant"}
-          </button>
+          <StickyAction reveal={index}>
+            <button
+              type="button"
+              onClick={next}
+              className="min-h-12 w-full rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
+            >
+              {isLast ? "Voir mon score" : "Suivant"}
+            </button>
+          </StickyAction>
         )}
       </div>
     </Card>
