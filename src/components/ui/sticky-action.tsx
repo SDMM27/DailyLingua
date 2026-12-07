@@ -14,8 +14,9 @@ export function StickyAction({ children, reveal }: { children: ReactNode; reveal
   const anchor = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (reveal === undefined) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    anchor.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    // Both may be missing (older webviews, jsdom): the button still works, only the scroll is skipped.
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    anchor.current?.scrollIntoView?.({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
   }, [reveal]);
   return (
     <>
