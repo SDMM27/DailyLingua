@@ -67,15 +67,15 @@ function optionClass(selected: boolean): string {
   }`;
 }
 
+/** « le russe » → « Le russe », at the start of a sentence. */
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * First-run screen of a new account: one question per screen (language, level, daily time), repeated
  * for each added language, then the first step. Everything else keeps its default (changeable in the
  * settings). `languages` are the ones that can be added; `starts` tells, per language, where a
  * beginner starts. `persist` is false in the demo, where nothing can be saved.
  */
-/** « le russe » → « Le russe », at the start of a sentence. */
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
 export function OnboardingWizard({
   languages,
   starts,
