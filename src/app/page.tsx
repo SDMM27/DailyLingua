@@ -15,7 +15,7 @@ import { languageStyle } from "@/components/ui/language-style";
 import { ArrowRightIcon, CheckIcon, HistoryIcon, PenIcon, SlidersIcon } from "@/components/icons";
 import { Card, DemoNotice, Eyebrow } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
-import { addDays, diffInDays, formatLongDate, toDateKey } from "@/lib/domain/dates";
+import { addDays, dayPart, diffInDays, formatLongDate, toDateKey } from "@/lib/domain/dates";
 import { languageInfo } from "@/lib/domain/languages";
 import { alphabetLanguages } from "@/lib/alphabets";
 import { readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy";
@@ -35,6 +35,7 @@ export default async function DashboardPage() {
   const repo = await getRepository();
   const preferences = await requirePreferences();
   const today = await getToday();
+  const greetingPart = dayPart(new Date(), preferences.timeZone);
   const [mission, history, studyDates, vocabulary, vocabularyLists, correctionCards, grammarCards, alphabetCards, placements, guestTrial] = await Promise.all([
     repo.getMission(today),
     repo.getHistory(),
@@ -156,7 +157,7 @@ export default async function DashboardPage() {
         <h1 className="font-serif text-[2.1rem] leading-[1.08] font-semibold tracking-tight sm:text-5xl">
           {preferences.goals.map(({ language }) => (
             <span key={language} lang={language} className={`block ${languageStyle(language).text}`}>
-              {languageInfo(language).greeting}.
+              {languageInfo(language).greetings[greetingPart]}.
             </span>
           ))}
         </h1>

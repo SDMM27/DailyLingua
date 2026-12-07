@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, diffInDays, formatLongDate, formatTimeAgo, isoWeekday, toDateKey } from "./dates";
+import { addDays, dayPart, diffInDays, formatLongDate, formatTimeAgo, isoWeekday, toDateKey } from "./dates";
 
 describe("toDateKey", () => {
   it("uses the Paris calendar day, not UTC", () => {
@@ -66,5 +66,21 @@ describe("isoWeekday", () => {
   it("works around year ends and before 1970", () => {
     expect(isoWeekday("2026-01-01")).toBe(4); // Thursday
     expect(isoWeekday("1969-12-31")).toBe(3); // Wednesday
+  });
+});
+
+describe("dayPart", () => {
+  it("reads the hour in the user's time zone", () => {
+    // 10:30 UTC in winter is 11:30 in Paris (morning) but 13:30 in Moscow (afternoon).
+    expect(dayPart(new Date("2026-12-07T10:30:00Z"))).toBe("morning");
+    expect(dayPart(new Date("2026-12-07T10:30:00Z"), "Europe/Moscow")).toBe("afternoon");
+  });
+
+  it("splits the day at 4, 12 and 18 h", () => {
+    expect(dayPart(new Date("2026-12-07T02:59:00Z"))).toBe("evening"); // 03:59 in Paris
+    expect(dayPart(new Date("2026-12-07T03:00:00Z"))).toBe("morning"); // 04:00
+    expect(dayPart(new Date("2026-12-07T11:00:00Z"))).toBe("afternoon"); // 12:00
+    expect(dayPart(new Date("2026-12-07T17:00:00Z"))).toBe("evening"); // 18:00
+    expect(dayPart(new Date("2026-12-07T23:00:00Z"))).toBe("evening"); // 00:00
   });
 });
