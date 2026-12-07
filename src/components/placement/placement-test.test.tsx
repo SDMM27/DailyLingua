@@ -103,8 +103,11 @@ describe("PlacementTest", () => {
       ],
       chosenLevel: "B2",
     });
-    expect(push).toHaveBeenCalledWith("/niveau");
+    expect(push).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalled();
+    expect(await screen.findByText("Et maintenant ?")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Voir ma mission du jour" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Voir mes niveaux" }).getAttribute("href")).toBe("/niveau");
   });
 
   it("ends after one block of 5 from A1 when everything is wrong", async () => {
@@ -151,13 +154,20 @@ describe("PlacementTest full assessment", () => {
     completePlacementTest.mockResolvedValue({ ok: true, data: { estimate: "A1", confidence: "high" } });
   });
 
-  /** A test ended at once: everything wrong from A1. */
-  async function finish(props: Partial<Parameters<typeof PlacementTest>[0]> = {}) {
+  /** A test ended at once (everything wrong from A1), with A2 kept: the assessment is not for a pure beginner. */
+  async function finish(props: Partial<Parameters<typeof PlacementTest>[0]> = {}, keep = "A2") {
     const user = setup({ startLevel: "A1", ...props });
     await user.click(screen.getByRole("button", { name: "Commencer" }));
     for (let i = 0; i < 5; i += 1) await dontKnow(user);
+    await user.selectOptions(screen.getByLabelText("Niveau à retenir"), keep);
     return user;
   }
+
+  it("does not propose the full assessment to a learner who keeps A1", async () => {
+    await finish({ assessmentAvailable: true }, "A1");
+    expect(screen.queryByRole("button", { name: "Faire mon bilan complet" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Enregistrer ce niveau" })).toBeTruthy();
+  });
 
   it("proposes the full assessment as the main button, and `Plus tard` as the other", async () => {
     await finish({ assessmentAvailable: true });
@@ -173,11 +183,12 @@ describe("PlacementTest full assessment", () => {
     expect(push).toHaveBeenCalledWith("/niveau/it/bilan");
   });
 
-  it("saves the level and goes back to the levels on `Plus tard`", async () => {
+  it("saves the level and shows what comes next on `Plus tard`", async () => {
     const user = await finish({ assessmentAvailable: true });
     await user.click(screen.getByRole("button", { name: "Plus tard" }));
     expect(completePlacementTest).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledWith("/niveau");
+    expect(push).not.toHaveBeenCalled();
+    expect(await screen.findByText("Et maintenant ?")).toBeTruthy();
   });
 
   it("proposes nothing when the assessment is not available, which is the default", async () => {
@@ -216,5 +227,39 @@ describe("PlacementTest alphabet note", () => {
   it("says nothing about the alphabet otherwise", () => {
     setup();
     expect(screen.queryByText(/Tu ne lis pas encore/)).toBeNull();
+  });
+});
+
+describe("PlacementTest next step", () => {
+  beforeEach(() => {
+    completePlacementTest.mockResolvedValue({ ok: true, data: { estimate: "A1", confidence: "high" } });
+  });
+
+  /** Ends at A1 (everything wrong), then saves it. */
+  async function saveA1(props: Partial<Parameters<typeof PlacementTest>[0]> = {}) {
+    const user = setup({ startLevel: "A1", ...props });
+    await user.click(screen.getByRole("button", { name: "Commencer" }));
+    for (let i = 0; i < 5; i += 1) await dontKnow(user);
+    await user.click(screen.getByRole("button", { name: "Enregistrer ce niveau" }));
+    await screen.findByText("Et maintenant ?");
+    return user;
+  }
+
+  it("sends a beginner who cannot read the script to the alphabet first", async () => {
+    await saveA1({ alphabet: { script: "cyrillic" }, beginnerUnit: { id: "it-01", number: 1, title: "Saluer", started: false } });
+    const link = screen.getByRole("link", { name: /Apprendre à lire/ });
+    expect(link.getAttribute("href")).toBe("/alphabet?langue=it");
+    expect(screen.getByText(/le parcours débutant prend le relais/)).toBeTruthy();
+  });
+
+  it("sends a beginner who reads the script to the unit the path resumes at", async () => {
+    await saveA1({ beginnerUnit: { id: "it-01", number: 1, title: "Saluer", started: false } });
+    expect(screen.getByRole("link", { name: /Commencer l’unité 1/ }).getAttribute("href")).toBe("/parcours/it/it-01");
+  });
+
+  it("puts the next language to test first, the level's step second", async () => {
+    await saveA1({ beginnerUnit: { id: "it-01", number: 1, title: "Saluer", started: true }, nextLanguage: "ru" });
+    expect(screen.getByRole("link", { name: /Tester mon russe/ }).getAttribute("href")).toBe("/niveau/ru");
+    expect(screen.getByRole("link", { name: "Plus tard : continuer l’unité 1" }).getAttribute("href")).toBe("/parcours/it/it-01");
   });
 });

@@ -3,6 +3,7 @@
 import { Fragment, useState } from "react";
 import { deleteGrammarCard, recordGrammarPractice } from "@/app/actions/grammar";
 import { languageStyle } from "@/components/ui/language-style";
+import { StickyAction } from "@/components/ui/sticky-action";
 import { Card, Eyebrow, ProgressBar } from "@/components/ui/primitives";
 import { exerciseCorrection, GRAMMAR_PASS_RATIO, isExerciseAnswerCorrect, type GrammarPracticeOutcome } from "@/lib/domain/grammar";
 import { languageInfo } from "@/lib/domain/languages";
@@ -293,7 +294,7 @@ export function GrammarPractice({
           )}
         </div>
 
-        <div className="mt-5">
+        <StickyAction reveal={checked === null ? undefined : index}>
           {checked === null ? (
             <button
               type="submit"
@@ -311,7 +312,7 @@ export function GrammarPractice({
               {isLast ? "Voir mon score" : "Suivant"}
             </button>
           )}
-        </div>
+        </StickyAction>
       </form>
       {removeLink}
     </Card>
