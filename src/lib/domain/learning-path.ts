@@ -22,14 +22,14 @@ export interface LearningPath {
 /**
  * The level → modules table. It changes what is put forward, not what exists: every module stays
  * reachable at every level.
- * - beginner: learn to read first, then the first structures.
+ * - beginner: learn to read first; the grammar lessons are written in the script, so they wait.
  * - basics (A1–A2): grammar lessons and vocabulary.
  * - core (B1–B2): corrections of one's own texts first, then nuance grammar.
  * - advanced (C1–C2): vocabulary (register, collocations) and corrections; grammar is a reference,
  *   reviewed when due but no longer offered as lessons.
  */
 export const LEARNING_PATHS: Record<PathStage, LearningPath> = {
-  beginner: { modules: ["alphabet", "grammar", "vocabulary", "errors"], invites: ["alphabet", "grammar"] },
+  beginner: { modules: ["alphabet", "grammar", "vocabulary", "errors"], invites: ["alphabet"] },
   basics: { modules: ["grammar", "vocabulary", "errors", "alphabet"], invites: ["grammar"] },
   core: { modules: ["errors", "grammar", "vocabulary", "alphabet"], invites: ["grammar"] },
   advanced: { modules: ["vocabulary", "errors", "grammar", "alphabet"], invites: [] },

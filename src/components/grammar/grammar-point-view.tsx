@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, Eyebrow, LanguageTag } from "@/components/ui/primitives";
+import { DraftBadge } from "@/components/ui/draft-badge";
 import { languageInfo } from "@/lib/domain/languages";
 import type { DateKey, Language } from "@/lib/schemas/common";
 import type { GrammarCard, GrammarPoint } from "@/lib/schemas/grammar";
@@ -38,9 +39,7 @@ export function GrammarPointView({
         <div className="flex items-center gap-2">
           <LanguageTag language={language} />
           {status === "draft" && (
-            <span className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-muted">
-              Non relue
-            </span>
+            <DraftBadge />
           )}
         </div>
       </div>

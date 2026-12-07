@@ -151,6 +151,23 @@ describe("AlphabetPractice", () => {
     expect(await screen.findByText("Prochaine révision demain.")).toBeTruthy();
   });
 
+  it("leads on to the next step once the group is passed, and can still start again", async () => {
+    actions.recordAlphabetPractice.mockResolvedValue({ ok: true, data: { outcome: "created", card: CARD } });
+    const user = setup({ next: { href: "/alphabet/ru/ru-alphabet-2", label: "Groupe suivant : les faux amis" } });
+    await run(user, [true, true, true]);
+    const link = await screen.findByRole("link", { name: /Groupe suivant : les faux amis/ });
+    expect(link.getAttribute("href")).toBe("/alphabet/ru/ru-alphabet-2");
+    expect(screen.getByRole("button", { name: "Recommencer" })).toBeTruthy();
+  });
+
+  it("offers only to start again when the group is not passed", async () => {
+    actions.recordAlphabetPractice.mockResolvedValue({ ok: true, data: { outcome: "not-passed", card: null } });
+    const user = setup({ next: { href: "/alphabet/ru/ru-alphabet-2", label: "Groupe suivant : les faux amis" } });
+    await run(user, [false, false, true]);
+    await screen.findByText(/Il faut au moins 60.%/);
+    expect(screen.queryByRole("link", { name: /Groupe suivant/ })).toBeNull();
+  });
+
   it("says when the score is too low", async () => {
     actions.recordAlphabetPractice.mockResolvedValue({ ok: true, data: { outcome: "not-passed", card: null } });
     const user = setup();

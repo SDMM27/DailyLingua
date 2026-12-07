@@ -7,7 +7,7 @@ import { Card, DemoNotice, LanguageTag, PageHeader } from "@/components/ui/primi
 import { readAssessmentDraftPolicy, visibleDossiers } from "@/lib/assessment/policy";
 import { getRepository, requirePreferences } from "@/lib/data/repository";
 import { formatLongDate, toDateKey } from "@/lib/domain/dates";
-import { LANGUAGE_PURPOSE_LABELS, PLACEMENT_CONFIDENCE_LABELS } from "@/lib/domain/labels";
+import { LANGUAGE_PURPOSE_LABELS } from "@/lib/domain/labels";
 import type { PlacementSummary } from "@/lib/schemas/placement";
 
 export const metadata: Metadata = { title: "Test de niveau" };
@@ -20,6 +20,7 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
   const preferences = await requirePreferences();
   const [tests, assessments] = await Promise.all([repo.listPlacementTests(), repo.listAssessments()]);
   const assessmentPolicy = readAssessmentDraftPolicy();
+  const untested = preferences.goals.filter((g) => !tests.some((t) => t.language === g.language)).map((g) => g.language);
   const dateOf = (test: PlacementSummary) =>
     formatLongDate(toDateKey(new Date(test.takenAt), preferences.timeZone));
 
@@ -35,8 +36,10 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
         {preferences.goals.map((goal) => {
           const test = tests.find((t) => t.language === goal.language);
           // The full assessment is offered only where a dossier is published; a result already there stays reachable.
-          // Not for a pure beginner (A1): 20 minutes on four skills they cannot use yet.
-          const hasDossier = goal.level !== "A1" && visibleDossiers(goal.language, goal.level, assessmentPolicy).length > 0;
+          // Not for a pure beginner (A1): 20 minutes on four skills they cannot use yet. Not before the short
+          // test either: one step at a time.
+          const hasDossier =
+            goal.level !== "A1" && test?.status === "completed" && visibleDossiers(goal.language, goal.level, assessmentPolicy).length > 0;
           const hasResult = assessments.some((a) => a.language === goal.language && a.status === "graded");
           return (
             <li key={goal.language}>
@@ -51,8 +54,7 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
                 <p className="mt-3 text-[15px]">
                   {test?.status === "completed" ? (
                     <>
-                      Testé le {dateOf(test)} : {test.estimatedLevel}, confiance{" "}
-                      {PLACEMENT_CONFIDENCE_LABELS[test.confidence].title}
+                      Testé le {dateOf(test)} : {test.estimatedLevel}
                       {test.chosenLevel !== test.estimatedLevel && <> (niveau retenu : {test.chosenLevel})</>}
                     </>
                   ) : test?.status === "skipped" ? (
@@ -73,7 +75,6 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
                     {test?.status === "completed" ? "Refaire le test" : "Faire le test"}
                     <ArrowRightIcon width={14} height={14} />
                   </Link>
-                  {!test && <SkipPlacementButton language={goal.language} persist={!repo.isDemo} />}
                   {(hasDossier || hasResult) && (
                     <Link
                       href={`/niveau/${goal.language}/bilan`}
@@ -88,14 +89,19 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
           );
         })}
       </ul>
-      {/* Always a way on: the level list is never a dead end, during onboarding or after a test. */}
-      <Link
-        href="/"
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
-      >
-        Continuer vers ma mission
-        <ArrowRightIcon width={16} height={16} />
-      </Link>
+      {/* Always one way on, never a dead end: with languages still untested, passing on their test
+          (recorded, so the home page stops asking) and opening the mission are one action. */}
+      {untested.length > 0 && !repo.isDemo ? (
+        <SkipPlacementButton languages={untested} persist />
+      ) : (
+        <Link
+          href="/"
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
+        >
+          Continuer vers ma mission
+          <ArrowRightIcon width={16} height={16} />
+        </Link>
+      )}
     </>
   );
 }

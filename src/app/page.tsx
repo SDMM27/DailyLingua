@@ -30,6 +30,8 @@ import { goalsForDate } from "@/lib/domain/schedule";
 import { computeStreak, recentDays } from "@/lib/domain/stats";
 import { completedMinutes } from "@/lib/domain/time-budget";
 
+const FRENCH_GREETINGS = { morning: "Bonjour", afternoon: "Bonjour", evening: "Bonsoir" } as const;
+
 export default async function DashboardPage() {
   await connection(); // depends on today's date
   const repo = await getRepository();
@@ -60,7 +62,8 @@ export default async function DashboardPage() {
     preferences.goals.filter((g) => visibleDossiers(g.language, g.level, assessmentPolicy).length > 0).map((g) => g.language),
   );
   const assessments = withDossier.size > 0 && !repo.isDemo && !guestTrial ? await repo.listAssessments() : [];
-  const assessmentInviteFor = preferences.goals.flatMap((g) => {
+  // Not for a pure beginner (A1): 20 minutes on four skills they cannot use yet.
+  const assessmentInviteFor = preferences.goals.filter((g) => g.level !== "A1").flatMap((g) => {
     const lastGraded = assessments.find((a) => a.language === g.language && a.status === "graded" && a.gradedAt);
     const kind = assessmentInvite({
       hasCompletedPlacement: placements.some((p) => p.language === g.language && p.status === "completed"),
@@ -92,7 +95,9 @@ export default async function DashboardPage() {
   const alphabetPreviews = goalStages.flatMap(({ goal, alphabet, cardsOfLanguage, stage }) => {
     if (!alphabet) return [];
     const due = dueItems(cardsOfLanguage, today).filter((c) => alphabet.groups.some((g) => g.id === c.groupId));
-    const invite = pathInvites(stage, "alphabet");
+    // Already the day's mission for this language: the rail only shows it for reviews due.
+    const isMission = pathRows.some((r) => r.language === goal.language && r.kind === "alphabet");
+    const invite = pathInvites(stage, "alphabet") && !isMission;
     return due.length > 0 || invite ? [{ language: goal.language, script: alphabet.script, dueCount: due.length }] : [];
   });
   // Grammar: shown when something is due, or when a language's stage invites to it.
@@ -161,11 +166,13 @@ export default async function DashboardPage() {
             </span>
           ))}
         </h1>
+        {/* A beginner cannot read the greeting yet: it is translated, the first word learned. */}
+        {preferences.goals.some((g) => g.level === "A1") && (
+          <p className="mt-2 text-sm text-muted">« {FRENCH_GREETINGS[greetingPart]} »</p>
+        )}
       </header>
 
       <InstallBanner />
-
-      {guestTrial && <GuestTrialBanner trial={guestTrial} startedToday={mission !== null} />}
 
       {repo.isDemo && (
         <DemoNotice>
@@ -202,6 +209,9 @@ export default async function DashboardPage() {
       {/* A beginner language next to content ones: its unit is its part of the mission. */}
       {(!pathOnly || mission) && pathRows.length > 0 && <PathMission rows={pathRows} primary={false} />}
 
+      {/* After the mission, not above it: the day's work comes first, the account second. */}
+      {guestTrial && <GuestTrialBanner trial={guestTrial} startedToday={mission !== null} />}
+
       {unassessed && (
         <Link
           href="/niveau"
@@ -222,7 +232,10 @@ export default async function DashboardPage() {
       <aside aria-label="À côté de la mission" className="min-w-0 space-y-6 lg:border-l lg:border-line lg:pt-[4.5rem] lg:pl-10">
       {orderedModules}
 
-      <WeekCard days={recentDays(studyDates, today)} stats={stats} showStreak={preferences.showStreak} />
+      {/* Day one: a row of zeros says nothing yet; the week shows from the first day studied. */}
+      {stats.daysStudied > 0 && (
+        <WeekCard days={recentDays(studyDates, today)} stats={stats} showStreak={preferences.showStreak} />
+      )}
 
       <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
         {[

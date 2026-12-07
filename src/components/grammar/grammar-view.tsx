@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, PageHeader, SectionTitle } from "@/components/ui/primitives";
+import { DraftBadge } from "@/components/ui/draft-badge";
 import { GRAMMAR_LEVELS, grammarPointState } from "@/lib/domain/grammar";
 import type { GrammarSuggestion } from "@/lib/domain/grammar-suggestions";
 import { languageInfo } from "@/lib/domain/languages";
@@ -219,9 +220,7 @@ function PointRow({
             <span className="text-[11px] text-muted">Révision {relativeDueLabel(card.review.dueOn, today)}</span>
           )}
           {grammarReviewStatus(point) === "draft" && (
-            <span className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-muted">
-              Non relue
-            </span>
+            <DraftBadge />
           )}
         </span>
       </span>

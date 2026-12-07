@@ -45,8 +45,8 @@ describe("pathInvites", () => {
     expect(STAGES.filter((s) => pathInvites(s, "alphabet"))).toEqual(["beginner"]);
   });
 
-  it("invites to grammar at beginner, basics and core but not advanced", () => {
-    expect(pathInvites("beginner", "grammar")).toBe(true);
+  it("invites to grammar at basics and core, not before the script is read nor at advanced", () => {
+    expect(pathInvites("beginner", "grammar")).toBe(false);
     expect(pathInvites("basics", "grammar")).toBe(true);
     expect(pathInvites("core", "grammar")).toBe(true);
     expect(pathInvites("advanced", "grammar")).toBe(false);

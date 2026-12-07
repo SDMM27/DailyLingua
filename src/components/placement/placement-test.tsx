@@ -8,7 +8,7 @@ import { ArrowRightIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, Eyebrow, LanguageTag } from "@/components/ui/primitives";
 import { ALPHABET_SCRIPT_NAMES } from "@/lib/domain/alphabet";
-import { PLACEMENT_CONFIDENCE_LABELS } from "@/lib/domain/labels";
+import { CEFR_LEVEL_LABELS, PLACEMENT_CONFIDENCE_LABELS } from "@/lib/domain/labels";
 import { languageInfo } from "@/lib/domain/languages";
 import { nextPlacementStep, pickPlacementItem, shufflePlacementItems } from "@/lib/domain/placement";
 import type { AlphabetScript } from "@/lib/schemas/alphabet";
@@ -225,7 +225,7 @@ export function PlacementTest({
         <Card>
           <Eyebrow>Niveau estimé</Eyebrow>
           <p className={`mt-2 font-serif text-6xl font-semibold ${languageStyle(language).text}`}>{result.estimate}</p>
-          <p className="mt-3 font-semibold">Confiance {confidence.title}</p>
+          <p className="mt-3 font-semibold">{CEFR_LEVEL_LABELS[result.estimate]}</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">{confidence.hint}</p>
         </Card>
         <Card className="mt-4">

@@ -87,7 +87,8 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   // Last onboarding step: the level test, which can be left for later.
   await expect(page).toHaveURL(/\/niveau\?bienvenue=1$/);
   await expect(page.getByText("Pas encore évalué")).toBeVisible();
-  await page.getByRole("link", { name: "Continuer vers ma mission" }).click();
+  // The one way on while the language is untested: records the skip, then opens the mission.
+  await page.getByRole("button", { name: "Plus tard, voir ma mission" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 

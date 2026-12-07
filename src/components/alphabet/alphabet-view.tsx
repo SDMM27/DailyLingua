@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRightIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, PageHeader, SectionTitle } from "@/components/ui/primitives";
+import { DraftBadge } from "@/components/ui/draft-badge";
 import { ALPHABET_SCRIPT_NAMES, isAlphabetComplete } from "@/lib/domain/alphabet";
 import { grammarPointState } from "@/lib/domain/grammar";
 import { languageInfo } from "@/lib/domain/languages";
@@ -67,29 +68,43 @@ export function AlphabetView({
       )}
 
       <div className="space-y-10">
-        <section aria-label="À revoir aujourd’hui">
-          <SectionTitle>À revoir aujourd’hui</SectionTitle>
-          {dueCards.length === 0 ? (
-            <Card>
-              <p className="text-sm text-ink-soft">Aucun groupe à revoir aujourd’hui.</p>
-            </Card>
-          ) : (
-            <ul className="space-y-2">
-              {dueCards.map((card) => (
-                <li key={card.id}>
-                  <GroupRow
-                    group={alphabet.groups.find((g) => g.id === card.groupId)!}
-                    alphabet={alphabet}
-                    language={language}
-                    card={card}
-                    today={today}
-                    highlight
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        {next && (
+          // The one main action: the next group to learn (the first one for a newcomer).
+          <Link
+            href={`/alphabet/${language}/${next.id}`}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
+          >
+            {cards.length === 0 ? "Commencer" : "Continuer"} : {next.title.toLowerCase()}
+            <ArrowRightIcon width={16} height={16} />
+          </Link>
+        )}
+
+        {/* Nothing learned yet: nothing to review, so no empty "to review" block for a newcomer. */}
+        {cards.length > 0 && (
+          <section aria-label="À revoir aujourd’hui">
+            <SectionTitle>À revoir aujourd’hui</SectionTitle>
+            {dueCards.length === 0 ? (
+              <Card>
+                <p className="text-sm text-ink-soft">Aucun groupe à revoir aujourd’hui.</p>
+              </Card>
+            ) : (
+              <ul className="space-y-2">
+                {dueCards.map((card) => (
+                  <li key={card.id}>
+                    <GroupRow
+                      group={alphabet.groups.find((g) => g.id === card.groupId)!}
+                      alphabet={alphabet}
+                      language={language}
+                      card={card}
+                      today={today}
+                      highlight
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         {!isAlphabetComplete(alphabet, cards) && (
           <Card className="flex items-center justify-between gap-3 !p-4">
@@ -107,9 +122,7 @@ export function AlphabetView({
           <SectionTitle
             action={
               alphabet.reviewedOn === null ? (
-                <span className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-muted">
-                  Non relu
-                </span>
+                <DraftBadge />
               ) : undefined
             }
           >
