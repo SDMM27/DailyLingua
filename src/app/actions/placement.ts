@@ -7,6 +7,7 @@ import { placementBank } from "@/lib/placement/banks";
 import type { CefrLevel, Language } from "@/lib/schemas/common";
 import {
   completePlacementInputSchema,
+  declareBeginnerInputSchema,
   skipPlacementInputSchema,
   type PlacementConfidence,
 } from "@/lib/schemas/placement";
@@ -60,6 +61,27 @@ export async function completePlacementTest(
 export async function skipPlacementTest(input: unknown): Promise<ActionResult> {
   return runAction(skipPlacementInputSchema, input, async (repo, { language }) => {
     await requireStudied(repo, language);
+    await repo.recordPlacementTest({ status: "skipped", language });
+  });
+}
+
+/**
+ * « Je n’ai jamais appris cette langue »: the level of the language becomes A1 (the goal moves to A2 if
+ * it was A1) and the test is recorded as skipped. The repository leaves the stored production level alone.
+ */
+export async function declareBeginner(input: unknown): Promise<ActionResult> {
+  return runAction(declareBeginnerInputSchema, input, async (repo, { language }) => {
+    const preferences = await repo.getPreferences();
+    const goal = preferences?.goals.find((g) => g.language === language);
+    if (!preferences || !goal) throw new UserFacingError("Cette langue ne fait pas partie de tes langues.");
+    await repo.savePreferences({
+      ...preferences,
+      goals: preferences.goals.map((g) =>
+        g.language === language
+          ? { ...g, level: "A1", targetLevel: g.targetLevel === "A1" ? "A2" : g.targetLevel }
+          : g,
+      ),
+    });
     await repo.recordPlacementTest({ status: "skipped", language });
   });
 }

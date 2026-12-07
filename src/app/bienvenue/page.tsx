@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { PreferencesForm } from "@/components/preferences/preferences-form";
-import { PageHeader } from "@/components/ui/primitives";
+import { OnboardingWizard, type OnboardingStart } from "@/components/onboarding/onboarding-wizard";
+import { alphabetLanguages } from "@/lib/alphabets";
+import { readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy";
 import { getRepository } from "@/lib/data/repository";
-import { ONBOARDING_DEFAULTS } from "@/lib/domain/default-preferences";
+import { unitNumber, unitsFor } from "@/lib/units";
 
 export const metadata: Metadata = { title: "Bienvenue" };
 
@@ -13,13 +14,17 @@ export default async function WelcomePage() {
   if (await repo.getPreferences()) redirect("/");
   const languages = await repo.listAvailableLanguages();
 
-  return (
-    <>
-      <PageHeader eyebrow="Bienvenue" title="Quelles langues veux-tu travailler ?">
-        Choisis une à quatre langues, ton niveau et le temps dont tu disposes chaque jour. Tu pourras tout
-        modifier plus tard dans les réglages.
-      </PageHeader>
-      <PreferencesForm initial={ONBOARDING_DEFAULTS} languages={languages} mode="onboarding" persist />
-    </>
-  );
+  // Where a beginner starts in each language: its alphabet (a new account has learned none), else its first unit.
+  const policy = readAlphabetDraftPolicy();
+  const starts: Record<string, OnboardingStart> = {};
+  for (const language of languages) {
+    const alphabet = alphabetLanguages().includes(language) ? visibleAlphabet(language, policy) : undefined;
+    const unit = unitsFor(language)[0];
+    starts[language] = {
+      script: alphabet?.script,
+      unit: unit ? { id: unit.id, number: unitNumber(unit) } : undefined,
+    };
+  }
+
+  return <OnboardingWizard languages={languages} starts={starts} persist={!repo.isDemo} />;
 }

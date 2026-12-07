@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GuestTrialForm } from "@/components/auth/guest-trial-form";
+import { AudienceSwitch } from "@/components/discover/audience-switch";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, DemoNotice, Eyebrow, LanguageTag, PageHeader, SectionTitle } from "@/components/ui/primitives";
 import { buildMockMission } from "@/lib/data/mock/mission";
@@ -26,10 +27,12 @@ const FEATURES = [
     title: "Des révisions de vocabulaire",
     text: "Les mots que tu gardes reviennent juste avant que tu ne les oublies, grâce à la répétition espacée.",
   },
-  {
-    title: "Un test de niveau",
-    text: "Un test court par langue pour régler la difficulté de tes missions.",
-  },
+];
+
+const BEGINNER_STEPS = [
+  { title: "L’alphabet", text: "Lettres et sons, pas à pas" },
+  { title: "Des dialogues courts", text: "Avec audio" },
+  { title: "Des unités guidées", text: "Mots, phrases, quiz" },
 ];
 
 export default async function DiscoverPage() {
@@ -46,58 +49,85 @@ export default async function DiscoverPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-8 pt-6">
-      <PageHeader eyebrow="Daily Lingua" title="Une mission de langues chaque matin">
-        Lis, écoute et pratique du contenu authentique dans les langues que tu apprends, en quelques minutes par
-        jour.
+      <PageHeader eyebrow="Daily Lingua" title="Une langue, un pas par jour">
+        Débutant ou avancé, tu as ton chemin : quelques minutes par jour, dans les langues que tu apprends.
       </PageHeader>
 
-      <ul className="space-y-3">
-        {FEATURES.map((feature) => (
-          <li key={feature.title}>
-            <Card>
-              <h2 className="font-serif text-lg font-semibold">{feature.title}</h2>
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft">{feature.text}</p>
-            </Card>
-          </li>
-        ))}
-      </ul>
-
-      <section aria-labelledby="exemple">
-        <SectionTitle>
-          <span id="exemple">Un exemple de mission</span>
-        </SectionTitle>
-        <DemoNotice>
-          Exemple : les titres sont fictifs, les sources (médias et plateformes) sont réelles. Ta vraie mission
-          cite de vrais contenus récents.
-        </DemoNotice>
-        <Card className="p-0 sm:p-0">
-          <ul className="divide-y divide-line">
-            {sample.sessions.map((session) => {
-              const { content } = session;
-              return (
-                <li key={session.id} className="flex gap-4 px-5 py-4 sm:px-6">
+      <AudienceSwitch
+        beginner={
+          <Card>
+            <h2 className="font-serif text-xl font-semibold">Ton chemin guidé</h2>
+            <ol className="mt-4 space-y-4">
+              {BEGINNER_STEPS.map((step, index) => (
+                <li key={step.title} className="flex items-start gap-3">
                   <span
-                    className={`mt-1 w-1 shrink-0 self-stretch rounded-full ${languageStyle(session.language).bg}`}
+                    className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-sunk text-[13px] font-semibold"
                     aria-hidden="true"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <LanguageTag language={session.language} />
-                      <span className="text-xs font-medium text-ink-soft">{sessionMinutes(session)} min</span>
-                    </div>
-                    <p lang={session.language} className="mt-2 font-serif text-[17px] leading-snug font-medium">
-                      {content.title}
-                    </p>
-                    <p className="mt-1 text-xs text-muted">
-                      {CONTENT_TYPE_LABELS[content.type]} · {content.source.name} · {content.difficulty}
-                    </p>
-                  </div>
+                  >
+                    {index + 1}
+                  </span>
+                  <p className="text-[15px] leading-snug">
+                    <strong className="block font-semibold">{step.title}</strong>
+                    <span className="text-sm text-ink-soft">{step.text}</span>
+                  </p>
                 </li>
-              );
-            })}
-          </ul>
-        </Card>
-      </section>
+              ))}
+            </ol>
+            <p className="mt-5 text-sm text-ink-soft">Aucun niveau requis : tu pars de zéro.</p>
+          </Card>
+        }
+        advanced={
+          <div className="space-y-8">
+            <ul className="space-y-3">
+              {FEATURES.map((feature) => (
+                <li key={feature.title}>
+                  <Card>
+                    <h2 className="font-serif text-lg font-semibold">{feature.title}</h2>
+                    <p className="mt-1 text-sm leading-relaxed text-ink-soft">{feature.text}</p>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+
+            <section aria-labelledby="exemple">
+              <SectionTitle>
+                <span id="exemple">Un exemple de mission</span>
+              </SectionTitle>
+              <DemoNotice>
+                Exemple : les titres sont fictifs, les sources (médias et plateformes) sont réelles. Ta vraie
+                mission cite de vrais contenus récents.
+              </DemoNotice>
+              <Card className="p-0 sm:p-0">
+                <ul className="divide-y divide-line">
+                  {sample.sessions.map((session) => {
+                    const { content } = session;
+                    return (
+                      <li key={session.id} className="flex gap-4 px-5 py-4 sm:px-6">
+                        <span
+                          className={`mt-1 w-1 shrink-0 self-stretch rounded-full ${languageStyle(session.language).bg}`}
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <LanguageTag language={session.language} />
+                            <span className="text-xs font-medium text-ink-soft">{sessionMinutes(session)} min</span>
+                          </div>
+                          <p lang={session.language} className="mt-2 font-serif text-[17px] leading-snug font-medium">
+                            {content.title}
+                          </p>
+                          <p className="mt-1 text-xs text-muted">
+                            {CONTENT_TYPE_LABELS[content.type]} · {content.source.name} · {content.difficulty}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            </section>
+          </div>
+        }
+      />
 
       <Card>
         <Eyebrow>Essai gratuit</Eyebrow>

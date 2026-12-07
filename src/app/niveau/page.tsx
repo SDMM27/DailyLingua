@@ -58,7 +58,11 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
                       {test.chosenLevel !== test.estimatedLevel && <> (niveau retenu : {test.chosenLevel})</>}
                     </>
                   ) : test?.status === "skipped" ? (
-                    <>Test reporté le {dateOf(test)}</>
+                    goal.level === "A1" ? (
+                      "Débutant : pas besoin de test"
+                    ) : (
+                      <>Test reporté le {dateOf(test)}</>
+                    )
                   ) : (
                     "Pas encore évalué"
                   )}
