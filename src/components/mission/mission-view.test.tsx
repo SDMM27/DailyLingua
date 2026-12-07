@@ -34,7 +34,12 @@ const FEEDBACK: WritingFeedback = {
 };
 const LONG_TEXT = "Шум в городе мешает мне спать по ночам";
 
-const progress = () => screen.getByRole("progressbar", { name: "Progression de la mission" });
+// The phone strip and the desktop side column both show the progress: they must agree.
+const progress = () => {
+  const [strip, rail] = screen.getAllByRole("progressbar", { name: "Progression de la mission" });
+  expect(rail.getAttribute("aria-valuenow")).toBe(strip.getAttribute("aria-valuenow"));
+  return strip;
+};
 
 describe("MissionView", () => {
   it("updates progress as activities are checked", async () => {
@@ -45,11 +50,24 @@ describe("MissionView", () => {
     await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
     // Reading is 8 of 30 minutes.
     expect(progress().getAttribute("aria-valuenow")).toBe("27");
-    expect(screen.getByText("8 / 30 min")).toBeTruthy();
+    expect(screen.getAllByText("8 / 30 min")).toHaveLength(2);
 
     for (const box of screen.getAllByRole("checkbox", { checked: false })) await user.click(box);
     expect(progress().getAttribute("aria-valuenow")).toBe("100");
     expect(screen.getByText("Mission accomplie")).toBeTruthy();
+  });
+
+  it("lists every step in the side column and marks the next one", async () => {
+    const user = userEvent.setup();
+    render(<MissionView mission={buildMockMission("2026-10-13")} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
+    const rail = within(screen.getByRole("complementary", { name: "Avancement de la mission" }));
+    const steps = rail.getAllByRole("listitem");
+    expect(steps[0].getAttribute("aria-current")).toBe("step");
+
+    await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
+    expect(steps[0].textContent).toContain("(fait)");
+    expect(steps[0].getAttribute("aria-current")).toBeNull();
+    expect(steps[1].getAttribute("aria-current")).toBe("step");
   });
 
   it("gives feedback and a score on the quiz", async () => {
@@ -102,7 +120,7 @@ describe("MissionView", () => {
       writingReviews: {},
     };
     render(<MissionView mission={mission} progress={progress} persist={false} />);
-    expect(screen.getByText("8 / 30 min")).toBeTruthy();
+    expect(screen.getAllByText("8 / 30 min")).toHaveLength(2);
     expect(screen.getByRole("checkbox", { name: /Lire l'article/ }).getAttribute("aria-checked")).toBe("true");
     expect((screen.getAllByLabelText("Ton texte")[0] as HTMLTextAreaElement).value).toBe("Bonjour");
   });
@@ -139,7 +157,7 @@ describe("MissionView", () => {
       await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
       expect((await screen.findByRole("alert")).textContent).toMatch(/Hors ligne/);
       expect(screen.getByRole("checkbox", { name: /Lire l'article/ }).getAttribute("aria-checked")).toBe("false");
-      expect(screen.getByText("0 / 30 min")).toBeTruthy();
+      expect(screen.getAllByText("0 / 30 min")).toHaveLength(2);
     });
   
     it("saves the written text shortly after the user stops typing", async () => {

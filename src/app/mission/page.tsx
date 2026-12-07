@@ -84,7 +84,7 @@ export default async function MissionPage() {
   // The domains asked for today: a session whose content has none of them says so.
   const requestedTopics: Partial<Record<Language, Topic>> = {};
   for (const request of requests) if (request.date === today) requestedTopics[request.language] = request.topic;
-  return (
+  const header = (
     <>
       <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour">
         {budget.plannedMinutes} minutes, {mission.sessions.length} langue{mission.sessions.length > 1 ? "s" : ""}.
@@ -104,13 +104,16 @@ export default async function MissionPage() {
       </PageHeader>
       {trialBanner}
       {pathBlock}
-      <MissionView
-        mission={mission}
-        progress={await repo.getMissionProgress(mission)}
-        persist={!repo.isDemo}
-        canReviewWriting={repo.canReviewWriting}
-        requestedTopics={requestedTopics}
-      />
     </>
+  );
+  return (
+    <MissionView
+      mission={mission}
+      progress={await repo.getMissionProgress(mission)}
+      persist={!repo.isDemo}
+      canReviewWriting={repo.canReviewWriting}
+      requestedTopics={requestedTopics}
+      header={header}
+    />
   );
 }
