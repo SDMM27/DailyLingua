@@ -185,6 +185,13 @@ export default async function ReadingPage({
                   ? "Essaie un autre thème ou « Tous » : les contenus reçoivent leurs thèmes au fil des relevés."
                   : "Essaie une autre langue, ou « Tout » : toutes les langues n’ont pas encore de source de ce type."}
               </p>
+              {!allLevels && (
+                <p className="mt-2 text-xs">
+                  <Link href={readingHref({ ...filters, allLevels: true })} className="underline underline-offset-2 hover:text-ink">
+                    Voir tous les niveaux
+                  </Link>
+                </p>
+              )}
             </>
           ) : (
             <>
