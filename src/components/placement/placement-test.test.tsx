@@ -263,3 +263,19 @@ describe("PlacementTest next step", () => {
     expect(screen.getByRole("link", { name: "Plus tard : continuer l’unité 1" }).getAttribute("href")).toBe("/parcours/it/it-01");
   });
 });
+
+describe("PlacementTest after saving", () => {
+  it("keeps showing the next step when the refreshed page passes the saved level as the start level", async () => {
+    completePlacementTest.mockResolvedValue({ ok: true, data: { estimate: "A1", confidence: "high" } });
+    const user = userEvent.setup();
+    const { rerender } = render(<PlacementTest language="it" items={items} startLevel="A2" persist />);
+    await user.click(screen.getByRole("button", { name: "Commencer" }));
+    for (let i = 0; i < 10 && screen.queryByRole("button", { name: "Je ne sais pas" }); i += 1) await dontKnow(user);
+    await user.selectOptions(screen.getByLabelText("Niveau à retenir"), "A1");
+    await user.click(screen.getByRole("button", { name: "Enregistrer ce niveau" }));
+    await screen.findByText("Et maintenant ?");
+    // router.refresh(): the server page now declares A1, the level just saved.
+    rerender(<PlacementTest language="it" items={items} startLevel="A1" persist />);
+    expect(screen.getByText("Et maintenant ?")).toBeTruthy();
+  });
+});

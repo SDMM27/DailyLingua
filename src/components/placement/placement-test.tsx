@@ -81,6 +81,9 @@ export function PlacementTest({
   const [order, setOrder] = useState<PlacementItem[]>(items);
   const [answers, setAnswers] = useState<PlacementAnswer[]>([]);
   const [chosen, setChosen] = useState<CefrLevel | null>(null);
+  // The level the current test started at, frozen: saving refreshes the page, whose `startLevel` then
+  // becomes the saved level, and the answers given must still be replayed from where they began.
+  const [testStart, setTestStart] = useState<CefrLevel>(startLevel);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,7 +91,7 @@ export function PlacementTest({
     const item = items.find((i) => i.id === a.itemId);
     return item ? [{ level: item.level, correct: a.choice === item.answer }] : [];
   });
-  const step = phase === "intro" ? null : nextPlacementStep(startLevel, responses);
+  const step = phase === "intro" ? null : nextPlacementStep(testStart, responses);
   const current =
     step?.kind === "ask" ? pickPlacementItem(order, step.level, new Set(answers.map((a) => a.itemId))) : null;
   const result = step?.kind === "done" ? step : null;
@@ -97,13 +100,14 @@ export function PlacementTest({
     if (!current) return;
     const next = [...answers, { itemId: current.id, choice }];
     setAnswers(next);
-    if (nextPlacementStep(startLevel, [...responses, { level: current.level, correct: choice === current.answer }]).kind === "done") {
+    if (nextPlacementStep(testStart, [...responses, { level: current.level, correct: choice === current.answer }]).kind === "done") {
       setPhase("result");
     }
   }
 
   function start() {
     setOrder(shufflePlacementItems(items));
+    setTestStart(startLevel);
     setPhase("questions");
   }
 
@@ -122,7 +126,7 @@ export function PlacementTest({
     setError(null);
     const outcome = await completePlacementTest({
       language,
-      startLevel,
+      startLevel: testStart,
       answers,
       chosenLevel: chosen ?? result.estimate,
     });
@@ -240,7 +244,7 @@ export function PlacementTest({
             </select>
           </label>
           <p className="mt-2 text-xs text-muted">
-            Niveau déclaré actuellement : {startLevel}. Tu peux garder l’estimation ou choisir un autre niveau.
+            Niveau déclaré actuellement : {testStart}. Tu peux garder l’estimation ou choisir un autre niveau.
           </p>
         </Card>
         <div className="mt-6 space-y-3">
