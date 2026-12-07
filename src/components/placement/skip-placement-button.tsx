@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { skipPlacementTest } from "@/app/actions/placement";
 import type { Language } from "@/lib/schemas/common";
+import { Spinner } from "@/components/ui/primitives";
 
 /** Records that the learner passes on the placement test of a language (level unchanged). */
 export function SkipPlacementButton({ language, persist }: { language: Language; persist: boolean }) {
@@ -33,6 +34,7 @@ export function SkipPlacementButton({ language, persist }: { language: Language;
         disabled={pending}
         className="min-h-11 rounded-full px-4 text-sm font-medium text-muted hover:text-ink disabled:opacity-60"
       >
+        {pending && <Spinner className="mr-2" />}
         {pending ? "Enregistrement…" : "Plus tard"}
       </button>
       {error && (

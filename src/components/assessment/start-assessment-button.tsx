@@ -5,6 +5,7 @@ import { useState } from "react";
 import { startAssessment } from "@/app/actions/assessment";
 import { ArrowRightIcon } from "@/components/icons";
 import type { Language } from "@/lib/schemas/common";
+import { Spinner } from "@/components/ui/primitives";
 
 /**
  * Starts (or resumes) the assessment of a language, then reloads the page, which shows it. The
@@ -51,6 +52,7 @@ export function StartAssessmentButton({
             : "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line px-5 text-sm font-semibold text-ink hover:bg-surface-sunk disabled:opacity-60"
         }
       >
+        {busy && <Spinner className="mr-2" />}
         {busy ? "Préparation…" : children}
         {!busy && <ArrowRightIcon width={14} height={14} />}
       </button>

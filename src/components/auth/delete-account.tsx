@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { deleteAccount, type DeleteAccountState } from "@/app/actions/auth";
-import { Card, Eyebrow } from "@/components/ui/primitives";
+import { Card, Eyebrow, Spinner } from "@/components/ui/primitives";
 
 /** What a guest (no e-mail address) types to confirm. */
 const GUEST_WORD = "supprimer";
@@ -74,6 +74,7 @@ export function DeleteAccount({ email }: { email: string | null }) {
               disabled={!matches || pending}
               className="flex-1 rounded-2xl bg-danger py-3 font-semibold text-paper disabled:opacity-40"
             >
+              {pending && <Spinner className="mr-2" />}
               {pending ? "Suppression…" : "Supprimer définitivement"}
             </button>
           </div>

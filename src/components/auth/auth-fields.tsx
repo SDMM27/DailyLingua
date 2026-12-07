@@ -1,4 +1,5 @@
 import type { AuthFormState } from "@/app/actions/auth";
+import { Spinner } from "@/components/ui/primitives";
 
 // text-base: inputs under 16px make iOS Safari zoom in on focus.
 export const inputClass =
@@ -72,6 +73,7 @@ export function SubmitButton({ pending, label }: { pending: boolean; label: stri
       disabled={pending}
       className="w-full rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98] disabled:opacity-60"
     >
+      {pending && <Spinner className="mr-2" />}
       {pending ? "Un instant…" : label}
     </button>
   );

@@ -7,7 +7,7 @@ import { DraftScript } from "@/components/assessment/draft-script";
 import { ListeningPlayer } from "@/components/assessment/listening-player";
 import { YouTubeListeningPlayer } from "@/components/assessment/youtube-listening-player";
 import { ArrowRightIcon } from "@/components/icons";
-import { Card, Eyebrow, LanguageTag, ProgressBar } from "@/components/ui/primitives";
+import { Card, Eyebrow, LanguageTag, ProgressBar, Spinner } from "@/components/ui/primitives";
 import type { PublicDossier, PublicQuestion } from "@/lib/assessment/public-dossier";
 import { SKILL_NAMES } from "@/lib/assessment/skill-descriptions";
 import type { SpeakingClaim } from "@/lib/assessment/speaking-claims";
@@ -307,6 +307,7 @@ export function AssessmentRunner({
   const saveStatus = (
     <div className="mt-4 space-y-2">
       <p aria-live="polite" className="min-h-4 text-xs text-muted">
+        {saveState.kind === "saving" && <Spinner className="mr-2" />}
         {saveState.kind === "saving" ? "Enregistrement…" : saveState.kind === "saved" ? "Enregistré" : ""}
       </p>
       {saveState.kind === "error" && (
