@@ -5,7 +5,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { savePreferences } from "@/app/actions/preferences";
 import { PlusIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
-import { Card, Eyebrow, LanguageTag } from "@/components/ui/primitives";
+import { Card, Eyebrow, LanguageTag, Spinner } from "@/components/ui/primitives";
 import { DEFAULT_LANGUAGE_TASTES } from "@/lib/domain/default-preferences";
 import {
   CONTENT_TYPE_LABELS,
@@ -495,6 +495,7 @@ export function PreferencesForm({
           disabled={saveState.kind === "saving"}
           className="w-full rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98] disabled:opacity-60"
         >
+          {saveState.kind === "saving" && <Spinner className="mr-2" />}
           {saveState.kind === "saving" ? "Enregistrement…" : onboarding ? "Commencer" : "Enregistrer"}
         </button>
         <div aria-live="polite">

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { recordAlphabetPractice } from "@/app/actions/alphabet";
 import { languageStyle } from "@/components/ui/language-style";
 import { ListenButton, useHasLocalVoice } from "@/components/ui/listen-button";
-import { Card, Eyebrow, ProgressBar } from "@/components/ui/primitives";
+import { Card, Eyebrow, ProgressBar, Spinner } from "@/components/ui/primitives";
 import { StickyAction } from "@/components/ui/sticky-action";
 import { GRAMMAR_PASS_RATIO, type GrammarPracticeOutcome } from "@/lib/domain/grammar";
 import { languageInfo } from "@/lib/domain/languages";
@@ -133,6 +133,7 @@ export function AlphabetPractice({
           {finish.correct} / {finish.total}
         </p>
         <div aria-live="polite" className="mt-3 text-[15px] leading-relaxed text-ink-soft">
+          {saving && <Spinner className="mr-2" />}
           {saving ? "Enregistrement…" : message}
           {finish.error && (
             <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">

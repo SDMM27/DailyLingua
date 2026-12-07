@@ -9,7 +9,7 @@ import { RestDayCard } from "@/components/mission/rest-day-card";
 import { ContentChoice } from "@/components/mission/content-choice";
 import type { ContentProposal } from "@/lib/generation/generate-mission";
 import type { Language } from "@/lib/schemas/common";
-import { Card, Eyebrow } from "@/components/ui/primitives";
+import { Card, Eyebrow, Spinner } from "@/components/ui/primitives";
 
 /** Another request is writing the mission: ask again after this delay, at most this many times. */
 const POLL_DELAY_MS = 4000;
@@ -99,7 +99,10 @@ export function MissionPreparing({ proposals = [] }: { proposals?: ContentPropos
       <div role="status" aria-live="polite">
         {state.kind === "working" && (
           <>
-            <p className="mt-2 font-serif text-lg">Préparation de ta mission…</p>
+            <p className="mt-2 flex items-center gap-3 font-serif text-lg">
+              <Spinner className="text-ink-soft" />
+              Préparation de ta mission…
+            </p>
             <p className="mt-2 text-sm text-ink-soft">
               On choisit un contenu récent dans chacune de tes langues et on rédige les exercices. Ça prend
               quelques secondes.

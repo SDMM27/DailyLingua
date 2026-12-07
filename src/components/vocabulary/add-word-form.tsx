@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ActionResult } from "@/app/actions/result";
 import { languageInfo } from "@/lib/domain/languages";
+import { Spinner } from "@/components/ui/primitives";
 import type { Language } from "@/lib/schemas/common";
 import {
   VOCABULARY_TRANSLATION_LIMITS,
@@ -174,6 +175,7 @@ export function AddWordForm({
           disabled={translating || term.trim() === ""}
           className="w-full rounded-2xl border border-line py-2.5 text-sm font-semibold text-ink-soft hover:bg-surface-sunk disabled:opacity-60"
         >
+          {translating && <Spinner className="mr-2" />}
           {translating ? "Traduction en cours…" : "Traduire automatiquement"}
         </button>
       )}
