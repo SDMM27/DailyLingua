@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { recordAlphabetPractice } from "@/app/actions/alphabet";
+import { ArrowRightIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
 import { ListenButton, useHasLocalVoice } from "@/components/ui/listen-button";
 import { Card, Eyebrow, ProgressBar, Spinner } from "@/components/ui/primitives";
@@ -61,6 +63,7 @@ export function AlphabetPractice({
   card: initialCard,
   today,
   persist,
+  next: afterPass,
 }: {
   groupId: string;
   exercises: AlphabetExercise[];
@@ -68,6 +71,8 @@ export function AlphabetPractice({
   card?: AlphabetCard;
   today: DateKey;
   persist: boolean;
+  /** Where the learner goes once the group is passed: the next group, the path, or home. */
+  next?: { href: string; label: string };
 }) {
   const hasVoice = useHasLocalVoice(language);
   const [frozen, setFrozen] = useState<AlphabetExercise[] | null>(null);
@@ -126,6 +131,7 @@ export function AlphabetPractice({
   if (finish) {
     const message = finishMessage(finish, today, persist);
     const saving = persist && finish.outcome === null && finish.error === null;
+    const passed = finish.total > 0 && finish.correct / finish.total >= GRAMMAR_PASS_RATIO;
     return (
       <Card className="text-center">
         <Eyebrow>Ton score</Eyebrow>
@@ -141,14 +147,34 @@ export function AlphabetPractice({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={restart}
-          disabled={saving}
-          className="mt-5 min-h-12 w-full rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98] disabled:opacity-60"
-        >
-          Recommencer
-        </button>
+        {passed && afterPass && !saving ? (
+          // Passed: on to the next step; trying again stays possible, below.
+          <>
+            <Link
+              href={afterPass.href}
+              className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
+            >
+              {afterPass.label}
+              <ArrowRightIcon width={16} height={16} />
+            </Link>
+            <button
+              type="button"
+              onClick={restart}
+              className="mt-2 flex min-h-11 w-full items-center justify-center text-sm font-medium text-muted hover:text-ink"
+            >
+              Recommencer
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={restart}
+            disabled={saving}
+            className="mt-5 min-h-12 w-full rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98] disabled:opacity-60"
+          >
+            Recommencer
+          </button>
+        )}
       </Card>
     );
   }

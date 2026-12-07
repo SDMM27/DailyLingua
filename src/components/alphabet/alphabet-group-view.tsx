@@ -2,6 +2,7 @@ import Link from "next/link";
 import { languageStyle } from "@/components/ui/language-style";
 import { ListenButton } from "@/components/ui/listen-button";
 import { Card, Eyebrow, LanguageTag } from "@/components/ui/primitives";
+import { DraftBadge } from "@/components/ui/draft-badge";
 import { letterLabel } from "@/lib/domain/alphabet";
 import { languageInfo } from "@/lib/domain/languages";
 import { stripStress } from "@/lib/domain/stress";
@@ -19,6 +20,8 @@ export function AlphabetGroupView({
   today,
   persist,
   draft,
+  position,
+  next,
 }: {
   group: AlphabetGroup;
   /** The letters of the group, in teaching order. */
@@ -30,6 +33,10 @@ export function AlphabetGroupView({
   persist: boolean;
   /** The alphabet has not been reviewed by a native speaker yet. */
   draft: boolean;
+  /** The group's place in the alphabet, shown so the learner sees how far they are. */
+  position: { number: number; count: number };
+  /** Where to go once the group is passed. */
+  next: { href: string; label: string };
 }) {
   const style = languageStyle(language);
 
@@ -45,15 +52,15 @@ export function AlphabetGroupView({
         <div className="flex items-center gap-2">
           <LanguageTag language={language} />
           {draft && (
-            <span className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium text-muted">
-              Non relu
-            </span>
+            <DraftBadge />
           )}
         </div>
       </div>
 
       <header>
-        <Eyebrow className="mb-2">Lettres</Eyebrow>
+        <Eyebrow className="mb-2">
+          Lettres · groupe {position.number} sur {position.count}
+        </Eyebrow>
         <h1 className="font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight text-balance sm:text-4xl">
           {group.title}
         </h1>
@@ -84,6 +91,7 @@ export function AlphabetGroupView({
         card={card}
         today={today}
         persist={persist}
+        next={next}
       />
     </div>
   );
