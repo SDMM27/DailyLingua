@@ -72,6 +72,15 @@ describe("OnboardingWizard", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Quelle langue veux-tu apprendre ?");
   });
 
+  it("names the language with an elided article on the time question", async () => {
+    const user = setup();
+    await click(user, /Italien/);
+    await click(user, "Continuer");
+    await click(user, /Je connais quelques bases/);
+    await click(user, "Continuer");
+    expect(screen.getByText(/Pour l’italien\./)).toBeTruthy();
+  });
+
   it("saves a language at the chosen level, sends it to the test, and records no skip", async () => {
     const user = setup();
     await click(user, /Italien/);

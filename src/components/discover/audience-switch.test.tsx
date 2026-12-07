@@ -20,4 +20,14 @@ describe("AudienceSwitch", () => {
     expect(panelOf("Pour avancer").hidden).toBe(false);
     expect(panelOf("Pour débuter").hidden).toBe(true);
   });
+
+  it("moves between the tabs with the arrow keys", async () => {
+    const user = userEvent.setup();
+    render(<AudienceSwitch beginner={<p>Pour débuter</p>} advanced={<p>Pour avancer</p>} />);
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Je débute" }));
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Je suis avancé" }));
+    expect(panelOf("Pour avancer").hidden).toBe(false);
+  });
 });

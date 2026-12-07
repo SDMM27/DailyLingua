@@ -16,7 +16,18 @@ export function AudienceSwitch({ beginner, advanced }: { beginner: ReactNode; ad
 
   return (
     <div>
-      <div role="tablist" aria-label="Ton niveau" className="grid grid-cols-2 gap-1 rounded-full bg-surface-sunk p-1">
+      <div
+        role="tablist"
+        aria-label="Ton niveau"
+        // The tabs pattern: arrows move between the two tabs (and select them); Tab goes to the panel.
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          const next = selected === "beginner" ? "advanced" : "beginner";
+          setSelected(next);
+          document.getElementById(`${id}-${next}-tab`)?.focus();
+        }}
+        className="grid grid-cols-2 gap-1 rounded-full bg-surface-sunk p-1">
         {tabs.map((tab) => (
           <button
             key={tab.key}
@@ -24,6 +35,7 @@ export function AudienceSwitch({ beginner, advanced }: { beginner: ReactNode; ad
             role="tab"
             id={`${id}-${tab.key}-tab`}
             aria-selected={selected === tab.key}
+            tabIndex={selected === tab.key ? 0 : -1}
             aria-controls={`${id}-${tab.key}`}
             onClick={() => setSelected(tab.key)}
             className={`min-h-11 rounded-full px-3 text-sm font-semibold transition-colors ${

@@ -10,7 +10,7 @@ import { languageStyle } from "@/components/ui/language-style";
 import { Card, Eyebrow, Spinner } from "@/components/ui/primitives";
 import { ALPHABET_SCRIPT_NAMES } from "@/lib/domain/alphabet";
 import { DEFAULT_LANGUAGE_TASTES } from "@/lib/domain/default-preferences";
-import { languageInfo } from "@/lib/domain/languages";
+import { languageInfo, nameWithArticle } from "@/lib/domain/languages";
 import { ALL_WEEKDAYS } from "@/lib/domain/schedule";
 import type { AlphabetScript } from "@/lib/schemas/alphabet";
 import { CEFR_LEVELS, type CefrLevel, type Language } from "@/lib/schemas/common";
@@ -73,6 +73,9 @@ function optionClass(selected: boolean): string {
  * settings). `languages` are the ones that can be added; `starts` tells, per language, where a
  * beginner starts. `persist` is false in the demo, where nothing can be saved.
  */
+/** « le russe » → « Le russe », at the start of a sentence. */
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 export function OnboardingWizard({
   languages,
   starts,
@@ -203,7 +206,7 @@ export function OnboardingWizard({
       ? {
           label: `Apprendre à lire ${ALPHABET_SCRIPT_NAMES[start.script]}`,
           href: `/alphabet?langue=${first}`,
-          text: `Le ${name(first)} s’écrit avec ${ALPHABET_SCRIPT_NAMES[start.script]} : tu commences par apprendre à le lire, quelques minutes par jour. Ensuite, le parcours débutant prend le relais, unité par unité.`,
+          text: `${capitalize(nameWithArticle(first))} s’écrit avec ${ALPHABET_SCRIPT_NAMES[start.script]} : tu commences par apprendre à le lire, quelques minutes par jour. Ensuite, le parcours débutant prend le relais, unité par unité.`,
         }
       : start?.unit
         ? {
@@ -355,7 +358,7 @@ export function OnboardingWizard({
             Combien de temps par jour ?
           </h1>
           <p className="mt-3 mb-5 text-[15px] text-ink-soft">
-            Pour le {name(language)}. Mieux vaut peu, mais tous les jours.
+            Pour {nameWithArticle(language)}. Mieux vaut peu, mais tous les jours.
           </p>
           <ul className="space-y-2.5">
             {MINUTE_CHOICES.map((choice) => (
