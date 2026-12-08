@@ -1624,7 +1624,7 @@ export function createSupabaseRepository(
   async function listContents(
     languages: Language[],
     perLanguage: number,
-    options?: { types?: ContentType[]; topics?: Topic[] },
+    options?: { types?: ContentType[]; topics?: Topic[]; levels?: CefrLevel[] },
   ): Promise<ContentListItem[]> {
     const lists = await Promise.all(
       languages.map(async (language) => {
@@ -1642,6 +1642,7 @@ export function createSupabaseRepository(
         if (contentPolicy === "commercial") query = query.eq("sources.commercial_use", true);
         if (options?.types) query = query.in("content_type", options.types);
         if (options?.topics?.length) query = query.overlaps("topics", options.topics);
+        if (options?.levels?.length) query = query.in("difficulty", options.levels);
         const { data, error } = await query
           .order("published_at", { ascending: false, nullsFirst: false })
           .limit(perLanguage);

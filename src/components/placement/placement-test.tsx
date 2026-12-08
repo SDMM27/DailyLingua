@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useState } from "react";
-import { completePlacementTest } from "@/app/actions/placement";
+import { completePlacementTest, declareBeginner } from "@/app/actions/placement";
 import { ArrowRightIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, Eyebrow, LanguageTag } from "@/components/ui/primitives";
 import { ALPHABET_SCRIPT_NAMES } from "@/lib/domain/alphabet";
 import { CEFR_LEVEL_LABELS, PLACEMENT_CONFIDENCE_LABELS } from "@/lib/domain/labels";
-import { languageInfo } from "@/lib/domain/languages";
+import { languageInfo, nameWithArticle } from "@/lib/domain/languages";
 import { nextPlacementStep, pickPlacementItem, shufflePlacementItems } from "@/lib/domain/placement";
 import type { AlphabetScript } from "@/lib/schemas/alphabet";
 import { CEFR_LEVELS, type CefrLevel, type Language } from "@/lib/schemas/common";
@@ -86,6 +86,8 @@ export function PlacementTest({
   const [testStart, setTestStart] = useState<CefrLevel>(startLevel);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The level just saved (by the test, or « jamais appris »): what the "next" phase shows.
+  const [savedLevel, setSavedLevel] = useState<CefrLevel>(startLevel);
 
   const responses = answers.flatMap((a) => {
     const item = items.find((i) => i.id === a.itemId);
@@ -142,8 +144,25 @@ export function PlacementTest({
       return;
     }
     setSaving(false);
+    setSavedLevel(chosen ?? result.estimate);
     setPhase("next");
     router.refresh(); // the level is now saved: the pages behind (home, level list) read it again
+  }
+
+  /** « Je n’ai jamais appris cette langue »: A1 and no test, then what comes next. */
+  async function neverLearned() {
+    setSaving(true);
+    setError(null);
+    const outcome = await declareBeginner({ language });
+    if (!outcome.ok) {
+      setError(outcome.error);
+      setSaving(false);
+      return;
+    }
+    setSaving(false);
+    setSavedLevel("A1");
+    setPhase("next");
+    router.refresh();
   }
 
   const header = (
@@ -172,6 +191,26 @@ export function PlacementTest({
             fausse, mais elle donne une estimation plus juste qu’un coup de chance.
           </p>
         </Card>
+        {persist && (
+          <Card className="mt-4 bg-surface-sunk">
+            <p className="text-[15px] leading-relaxed text-ink-soft">
+              Tu n’as jamais appris {nameWithArticle(language)} ? Inutile de passer le test : on commence au niveau A1.
+            </p>
+            <button
+              type="button"
+              onClick={neverLearned}
+              disabled={saving}
+              className="mt-3 flex min-h-11 w-full items-center justify-center rounded-2xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink hover:border-ink-soft disabled:opacity-60"
+            >
+              Je n’ai jamais appris {nameWithArticle(language)}
+            </button>
+            {error && (
+              <p role="alert" className="mt-3 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
+                {error}
+              </p>
+            )}
+          </Card>
+        )}
         {alphabet && (
           <p className="mt-4 text-sm leading-relaxed text-ink-soft">
             Tu ne lis pas encore {ALPHABET_SCRIPT_NAMES[alphabet.script]} ?{" "}
@@ -203,12 +242,12 @@ export function PlacementTest({
     );
   }
 
-  if (phase === "next" && result) {
+  if (phase === "next") {
     return (
       <PlacementNextStep
         header={header}
         language={language}
-        level={chosen ?? result.estimate}
+        level={savedLevel}
         alphabet={alphabet}
         beginnerUnit={beginnerUnit}
         nextLanguage={nextLanguage}

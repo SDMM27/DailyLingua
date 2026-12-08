@@ -128,6 +128,9 @@ export type CompletePlacementInput = z.infer<typeof completePlacementInputSchema
 
 export const skipPlacementInputSchema = z.object({ language: languageSchema });
 
+/** « Je n’ai jamais appris cette langue »: the learner starts at A1 without taking the test. */
+export const declareBeginnerInputSchema = z.object({ language: languageSchema });
+
 /** Latest test of a language, completed or skipped. */
 export const placementSummarySchema = z.discriminatedUnion("status", [
   z.object({

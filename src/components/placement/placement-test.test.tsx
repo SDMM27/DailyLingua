@@ -6,14 +6,15 @@ import { buildFlatItems } from "@/lib/placement/testing";
 import type { PlacementItem } from "@/lib/schemas/placement";
 import { PlacementTest } from "./placement-test";
 
-const { push, refresh, completePlacementTest, shuffle } = vi.hoisted(() => ({
+const { push, refresh, completePlacementTest, declareBeginner, shuffle } = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
   completePlacementTest: vi.fn(),
+  declareBeginner: vi.fn(),
   shuffle: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
-vi.mock("@/app/actions/placement", () => ({ completePlacementTest }));
+vi.mock("@/app/actions/placement", () => ({ completePlacementTest, declareBeginner }));
 // Deterministic order (the bank order), with the calls recorded.
 vi.mock("@/lib/domain/placement", async (orig) => ({
   ...(await orig<typeof import("@/lib/domain/placement")>()),
@@ -277,5 +278,33 @@ describe("PlacementTest after saving", () => {
     // router.refresh(): the server page now declares A1, the level just saved.
     rerender(<PlacementTest language="it" items={items} startLevel="A1" persist />);
     expect(screen.getByText("Et maintenant ?")).toBeTruthy();
+  });
+});
+
+describe("PlacementTest beginner shortcut", () => {
+  it("declares a beginner without a test, then shows what comes next at A1", async () => {
+    declareBeginner.mockResolvedValue({ ok: true });
+    const user = setup({ beginnerUnit: { id: "it-unit-1", number: 1, title: "Se présenter", started: false } });
+    expect(screen.getByText(/Inutile de passer le test : on commence au niveau A1/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Je n’ai jamais appris l’italien" }));
+    expect(declareBeginner).toHaveBeenCalledWith({ language: "it" });
+    expect(completePlacementTest).not.toHaveBeenCalled();
+    expect(screen.getByText("Et maintenant ?")).toBeTruthy();
+    expect(screen.getByText("A1")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Commencer l’unité 1/ }).getAttribute("href")).toBe("/parcours/it/it-unit-1");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("shows the server error and stays on the intro", async () => {
+    declareBeginner.mockResolvedValue({ ok: false, error: "Oups" });
+    const user = setup();
+    await user.click(screen.getByRole("button", { name: /Je n’ai jamais appris/ }));
+    expect(screen.getByRole("alert").textContent).toBe("Oups");
+    expect(screen.getByRole("button", { name: "Commencer" })).toBeTruthy();
+  });
+
+  it("is not offered in the demo", () => {
+    setup({ persist: false });
+    expect(screen.queryByRole("button", { name: /Je n’ai jamais appris/ })).toBeNull();
   });
 });

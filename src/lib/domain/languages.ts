@@ -89,3 +89,9 @@ export const LANGUAGE_CODES = Object.keys(LANGUAGE_REGISTRY) as [Language, ...La
 export function languageInfo(code: Language): LanguageInfo {
   return LANGUAGE_REGISTRY[code];
 }
+
+/** The name of a language with its article, as in « le russe » or « l’italien » (the article elides before a vowel). */
+export function nameWithArticle(code: Language): string {
+  const name = languageInfo(code).nameFr.toLowerCase();
+  return /^[aeiouyéè]/.test(name) ? `l’${name}` : `le ${name}`;
+}
