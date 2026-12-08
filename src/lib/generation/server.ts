@@ -12,8 +12,9 @@ import {
   readVocabularyTranslationConfig,
   readWritingFeedbackConfig,
 } from "./config";
-import type { GenerateMissionOutcome } from "./generate-mission";
-import { createMissionPreparer, createSessionReplacer } from "./preparer";
+import type { ContentProposal, GenerateMissionOutcome } from "./generate-mission";
+import { createContentProposer, createMissionPreparer, createSessionReplacer } from "./preparer";
+import type { Language } from "@/lib/schemas/common";
 import type { ReplaceSessionOutcome } from "./replace-session";
 import {
   createClaudeVocabularyTranslator,
@@ -33,8 +34,17 @@ import {
  * Writes the mission of `userId` for `date` with the service role. Only call it with the id of
  * the signed-in user (the repository does): the admin client bypasses RLS.
  */
-export async function prepareMission(userId: string, date: DateKey): Promise<GenerateMissionOutcome> {
-  return createMissionPreparer(createSupabaseAdminClient(), { log: console.warn })(userId, date);
+export async function prepareMission(
+  userId: string,
+  date: DateKey,
+  choices?: Partial<Record<Language, string>>,
+): Promise<GenerateMissionOutcome> {
+  return createMissionPreparer(createSupabaseAdminClient(), { log: console.warn })(userId, date, choices);
+}
+
+/** The contents `userId` can choose from for the mission of `date`. Same rule as `prepareMission`. */
+export async function proposeMissionContents(userId: string, date: DateKey): Promise<ContentProposal[]> {
+  return createContentProposer(createSupabaseAdminClient(), { log: console.warn })(userId, date);
 }
 
 /**

@@ -25,9 +25,11 @@ import type {
   ProductionTask,
 } from "@/lib/schemas/mission";
 import type { Preferences, Topic } from "@/lib/schemas/preferences";
+import type { UnitProgress } from "@/lib/schemas/unit";
+import { onPath } from "@/lib/units/path";
 import { GenerationError } from "./errors";
 import { chooseProductionMode, planActivities, productionActivityKind, productionTargetLength } from "./plan-activities";
-import { rankCandidates } from "./select-contents";
+import { diversePicks, rankCandidates, type ContentOption } from "./select-contents";
 import { createTemplateGenerator } from "./template-generator";
 import { validateGeneratedMission, type ValidatedSession } from "./validate";
 
@@ -42,6 +44,8 @@ const MAX_FREQUENT_WORDS = 10;
 /** Storage used by the orchestrator; implemented on Supabase by the app, in memory by the tests. */
 export interface MissionStore {
   getPreferences(userId: string): Promise<Preferences | null>;
+  /** Progress in the beginner path units: a language on the path gets its unit instead of a content. Absent: no path. */
+  listUnitProgress?(userId: string): Promise<UnitProgress[]>;
   /** Recent usable contents of a language (licence policy, active sources, not broken), newest first. `contentTypes` undefined = any type; `declaredSourceIds` = the paid sources the user declared they can read (free sources are always readable). `topics` undefined = any domain; otherwise only the contents sharing at least one of them. */
   listCandidates(
     language: Language,
@@ -93,6 +97,8 @@ export interface GenerateMissionInput {
   log?: (message: string) => void;
   /** Word-frequency ranks of a language. Default: the lists of src/lib/frequency. */
   loadFrequency?: FrequencyLoader;
+  /** Content the learner picked per language (`proposeContents`); ignored when no longer usable. */
+  choices?: Partial<Record<Language, string>>;
 }
 
 export type FrequencyLoader = (language: Language) => Promise<FrequencyRanks>;
@@ -186,9 +192,11 @@ export async function loadUsablePool(store: Pick<MissionStore, "listCandidates">
 
 /** The request for one language: ranked candidates, minutes and the production task asked for. */
 export function buildSessionRequest(
-  o: PoolOptions & { pool: CandidateContent[]; productionMode: GeneratedProductionMode },
+  o: PoolOptions & { pool: CandidateContent[]; productionMode: GeneratedProductionMode; chosenId?: string },
 ): GenerationRequest["sessions"][number] {
-  const ranked = rankCandidates(o.pool, rankOptions(o));
+  // The content the learner picked is the only candidate; otherwise the model picks among the best.
+  const chosen = o.chosenId ? o.pool.find((c) => c.id === o.chosenId && !o.excludeIds.has(c.id)) : undefined;
+  const ranked = chosen ? [chosen] : rankCandidates(o.pool, rankOptions(o));
   // At A1–A2 the model is shown which words of each teaser are frequent, to pick its expressions from.
   const { language, level } = o.goal;
   const candidates =
@@ -302,6 +310,98 @@ export function describeError(error: unknown): { reason: string; message: string
   return { reason: "error", message: error instanceof Error ? error.message : String(error) };
 }
 
+type DayInput = Pick<GenerateMissionInput, "userId" | "date" | "store" | "log" | "loadFrequency">;
+
+/**
+ * The goals of the day that get an authentic content: worked on that weekday and not on the beginner
+ * path. The path is a refinement: when its progress cannot be read, every language gets a content.
+ */
+async function contentGoals(input: Pick<DayInput, "userId" | "store" | "log">, preferences: Preferences, date: DateKey) {
+  const todays = goalsForDate(preferences.goals, date);
+  if (!input.store.listUnitProgress || todays.every((g) => g.level !== "A1")) return todays;
+  try {
+    const progress = await input.store.listUnitProgress(input.userId);
+    return todays.filter((goal) => !onPath(goal, progress));
+  } catch (error) {
+    (input.log ?? (() => {}))(`generation: no unit progress: ${describeError(error).message}`);
+    return todays;
+  }
+}
+
+/**
+ * What the day's sessions can be built from: the usable candidates of each language worked today,
+ * and the context they were chosen with. Shared by the proposals and the mission itself, so the
+ * content the learner picks is among those the mission would accept.
+ */
+async function loadDayPools(input: DayInput, preferences: Preferences, todays: Preferences["goals"], startedAt: Date) {
+  const { userId, date, store } = input;
+  const log = input.log ?? (() => {});
+  const excludeIds = new Set([
+    ...(await store.listUsedContentIds(userId, addDays(date, -REUSE_WINDOW_DAYS))),
+    ...(await store.listRefusedContentIds(userId)),
+  ]);
+  const declaredSourceIds = await store.listDeclaredSourceIds(userId);
+  const requests = await loadMissionRequests(store, userId, date, log);
+  const provisional = splitBudget(totalMinutes(todays), todays);
+  const frequencies = await loadFrequencies(
+    todays.map((g) => g.language),
+    { load: input.loadFrequency, log },
+  );
+  const pools = new Map<Language, CandidateContent[]>();
+  const poolOptions = new Map<Language, PoolOptions>();
+  for (const [i, goal] of todays.entries()) {
+    const options: PoolOptions = {
+      goal,
+      preferences,
+      frequency: frequencies.get(goal.language),
+      declaredSourceIds,
+      minutes: provisional[i].minutes,
+      excludeIds,
+      now: startedAt,
+      topic: requests[goal.language],
+    };
+    const pool = await loadUsablePool(store, options);
+    if (pool) {
+      pools.set(goal.language, pool);
+      poolOptions.set(goal.language, options);
+    }
+  }
+  return { excludeIds, declaredSourceIds, frequencies, pools, poolOptions };
+}
+
+/** How many contents the learner chooses from, per language. */
+const PROPOSALS = 3;
+/** The proposals are drawn from this many best-ranked candidates, so variety never costs much fit. */
+const PROPOSAL_WINDOW = 12;
+
+export interface ContentProposal {
+  language: Language;
+  /** Best first: the first one is the recommended choice. */
+  options: ContentOption[];
+}
+
+/**
+ * The contents the learner can choose from for today's mission, per language worked today (none on
+ * a rest day or before preferences exist). Reads only: nothing is claimed or written.
+ */
+export async function proposeContents(input: DayInput & { now?: () => Date }): Promise<ContentProposal[]> {
+  const preferences = await input.store.getPreferences(input.userId);
+  if (!preferences) return [];
+  const todays = await contentGoals(input, preferences, input.date);
+  if (todays.length === 0) return [];
+  const { pools, poolOptions } = await loadDayPools(input, preferences, todays, (input.now ?? (() => new Date()))());
+  return todays.flatMap((goal) => {
+    const pool = pools.get(goal.language);
+    const options = poolOptions.get(goal.language);
+    if (!pool || !options) return [];
+    const ranked = rankCandidates(pool, { ...rankOptions(options), limit: PROPOSAL_WINDOW });
+    const picks = diversePicks(ranked, PROPOSALS).map(({ id, type, title, sourceName, difficulty, durationMinutes }) => ({
+      id, type, title, sourceName, difficulty, durationMinutes,
+    }));
+    return picks.length > 0 ? [{ language: goal.language, options: picks }] : [];
+  });
+}
+
 /**
  * Writes the mission of one user and day. The row is claimed first (a unique key makes concurrent
  * requests wait rather than generate twice); once claimed, nothing may leave it in "generating":
@@ -317,8 +417,10 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
   const preferences = await store.getPreferences(userId);
   if (!preferences) return { status: "no-preferences" };
 
-  // Only the languages worked on this weekday count; their minutes are the day's budget.
-  const todays = goalsForDate(preferences.goals, date);
+  // Only the languages worked on this weekday count; their minutes are the day's budget. A language
+  // on the beginner path works on its unit instead: with only such languages, there is no content
+  // mission to write (the app shows the units; nothing to generate, as on a rest day).
+  const todays = await contentGoals(input, preferences, date);
   if (todays.length === 0) return { status: "rest-day" };
   const budgetMinutes = totalMinutes(todays);
 
@@ -332,32 +434,7 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
 
   try {
     const startedAt = now();
-    const excludeIds = new Set([
-      ...(await store.listUsedContentIds(userId, addDays(date, -REUSE_WINDOW_DAYS))),
-      ...(await store.listRefusedContentIds(userId)),
-    ]);
-    const declaredSourceIds = await store.listDeclaredSourceIds(userId);
-    const requests = await loadMissionRequests(store, userId, date, log);
-    const provisional = splitBudget(budgetMinutes, todays);
-
-    const frequencies = await loadFrequencies(
-      todays.map((g) => g.language),
-      { load: input.loadFrequency, log },
-    );
-    const pools = new Map<Language, CandidateContent[]>();
-    for (const [i, goal] of todays.entries()) {
-      const pool = await loadUsablePool(store, {
-        goal,
-        preferences,
-        frequency: frequencies.get(goal.language),
-        declaredSourceIds,
-        minutes: provisional[i].minutes,
-        excludeIds,
-        now: startedAt,
-        topic: requests[goal.language],
-      });
-      if (pool) pools.set(goal.language, pool);
-    }
+    const { excludeIds, declaredSourceIds, frequencies, pools } = await loadDayPools(input, preferences, todays, startedAt);
 
     const goals = todays.filter((g) => pools.has(g.language));
     if (goals.length === 0) {
@@ -380,6 +457,7 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
           now: startedAt,
           pool: pools.get(goal.language) ?? [],
           productionMode: chooseProductionMode(date, goal.days, preferences.goals.indexOf(goal)),
+          chosenId: input.choices?.[goal.language],
         }),
       ),
     });

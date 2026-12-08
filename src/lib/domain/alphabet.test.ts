@@ -8,6 +8,7 @@ import {
   gradeAlphabetCheck,
   isAlphabetComplete,
   letterLabel,
+  pronounce,
   seededRandom,
   transliterate,
 } from "./alphabet";
@@ -70,11 +71,22 @@ function card(groupId: string): AlphabetCard {
 describe("transliterate", () => {
   it("reads letter by letter, ignoring stress and case", () => {
     expect(transliterate(ru, "ма́ма")).toBe("mama");
-    expect(transliterate(ru, "Хорошо́")).toBe("horošo");
-    expect(transliterate(ru, "семья́")).toBe("semʹja");
-    expect(transliterate(ru, "щи")).toBe("šči");
-    expect(transliterate(uk, "хліб")).toBe("chlib");
+    expect(transliterate(ru, "Хорошо́")).toBe("khorocho");
+    expect(transliterate(ru, "семья́")).toBe("siém’ia");
+    expect(transliterate(ru, "щи")).toBe("chtchi");
+    expect(transliterate(uk, "хліб")).toBe("khlib");
     expect(transliterate(uk, "ґа́нок")).toBe("ganok");
+  });
+
+  it("reads Cyrillic the way a French speaker would write it, in context", () => {
+    expect(transliterate(ru, "чай")).toBe("tchaï");
+    expect(transliterate(ru, "жук")).toBe("jouk");
+    expect(transliterate(ru, "йо́гурт")).toBe("yogourt");
+    expect(transliterate(ru, "нет")).toBe("niét");
+    expect(transliterate(ru, "шесть")).toBe("chést’");
+    expect(transliterate(ru, "гид")).toBe("guid");
+    expect(transliterate(ru, "роса́")).toBe("rossa");
+    expect(transliterate(uk, "ґе́ний")).toBe("guènyï");
   });
 
   it("reads hangul syllables jamo by jamo, with final forms and liaison", () => {
@@ -150,7 +162,25 @@ describe("transliterate", () => {
   });
 
   it("keeps what is not a letter", () => {
-    expect(transliterate(ru, "да, нет!")).toBe("da, net!");
+    expect(transliterate(ru, "да, нет!")).toBe("da, niét!");
+  });
+});
+
+describe("pronounce", () => {
+  it("transcribes a sentence word by word, capitals kept, unstressed о read « a »", () => {
+    expect(pronounce(ru, "Приве́т! Я Макси́м. А как тебя́ зову́т?")).toBe("Priviét! Ia Maksim. A kak tiébia zavout?");
+    expect(pronounce(ru, "Молоко́ и ёлка")).toBe("Malako i iolka");
+    expect(pronounce(ru, "дом")).toBe("dom");
+  });
+
+  it("leaves the о alone when the stress is unknown", () => {
+    expect(pronounce(ru, "хорошо")).toBe("khorocho");
+  });
+
+  it("gives nothing for a letter outside the alphabet, or a script we do not transcribe", () => {
+    expect(pronounce(ru, "Это Wi-Fi")).toBeNull();
+    expect(pronounce(el, "Καλημέρα")).toBeNull();
+    expect(pronounce(ko, "안녕")).toBe("annyeong");
   });
 });
 
@@ -301,6 +331,17 @@ describe.each(Object.entries(ALPHABETS) as [string, Alphabet][])("buildAlphabetC
       expect(new Set(e.options).size).toBe(4);
       if (e.type === "read-word") expect(e.options[e.answer]).toBe(transliterate(alphabet, e.word));
     }
+  });
+
+  it("with listening, reads one word of each group and hears the other", () => {
+    const listening = buildAlphabetCheck(alphabet, "check:2026-10-21", { listening: true });
+    expect(listening).toHaveLength(alphabet.groups.length * 2);
+    expect(listening.filter((e) => e.type === "hear-word")).toHaveLength(alphabet.groups.length);
+    for (const e of listening) {
+      expect(new Set(e.options.map(stripStress)).size).toBe(4);
+      if (e.type === "hear-word") expect(e.options[e.answer]).toBe(e.word);
+    }
+    expect(buildAlphabetCheck(alphabet, "check:2026-10-21", { listening: true })).toEqual(listening);
   });
 
   it("is the same check for the same seed, another for another seed", () => {

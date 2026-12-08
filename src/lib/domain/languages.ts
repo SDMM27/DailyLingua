@@ -1,3 +1,4 @@
+import type { DayPart } from "./dates";
 /**
  * Supported study languages. Adding a language = adding an entry here, inserting its code in
  * `public.languages` (one-line migration) and giving it at least one source in
@@ -22,7 +23,8 @@ export interface LanguageInfo {
   code: string;
   nameFr: string;
   nativeName: string;
-  greeting: string;
+  /** Greeting for each part of the day (`dayPart`). */
+  greetings: Record<DayPart, string>;
   /** Writing direction, for the HTML `dir` attribute of text in this language. */
   dir: "ltr" | "rtl";
   /**
@@ -60,25 +62,25 @@ export interface LanguageInfo {
 }
 
 export const LANGUAGE_REGISTRY = {
-  ru: { code: "ru", nameFr: "Russe", nativeName: "Русский", greeting: "Доброе утро", dir: "ltr", markStress: true, accent: "indigo" },
-  it: { code: "it", nameFr: "Italien", nativeName: "Italiano", greeting: "Buongiorno", dir: "ltr", accent: "terracotta" },
-  es: { code: "es", nameFr: "Espagnol", nativeName: "Español", greeting: "Buenos días", dir: "ltr", accent: "ochre" },
-  de: { code: "de", nameFr: "Allemand", nativeName: "Deutsch", greeting: "Guten Morgen", dir: "ltr", capitalizedCommonNouns: true, accent: "teal" },
-  en: { code: "en", nameFr: "Anglais", nativeName: "English", greeting: "Good morning", dir: "ltr", accent: "plum" },
-  pt: { code: "pt", nameFr: "Portugais", nativeName: "Português", greeting: "Bom dia", dir: "ltr", accent: "olive" },
-  nl: { code: "nl", nameFr: "Néerlandais", nativeName: "Nederlands", greeting: "Goedemorgen", dir: "ltr", accent: "azure" },
-  sv: { code: "sv", nameFr: "Suédois", nativeName: "Svenska", greeting: "God morgon", dir: "ltr", accent: "fern" },
-  pl: { code: "pl", nameFr: "Polonais", nativeName: "Polski", greeting: "Dzień dobry", dir: "ltr", accent: "berry" },
-  cs: { code: "cs", nameFr: "Tchèque", nativeName: "Čeština", greeting: "Dobré ráno", dir: "ltr", accent: "graphite" },
-  uk: { code: "uk", nameFr: "Ukrainien", nativeName: "Українська", greeting: "Доброго ранку", dir: "ltr", markStress: true, accent: "azure" },
-  ro: { code: "ro", nameFr: "Roumain", nativeName: "Română", greeting: "Bună dimineața", dir: "ltr", accent: "fern" },
-  el: { code: "el", nameFr: "Grec", nativeName: "Ελληνικά", greeting: "Καλημέρα", dir: "ltr", accent: "azure" },
-  tr: { code: "tr", nameFr: "Turc", nativeName: "Türkçe", greeting: "Günaydın", dir: "ltr", accent: "berry" },
-  ar: { code: "ar", nameFr: "Arabe", nativeName: "العربية", greeting: "صباح الخير", dir: "rtl", optionalVowelMarks: true, accent: "fern" },
-  zh: { code: "zh", nameFr: "Chinois (mandarin)", nativeName: "中文", greeting: "早上好", dir: "ltr", denseScript: true, unspaced: true, speechRegions: ["CN", "TW", "SG"], accent: "berry" },
-  ja: { code: "ja", nameFr: "Japonais", nativeName: "日本語", greeting: "おはようございます", dir: "ltr", denseScript: true, unspaced: true, accent: "graphite" },
-  ko: { code: "ko", nameFr: "Coréen", nativeName: "한국어", greeting: "좋은 아침이에요", dir: "ltr", denseScript: true, accent: "teal" },
-  id: { code: "id", nameFr: "Indonésien", nativeName: "Bahasa Indonesia", greeting: "Selamat pagi", dir: "ltr", accent: "ochre" },
+  ru: { code: "ru", nameFr: "Russe", nativeName: "Русский", greetings: { morning: "Доброе утро", afternoon: "Добрый день", evening: "Добрый вечер" }, dir: "ltr", markStress: true, accent: "indigo" },
+  it: { code: "it", nameFr: "Italien", nativeName: "Italiano", greetings: { morning: "Buongiorno", afternoon: "Buon pomeriggio", evening: "Buonasera" }, dir: "ltr", accent: "terracotta" },
+  es: { code: "es", nameFr: "Espagnol", nativeName: "Español", greetings: { morning: "Buenos días", afternoon: "Buenas tardes", evening: "Buenas noches" }, dir: "ltr", accent: "ochre" },
+  de: { code: "de", nameFr: "Allemand", nativeName: "Deutsch", greetings: { morning: "Guten Morgen", afternoon: "Guten Tag", evening: "Guten Abend" }, dir: "ltr", capitalizedCommonNouns: true, accent: "teal" },
+  en: { code: "en", nameFr: "Anglais", nativeName: "English", greetings: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" }, dir: "ltr", accent: "plum" },
+  pt: { code: "pt", nameFr: "Portugais", nativeName: "Português", greetings: { morning: "Bom dia", afternoon: "Boa tarde", evening: "Boa noite" }, dir: "ltr", accent: "olive" },
+  nl: { code: "nl", nameFr: "Néerlandais", nativeName: "Nederlands", greetings: { morning: "Goedemorgen", afternoon: "Goedemiddag", evening: "Goedenavond" }, dir: "ltr", accent: "azure" },
+  sv: { code: "sv", nameFr: "Suédois", nativeName: "Svenska", greetings: { morning: "God morgon", afternoon: "God eftermiddag", evening: "God kväll" }, dir: "ltr", accent: "fern" },
+  pl: { code: "pl", nameFr: "Polonais", nativeName: "Polski", greetings: { morning: "Dzień dobry", afternoon: "Dzień dobry", evening: "Dobry wieczór" }, dir: "ltr", accent: "berry" },
+  cs: { code: "cs", nameFr: "Tchèque", nativeName: "Čeština", greetings: { morning: "Dobré ráno", afternoon: "Dobré odpoledne", evening: "Dobrý večer" }, dir: "ltr", accent: "graphite" },
+  uk: { code: "uk", nameFr: "Ukrainien", nativeName: "Українська", greetings: { morning: "Доброго ранку", afternoon: "Добрий день", evening: "Добрий вечір" }, dir: "ltr", markStress: true, accent: "azure" },
+  ro: { code: "ro", nameFr: "Roumain", nativeName: "Română", greetings: { morning: "Bună dimineața", afternoon: "Bună ziua", evening: "Bună seara" }, dir: "ltr", accent: "fern" },
+  el: { code: "el", nameFr: "Grec", nativeName: "Ελληνικά", greetings: { morning: "Καλημέρα", afternoon: "Καλησπέρα", evening: "Καλησπέρα" }, dir: "ltr", accent: "azure" },
+  tr: { code: "tr", nameFr: "Turc", nativeName: "Türkçe", greetings: { morning: "Günaydın", afternoon: "İyi günler", evening: "İyi akşamlar" }, dir: "ltr", accent: "berry" },
+  ar: { code: "ar", nameFr: "Arabe", nativeName: "العربية", greetings: { morning: "صباح الخير", afternoon: "مساء الخير", evening: "مساء الخير" }, dir: "rtl", optionalVowelMarks: true, accent: "fern" },
+  zh: { code: "zh", nameFr: "Chinois (mandarin)", nativeName: "中文", greetings: { morning: "早上好", afternoon: "下午好", evening: "晚上好" }, dir: "ltr", denseScript: true, unspaced: true, speechRegions: ["CN", "TW", "SG"], accent: "berry" },
+  ja: { code: "ja", nameFr: "Japonais", nativeName: "日本語", greetings: { morning: "おはようございます", afternoon: "こんにちは", evening: "こんばんは" }, dir: "ltr", denseScript: true, unspaced: true, accent: "graphite" },
+  ko: { code: "ko", nameFr: "Coréen", nativeName: "한국어", greetings: { morning: "좋은 아침이에요", afternoon: "안녕하세요", evening: "좋은 저녁이에요" }, dir: "ltr", denseScript: true, accent: "teal" },
+  id: { code: "id", nameFr: "Indonésien", nativeName: "Bahasa Indonesia", greetings: { morning: "Selamat pagi", afternoon: "Selamat siang", evening: "Selamat malam" }, dir: "ltr", accent: "ochre" },
 } as const satisfies Record<string, LanguageInfo>;
 
 export type Language = keyof typeof LANGUAGE_REGISTRY;
@@ -86,4 +88,10 @@ export const LANGUAGE_CODES = Object.keys(LANGUAGE_REGISTRY) as [Language, ...La
 
 export function languageInfo(code: Language): LanguageInfo {
   return LANGUAGE_REGISTRY[code];
+}
+
+/** The name of a language with its article, as in « le russe » or « l’italien » (the article elides before a vowel). */
+export function nameWithArticle(code: Language): string {
+  const name = languageInfo(code).nameFr.toLowerCase();
+  return /^[aeiouyéè]/.test(name) ? `l’${name}` : `le ${name}`;
 }

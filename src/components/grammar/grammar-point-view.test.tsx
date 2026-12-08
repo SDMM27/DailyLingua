@@ -18,12 +18,12 @@ describe("GrammarPointView review notice", () => {
     expect(screen.getByRole("link", { name: "Signaler une erreur" }).getAttribute("href")).toBe(
       `/retour?depuis=/grammaire/it/${FIXTURE_POINT.id}`,
     );
-    expect(screen.queryByText("Non relue")).toBeNull();
+    expect(screen.queryByText("Provisoire")).toBeNull();
   });
 
   it("shows only the draft badge for a draft", () => {
     setup({ ...FIXTURE_POINT, reviewedOn: null });
-    expect(screen.getByText("Non relue")).toBeTruthy();
+    expect(screen.getByText("Provisoire")).toBeTruthy();
     expect(screen.queryByText(/Relu par IA/)).toBeNull();
   });
 
@@ -31,6 +31,6 @@ describe("GrammarPointView review notice", () => {
     setup({ ...FIXTURE_POINT, reviewedOn: "2026-10-01" });
     expect(screen.queryByText(/Relu par IA/)).toBeNull();
     expect(screen.queryByRole("link", { name: "Signaler une erreur" })).toBeNull();
-    expect(screen.queryByText("Non relue")).toBeNull();
+    expect(screen.queryByText("Provisoire")).toBeNull();
   });
 });

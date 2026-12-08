@@ -18,8 +18,9 @@ export function MissionSummaryCard({ mission, doneMinutes }: { mission: Mission;
             {total} min
           </span>
         </div>
-        <ProgressBar value={doneMinutes / total} label="Progression de la mission" className="mt-4" />
-        <p className="mt-2 text-xs text-muted">
+        {/* On desktop the side column shows the progress in detail. */}
+        <ProgressBar value={doneMinutes / total} label="Progression de la mission" className="mt-4 lg:hidden" />
+        <p className="mt-2 text-xs text-muted lg:hidden">
           {doneMinutes} / {total} min réalisées
         </p>
       </div>

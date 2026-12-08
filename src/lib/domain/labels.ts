@@ -1,5 +1,5 @@
 import type { SourceAccess } from "@/lib/schemas/content";
-import type { ContentType } from "@/lib/schemas/common";
+import type { CefrLevel, ContentType } from "@/lib/schemas/common";
 import type { ActivityKind } from "@/lib/schemas/mission";
 import type { PlacementConfidence } from "@/lib/schemas/placement";
 import type { DifficultyMode, LanguagePurpose, Topic } from "@/lib/schemas/preferences";
@@ -43,9 +43,19 @@ export const LANGUAGE_PURPOSE_LABELS: Record<LanguagePurpose, { title: string; h
 };
 
 export const PLACEMENT_CONFIDENCE_LABELS: Record<PlacementConfidence, { title: string; hint: string }> = {
-  low: { title: "faible", hint: "Tes réponses hésitent autour de ce niveau : prends-le comme une indication." },
-  medium: { title: "moyenne", hint: "Tes réponses balancent un peu entre deux niveaux voisins." },
-  high: { title: "élevée", hint: "Tes réponses sont nettes de part et d’autre de ce niveau." },
+  low: { title: "faible", hint: "Résultat approximatif : tes réponses varient beaucoup. Tu pourras refaire le test plus tard." },
+  medium: { title: "moyenne", hint: "Tu es entre deux niveaux : garde celui qui te semble le plus juste." },
+  high: { title: "élevée", hint: "Résultat net : tes réponses vont clairement dans ce sens." },
+};
+
+/** What each CEFR level means, in the learner's words (test result, level choice). */
+export const CEFR_LEVEL_LABELS: Record<CefrLevel, string> = {
+  A1: "Débutant : les tout premiers mots et phrases.",
+  A2: "Élémentaire : la vie de tous les jours, en phrases simples.",
+  B1: "Intermédiaire : tu te débrouilles dans la plupart des situations.",
+  B2: "Avancé : tu suis une discussion ou un article sans trop d’effort.",
+  C1: "Autonome : tu comprends des textes longs et exigeants.",
+  C2: "Maîtrise : tu comprends à peu près tout.",
 };
 
 export const REVIEW_MODE_LABELS: Record<ReviewMode, string> = {

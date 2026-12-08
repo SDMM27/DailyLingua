@@ -18,7 +18,7 @@ export function WeekCard({ days, stats, showStreak = true }: { days: DayCell[]; 
   ];
   return (
     <Card>
-      <div className={`flex items-center ${showStreak ? "justify-between" : "justify-center"}`}>
+      <div className={`flex flex-wrap items-center gap-x-4 gap-y-3 ${showStreak ? "justify-between" : "justify-center"}`}>
         {showStreak && (
           <div className="flex items-center gap-2">
             <span className="grid size-9 place-items-center rounded-full bg-terracotta-soft text-terracotta">

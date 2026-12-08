@@ -34,6 +34,9 @@ Check a bank with `npm run placement:check -- <code>` (all banks without argumen
   are wrong in context (grammar, meaning, collocation or register), plausible for a learner below
   the level, of similar length and form. No "all/none of the above"; the correct answer must not
   stand out by length or by repeating words of the prompt.
+  `checkPlacementBank` enforces it: the right answer may be the only longest option in at most
+  30 % of the bank and 30 % of its reading questions (chance is about 25 %), and no two options may
+  be equal ignoring case and spaces. Banks listed in `FORM_CUE_KNOWN_DEBT` are not rewritten yet.
 - Calibrate on CEFR descriptors. A learner at the level answers correctly, one level below usually
   does not:
   - A1: present of very common verbs, articles/gender, plurals, numbers, greetings, basic needs.

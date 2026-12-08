@@ -3,10 +3,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
 import { TrialOverCard } from "@/components/auth/trial-over-card";
-import { NextTopicCard } from "@/components/mission/next-topic-card";
 import { RestDayCard } from "@/components/mission/rest-day-card";
 import { MissionPreparing } from "@/components/mission/mission-preparing";
 import { MissionView } from "@/components/mission/mission-view";
+import { PathMission, loadPathRows } from "@/components/mission/path-mission";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import { formatLongDate } from "@/lib/domain/dates";
@@ -27,6 +27,14 @@ export default async function MissionPage() {
   const mission = await repo.getMission(today);
   const guestTrial = await repo.getGuestTrial();
   const requests = await repo.listMissionRequests();
+  // Languages on the beginner path work on their unit; with only those today, there is nothing to write.
+  const pathRows = await loadPathRows(repo, goalsForDate(preferences.goals, today));
+  const pathOnly = pathRows.length > 0 && pathRows.length === goalsForDate(preferences.goals, today).length;
+  const pathBlock = pathRows.length > 0 && (
+    <div className="mb-6">
+      <PathMission rows={pathRows} primary={pathOnly} />
+    </div>
+  );
   const trialBanner = guestTrial && (
     <div className="mb-6">
       <GuestTrialBanner trial={guestTrial} startedToday={mission !== null} />
@@ -36,12 +44,20 @@ export default async function MissionPage() {
   if (!mission && !repo.isDemo) {
     // A rest day has no mission to prepare (the server would answer "rest-day" anyway).
     const restDay = goalsForDate(preferences.goals, today).length === 0;
+    const blocked = restDay || pathOnly || (guestTrial && !guestTrial.canStartToday);
+    // The contents to choose from; when they cannot be read, the mission is prepared without asking.
+    const proposals = blocked
+      ? []
+      : await repo.listContentChoices().catch((error: unknown) => {
+          console.warn("mission: no content choices:", error);
+          return [];
+        });
     return (
       <>
         <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour" />
         {trialBanner}
-        {restDay ? <RestDayCard homeLink /> : guestTrial && !guestTrial.canStartToday ? <TrialOverCard /> : <MissionPreparing />}
-        {restDay && <NextTopicCard today={today} requests={requests} />}
+        {pathBlock}
+        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing proposals={proposals} />}
       </>
     );
   }
@@ -68,7 +84,7 @@ export default async function MissionPage() {
   // The domains asked for today: a session whose content has none of them says so.
   const requestedTopics: Partial<Record<Language, Topic>> = {};
   for (const request of requests) if (request.date === today) requestedTopics[request.language] = request.topic;
-  return (
+  const header = (
     <>
       <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour">
         {budget.plannedMinutes} minutes, {mission.sessions.length} langue{mission.sessions.length > 1 ? "s" : ""}.
@@ -87,16 +103,17 @@ export default async function MissionPage() {
         )}
       </PageHeader>
       {trialBanner}
-      <MissionView
-        mission={mission}
-        progress={await repo.getMissionProgress(mission)}
-        persist={!repo.isDemo}
-        canReviewWriting={repo.canReviewWriting}
-        requestedTopics={requestedTopics}
-      />
-      <div className="mt-12">
-        <NextTopicCard today={today} requests={requests} />
-      </div>
+      {pathBlock}
     </>
+  );
+  return (
+    <MissionView
+      mission={mission}
+      progress={await repo.getMissionProgress(mission)}
+      persist={!repo.isDemo}
+      canReviewWriting={repo.canReviewWriting}
+      requestedTopics={requestedTopics}
+      header={header}
+    />
   );
 }

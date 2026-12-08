@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useState } from "react";
-import { completePlacementTest } from "@/app/actions/placement";
+import { Fragment, type ReactNode, useState } from "react";
+import { completePlacementTest, declareBeginner } from "@/app/actions/placement";
 import { ArrowRightIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, Eyebrow, LanguageTag } from "@/components/ui/primitives";
 import { ALPHABET_SCRIPT_NAMES } from "@/lib/domain/alphabet";
-import { PLACEMENT_CONFIDENCE_LABELS } from "@/lib/domain/labels";
-import { languageInfo } from "@/lib/domain/languages";
+import { CEFR_LEVEL_LABELS, PLACEMENT_CONFIDENCE_LABELS } from "@/lib/domain/labels";
+import { languageInfo, nameWithArticle } from "@/lib/domain/languages";
 import { nextPlacementStep, pickPlacementItem, shufflePlacementItems } from "@/lib/domain/placement";
 import type { AlphabetScript } from "@/lib/schemas/alphabet";
 import { CEFR_LEVELS, type CefrLevel, type Language } from "@/lib/schemas/common";
@@ -20,7 +20,7 @@ import {
   type PlacementItem,
 } from "@/lib/schemas/placement";
 
-type Phase = "intro" | "questions" | "result";
+type Phase = "intro" | "questions" | "result" | "next";
 
 /** The prompt of a grammar or vocabulary question, its gap drawn as a visible blank. */
 function Prompt({ text }: { text: string }) {
@@ -56,6 +56,8 @@ export function PlacementTest({
   persist,
   alphabet,
   assessmentAvailable = false,
+  beginnerUnit,
+  nextLanguage,
 }: {
   language: Language;
   /** The questions of the language; shuffled once per test, the engine picks which to ask. */
@@ -67,6 +69,10 @@ export function PlacementTest({
   alphabet?: { script: AlphabetScript };
   /** A full assessment (a dossier per skill) can be taken for this language: the result proposes it. */
   assessmentAvailable?: boolean;
+  /** The unit the beginner path resumes at, for a learner who keeps A1 (none once the path is done). */
+  beginnerUnit?: { id: string; number: number; title: string; started: boolean };
+  /** Another language of the learner with no test yet: the next step after saving is to test it. */
+  nextLanguage?: Language;
 }) {
   const router = useRouter();
   const info = languageInfo(language);
@@ -75,14 +81,19 @@ export function PlacementTest({
   const [order, setOrder] = useState<PlacementItem[]>(items);
   const [answers, setAnswers] = useState<PlacementAnswer[]>([]);
   const [chosen, setChosen] = useState<CefrLevel | null>(null);
+  // The level the current test started at, frozen: saving refreshes the page, whose `startLevel` then
+  // becomes the saved level, and the answers given must still be replayed from where they began.
+  const [testStart, setTestStart] = useState<CefrLevel>(startLevel);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The level just saved (by the test, or « jamais appris »): what the "next" phase shows.
+  const [savedLevel, setSavedLevel] = useState<CefrLevel>(startLevel);
 
   const responses = answers.flatMap((a) => {
     const item = items.find((i) => i.id === a.itemId);
     return item ? [{ level: item.level, correct: a.choice === item.answer }] : [];
   });
-  const step = phase === "intro" ? null : nextPlacementStep(startLevel, responses);
+  const step = phase === "intro" ? null : nextPlacementStep(testStart, responses);
   const current =
     step?.kind === "ask" ? pickPlacementItem(order, step.level, new Set(answers.map((a) => a.itemId))) : null;
   const result = step?.kind === "done" ? step : null;
@@ -91,13 +102,14 @@ export function PlacementTest({
     if (!current) return;
     const next = [...answers, { itemId: current.id, choice }];
     setAnswers(next);
-    if (nextPlacementStep(startLevel, [...responses, { level: current.level, correct: choice === current.answer }]).kind === "done") {
+    if (nextPlacementStep(testStart, [...responses, { level: current.level, correct: choice === current.answer }]).kind === "done") {
       setPhase("result");
     }
   }
 
   function start() {
     setOrder(shufflePlacementItems(items));
+    setTestStart(startLevel);
     setPhase("questions");
   }
 
@@ -109,14 +121,14 @@ export function PlacementTest({
     setPhase("intro");
   }
 
-  /** Saves the level, then goes to the level list, or on to the full assessment. */
+  /** Saves the level, then shows what comes next, or goes on to the full assessment. */
   async function save(next: "levels" | "assessment" = "levels") {
     if (!result) return;
     setSaving(true);
     setError(null);
     const outcome = await completePlacementTest({
       language,
-      startLevel,
+      startLevel: testStart,
       answers,
       chosenLevel: chosen ?? result.estimate,
     });
@@ -125,8 +137,31 @@ export function PlacementTest({
       setSaving(false);
       return;
     }
-    // Stay on "saving" while the list loads.
-    router.push(next === "assessment" ? `/niveau/${language}/bilan` : "/niveau");
+    if (next === "assessment") {
+      // Stay on "saving" while the assessment loads.
+      router.push(`/niveau/${language}/bilan`);
+      router.refresh();
+      return;
+    }
+    setSaving(false);
+    setSavedLevel(chosen ?? result.estimate);
+    setPhase("next");
+    router.refresh(); // the level is now saved: the pages behind (home, level list) read it again
+  }
+
+  /** « Je n’ai jamais appris cette langue »: A1 and no test, then what comes next. */
+  async function neverLearned() {
+    setSaving(true);
+    setError(null);
+    const outcome = await declareBeginner({ language });
+    if (!outcome.ok) {
+      setError(outcome.error);
+      setSaving(false);
+      return;
+    }
+    setSaving(false);
+    setSavedLevel("A1");
+    setPhase("next");
     router.refresh();
   }
 
@@ -156,6 +191,26 @@ export function PlacementTest({
             fausse, mais elle donne une estimation plus juste qu’un coup de chance.
           </p>
         </Card>
+        {persist && (
+          <Card className="mt-4 bg-surface-sunk">
+            <p className="text-[15px] leading-relaxed text-ink-soft">
+              Tu n’as jamais appris {nameWithArticle(language)} ? Inutile de passer le test : on commence au niveau A1.
+            </p>
+            <button
+              type="button"
+              onClick={neverLearned}
+              disabled={saving}
+              className="mt-3 flex min-h-11 w-full items-center justify-center rounded-2xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink hover:border-ink-soft disabled:opacity-60"
+            >
+              Je n’ai jamais appris {nameWithArticle(language)}
+            </button>
+            {error && (
+              <p role="alert" className="mt-3 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
+                {error}
+              </p>
+            )}
+          </Card>
+        )}
         {alphabet && (
           <p className="mt-4 text-sm leading-relaxed text-ink-soft">
             Tu ne lis pas encore {ALPHABET_SCRIPT_NAMES[alphabet.script]} ?{" "}
@@ -187,6 +242,19 @@ export function PlacementTest({
     );
   }
 
+  if (phase === "next") {
+    return (
+      <PlacementNextStep
+        header={header}
+        language={language}
+        level={savedLevel}
+        alphabet={alphabet}
+        beginnerUnit={beginnerUnit}
+        nextLanguage={nextLanguage}
+      />
+    );
+  }
+
   if (phase === "result" && result) {
     const level = chosen ?? result.estimate;
     const confidence = PLACEMENT_CONFIDENCE_LABELS[result.confidence];
@@ -196,7 +264,7 @@ export function PlacementTest({
         <Card>
           <Eyebrow>Niveau estimé</Eyebrow>
           <p className={`mt-2 font-serif text-6xl font-semibold ${languageStyle(language).text}`}>{result.estimate}</p>
-          <p className="mt-3 font-semibold">Confiance {confidence.title}</p>
+          <p className="mt-3 font-semibold">{CEFR_LEVEL_LABELS[result.estimate]}</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">{confidence.hint}</p>
         </Card>
         <Card className="mt-4">
@@ -215,11 +283,12 @@ export function PlacementTest({
             </select>
           </label>
           <p className="mt-2 text-xs text-muted">
-            Niveau déclaré actuellement : {startLevel}. Tu peux garder l’estimation ou choisir un autre niveau.
+            Niveau déclaré actuellement : {testStart}. Tu peux garder l’estimation ou choisir un autre niveau.
           </p>
         </Card>
         <div className="mt-6 space-y-3">
-          {persist && assessmentAvailable ? (
+          {/* A pure beginner is not sent to a 20-minute assessment of the four skills. */}
+          {persist && assessmentAvailable && level !== "A1" ? (
             <>
               <p className="text-sm leading-relaxed text-ink-soft">
                 Pour aller plus loin, le bilan complet mesure chaque compétence (lire, écouter, écrire, parler) : compte 20 à 25
@@ -344,6 +413,77 @@ export function PlacementTest({
           Je ne sais pas
           <ArrowRightIcon width={14} height={14} />
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** Where the learner goes once the level is saved: the next language to test, else the first step at that level. */
+function PlacementNextStep({
+  header,
+  language,
+  level,
+  alphabet,
+  beginnerUnit,
+  nextLanguage,
+}: {
+  header: ReactNode;
+  language: Language;
+  level: CefrLevel;
+  alphabet?: { script: AlphabetScript };
+  beginnerUnit?: { id: string; number: number; title: string; started: boolean };
+  nextLanguage?: Language;
+}) {
+  const step =
+    level === "A1" && alphabet
+      ? {
+          text: `Le ${languageInfo(language).nameFr.toLowerCase()} s’écrit avec ${ALPHABET_SCRIPT_NAMES[alphabet.script]} : tu commences par apprendre à le lire, quelques minutes par jour. Ensuite, le parcours débutant prend le relais, unité par unité.`,
+          label: `Apprendre à lire ${ALPHABET_SCRIPT_NAMES[alphabet.script]}`,
+          href: `/alphabet?langue=${language}`,
+        }
+      : level === "A1" && beginnerUnit
+        ? {
+            text: `Ton parcours débutant ${beginnerUnit.started ? "reprend" : "commence"} à l’unité ${beginnerUnit.number} : ${beginnerUnit.title}. Une unité par jour, c’est ta mission.`,
+            label: `${beginnerUnit.started ? "Continuer" : "Commencer"} l’unité ${beginnerUnit.number}`,
+            href: `/parcours/${language}/${beginnerUnit.id}`,
+          }
+        : {
+            text: "Ta mission du jour est réglée sur ce niveau : des contenus et des exercices à ta mesure.",
+            label: "Voir ma mission du jour",
+            href: "/",
+          };
+  const primary = nextLanguage
+    ? { label: `Tester mon ${languageInfo(nextLanguage).nameFr.toLowerCase()}`, href: `/niveau/${nextLanguage}` }
+    : step;
+  const secondary = nextLanguage ? { label: `Plus tard : ${step.label.charAt(0).toLowerCase()}${step.label.slice(1)}`, href: step.href } : { label: "Voir mes niveaux", href: "/niveau" };
+  return (
+    <div>
+      {header}
+      <Card>
+        <Eyebrow>Niveau enregistré</Eyebrow>
+        <p className={`mt-2 font-serif text-6xl font-semibold ${languageStyle(language).text}`}>{level}</p>
+        <h2 className="mt-5 font-serif text-2xl font-semibold">Et maintenant ?</h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{step.text}</p>
+        {nextLanguage && (
+          <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">
+            Avant ça, il reste à régler ton niveau en {languageInfo(nextLanguage).nameFr.toLowerCase()}.
+          </p>
+        )}
+      </Card>
+      <div className="mt-6 space-y-3">
+        <Link
+          href={primary.href}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
+        >
+          {primary.label}
+          <ArrowRightIcon width={16} height={16} />
+        </Link>
+        <Link
+          href={secondary.href}
+          className="flex min-h-11 items-center justify-center text-sm font-medium text-muted hover:text-ink"
+        >
+          {secondary.label}
+        </Link>
       </div>
     </div>
   );

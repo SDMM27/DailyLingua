@@ -6,13 +6,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { prepareTodayMission } from "@/app/actions/mission";
 import { TrialOverCard } from "@/components/auth/trial-over-card";
 import { RestDayCard } from "@/components/mission/rest-day-card";
-import { Card, Eyebrow } from "@/components/ui/primitives";
+import { ContentChoice } from "@/components/mission/content-choice";
+import type { ContentProposal } from "@/lib/generation/generate-mission";
+import type { Language } from "@/lib/schemas/common";
+import { Card, Eyebrow, Spinner } from "@/components/ui/primitives";
 
 /** Another request is writing the mission: ask again after this delay, at most this many times. */
 const POLL_DELAY_MS = 4000;
 const MAX_POLLS = 15;
 
 type State =
+  | { kind: "choosing" }
   | { kind: "working" }
   | { kind: "failed"; message: string }
   | { kind: "no-content" }
@@ -23,19 +27,23 @@ const BUTTON =
   "mt-4 inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-sm font-semibold text-paper";
 
 /**
- * Shown instead of the mission while there is none: asks the server to write it (the call can
- * take several seconds), then reloads the page. The server is idempotent, so asking again is safe.
+ * Shown instead of the mission while there is none. With contents to choose from, the learner picks
+ * one per language first; otherwise the server is asked right away. Writing the mission can take
+ * several seconds, then the page reloads. The server is idempotent, so asking again is safe.
  */
-export function MissionPreparing() {
+export function MissionPreparing({ proposals = [] }: { proposals?: ContentProposal[] }) {
   const router = useRouter();
-  const [state, setState] = useState<State>({ kind: "working" });
+  const choosing = proposals.length > 0;
+  const [state, setState] = useState<State>({ kind: choosing ? "choosing" : "working" });
   const started = useRef(false);
   const cancelled = useRef(false);
+  // Kept for « Réessayer », so a retry writes the mission on the same contents.
+  const choices = useRef<Partial<Record<Language, string>> | undefined>(undefined);
 
   const run = useCallback(async () => {
     setState({ kind: "working" });
     for (let poll = 0; poll <= MAX_POLLS; poll++) {
-      const result = await prepareTodayMission({});
+      const result = await prepareTodayMission(choices.current ? { choices: choices.current } : {});
       if (cancelled.current) return;
       if (!result.ok) return setState({ kind: "failed", message: result.error });
       switch (result.data.status) {
@@ -60,17 +68,29 @@ export function MissionPreparing() {
 
   useEffect(() => {
     cancelled.current = false;
-    // Effects run twice in development (StrictMode): ask the server only once.
-    if (!started.current) {
+    // Effects run twice in development (StrictMode): ask the server only once. When the learner
+    // chooses first, the server is asked from the button instead.
+    if (!started.current && !choosing) {
       started.current = true;
       void run();
     }
     return () => {
       cancelled.current = true;
     };
-  }, [run]);
+  }, [run, choosing]);
 
   if (state.kind === "signup-required") return <TrialOverCard />;
+  if (state.kind === "choosing") {
+    return (
+      <ContentChoice
+        proposals={proposals}
+        onPrepare={(picked) => {
+          choices.current = picked;
+          void run();
+        }}
+      />
+    );
+  }
   if (state.kind === "rest-day") return <RestDayCard homeLink />;
 
   return (
@@ -79,7 +99,10 @@ export function MissionPreparing() {
       <div role="status" aria-live="polite">
         {state.kind === "working" && (
           <>
-            <p className="mt-2 font-serif text-lg">Préparation de ta mission…</p>
+            <p className="mt-2 flex items-center gap-3 font-serif text-lg">
+              <Spinner className="text-ink-soft" />
+              Préparation de ta mission…
+            </p>
             <p className="mt-2 text-sm text-ink-soft">
               On choisit un contenu récent dans chacune de tes langues et on rédige les exercices. Ça prend
               quelques secondes.

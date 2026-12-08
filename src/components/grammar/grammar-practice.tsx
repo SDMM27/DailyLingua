@@ -3,7 +3,8 @@
 import { Fragment, useState } from "react";
 import { deleteGrammarCard, recordGrammarPractice } from "@/app/actions/grammar";
 import { languageStyle } from "@/components/ui/language-style";
-import { Card, Eyebrow, ProgressBar } from "@/components/ui/primitives";
+import { StickyAction } from "@/components/ui/sticky-action";
+import { Card, Eyebrow, ProgressBar, Spinner } from "@/components/ui/primitives";
 import { exerciseCorrection, GRAMMAR_PASS_RATIO, isExerciseAnswerCorrect, type GrammarPracticeOutcome } from "@/lib/domain/grammar";
 import { languageInfo } from "@/lib/domain/languages";
 import { relativeDueLabel } from "@/lib/domain/spaced-repetition";
@@ -174,6 +175,7 @@ export function GrammarPractice({
           {finish.correct} / {finish.total}
         </p>
         <div aria-live="polite" className="mt-3 text-[15px] leading-relaxed text-ink-soft">
+          {saving && <Spinner className="mr-2" />}
           {saving ? "Enregistrement…" : message}
           {finish.error && (
             <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
@@ -293,7 +295,7 @@ export function GrammarPractice({
           )}
         </div>
 
-        <div className="mt-5">
+        <StickyAction reveal={checked === null ? undefined : index}>
           {checked === null ? (
             <button
               type="submit"
@@ -311,7 +313,7 @@ export function GrammarPractice({
               {isLast ? "Voir mon score" : "Suivant"}
             </button>
           )}
-        </div>
+        </StickyAction>
       </form>
       {removeLink}
     </Card>

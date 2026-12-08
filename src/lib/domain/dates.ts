@@ -25,6 +25,17 @@ export function toDateKey(instant: Date, timeZone: string = DEFAULT_TIME_ZONE): 
   }).format(instant);
 }
 
+/** Part of the day, for a greeting that fits the hour: morning 4–12 h, afternoon 12–18 h, evening otherwise. */
+export type DayPart = "morning" | "afternoon" | "evening";
+
+/** Part of the day of `instant` as seen in `timeZone`. */
+export function dayPart(instant: Date, timeZone: string = DEFAULT_TIME_ZONE): DayPart {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(instant));
+  if (hour >= 4 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 18) return "afternoon";
+  return "evening";
+}
+
 function keyToUtcMs(key: DateKey): number {
   const [y, m, d] = key.split("-").map(Number);
   return Date.UTC(y, m - 1, d);

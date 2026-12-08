@@ -1,4 +1,4 @@
-import { Fragment, Suspense, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
@@ -7,15 +7,16 @@ import { GrammarPreview } from "@/components/dashboard/grammar-preview";
 import { AssessmentInviteCard } from "@/components/assessment/assessment-invite-card";
 import { InstallBanner } from "@/components/install/install-banner";
 import { MissionSummaryCard } from "@/components/dashboard/mission-summary-card";
-import { NextTopicCard } from "@/components/mission/next-topic-card";
+import { MissionProgressRail } from "@/components/mission/mission-progress-rail";
 import { RestDayCard } from "@/components/mission/rest-day-card";
 import { ReviewPreview } from "@/components/dashboard/review-preview";
 import { WeekCard } from "@/components/dashboard/week-card";
+import { PathMission, loadPathRows } from "@/components/mission/path-mission";
 import { languageStyle } from "@/components/ui/language-style";
-import { ArrowRightIcon, HistoryIcon, PenIcon, SlidersIcon } from "@/components/icons";
+import { ArrowRightIcon, CheckIcon, HistoryIcon, PenIcon, SlidersIcon } from "@/components/icons";
 import { Card, DemoNotice, Eyebrow } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
-import { addDays, diffInDays, formatLongDate, toDateKey } from "@/lib/domain/dates";
+import { addDays, dayPart, diffInDays, formatLongDate, toDateKey } from "@/lib/domain/dates";
 import { languageInfo } from "@/lib/domain/languages";
 import { alphabetLanguages } from "@/lib/alphabets";
 import { readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy";
@@ -30,11 +31,14 @@ import { goalsForDate } from "@/lib/domain/schedule";
 import { computeStreak, recentDays } from "@/lib/domain/stats";
 import { completedMinutes } from "@/lib/domain/time-budget";
 
+const FRENCH_GREETINGS = { morning: "Bonjour", afternoon: "Bonjour", evening: "Bonsoir" } as const;
+
 export default async function DashboardPage() {
   await connection(); // depends on today's date
   const repo = await getRepository();
   const preferences = await requirePreferences();
   const today = await getToday();
+  const greetingPart = dayPart(new Date(), preferences.timeZone);
   const [mission, history, studyDates, vocabulary, vocabularyLists, correctionCards, grammarCards, alphabetCards, placements, guestTrial] = await Promise.all([
     repo.getMission(today),
     repo.getHistory(),
@@ -47,6 +51,10 @@ export default async function DashboardPage() {
     repo.listPlacementTests(),
     repo.getGuestTrial(),
   ]);
+  // Beginner path: a language at A1 with an unfinished unit works on that unit as its part of the
+  // day's mission. With only such languages today, the path is the whole mission.
+  const pathRows = await loadPathRows(repo, goalsForDate(preferences.goals, today));
+  const pathOnly = pathRows.length > 0 && pathRows.length === goalsForDate(preferences.goals, today).length;
   const unassessed = !repo.isDemo && preferences.goals.some((g) => !placements.some((p) => p.language === g.language));
   // Invitation to the full assessment: the first language that has a dossier to offer and a reason to. The
   // assessments are only read when some language has a dossier (and never in the demo nor for a guest).
@@ -55,7 +63,8 @@ export default async function DashboardPage() {
     preferences.goals.filter((g) => visibleDossiers(g.language, g.level, assessmentPolicy).length > 0).map((g) => g.language),
   );
   const assessments = withDossier.size > 0 && !repo.isDemo && !guestTrial ? await repo.listAssessments() : [];
-  const assessmentInviteFor = preferences.goals.flatMap((g) => {
+  // Not for a pure beginner (A1): 20 minutes on four skills they cannot use yet.
+  const assessmentInviteFor = preferences.goals.filter((g) => g.level !== "A1").flatMap((g) => {
     const lastGraded = assessments.find((a) => a.language === g.language && a.status === "graded" && a.gradedAt);
     const kind = assessmentInvite({
       hasCompletedPlacement: placements.some((p) => p.language === g.language && p.status === "completed"),
@@ -87,7 +96,9 @@ export default async function DashboardPage() {
   const alphabetPreviews = goalStages.flatMap(({ goal, alphabet, cardsOfLanguage, stage }) => {
     if (!alphabet) return [];
     const due = dueItems(cardsOfLanguage, today).filter((c) => alphabet.groups.some((g) => g.id === c.groupId));
-    const invite = pathInvites(stage, "alphabet");
+    // Already the day's mission for this language: the rail only shows it for reviews due.
+    const isMission = pathRows.some((r) => r.language === goal.language && r.kind === "alphabet");
+    const invite = pathInvites(stage, "alphabet") && !isMission;
     return due.length > 0 || invite ? [{ language: goal.language, script: alphabet.script, dueCount: due.length }] : [];
   });
   // Grammar: shown when something is due, or when a language's stage invites to it.
@@ -143,21 +154,26 @@ export default async function DashboardPage() {
   ));
 
   return (
-    <div className="space-y-8">
+    // Desktop: the mission column, and a quieter rail for reviews, the week and the shortcuts
+    // (docs/refonte/maquettes/hybride/option-a.html). Phone: one column, the rail below.
+    <div data-wide className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-14">
+      <div className="min-w-0 space-y-8">
       <header>
         <Eyebrow className="mb-2">{formatLongDate(today)}</Eyebrow>
         <h1 className="font-serif text-[2.1rem] leading-[1.08] font-semibold tracking-tight sm:text-5xl">
           {preferences.goals.map(({ language }) => (
             <span key={language} lang={language} className={`block ${languageStyle(language).text}`}>
-              {languageInfo(language).greeting}.
+              {languageInfo(language).greetings[greetingPart]}.
             </span>
           ))}
         </h1>
+        {/* A beginner cannot read the greeting yet: it is translated, the first word learned. */}
+        {preferences.goals.some((g) => g.level === "A1") && (
+          <p className="mt-2 text-sm text-muted">« {FRENCH_GREETINGS[greetingPart]} »</p>
+        )}
       </header>
 
       <InstallBanner />
-
-      {guestTrial && <GuestTrialBanner trial={guestTrial} startedToday={mission !== null} />}
 
       {repo.isDemo && (
         <DemoNotice>
@@ -166,7 +182,9 @@ export default async function DashboardPage() {
         </DemoNotice>
       )}
 
-      {mission ? (
+      {pathOnly && !mission ? (
+        <PathMission rows={pathRows} primary />
+      ) : mission ? (
         <MissionSummaryCard
           mission={mission}
           doneMinutes={completedMinutes(mission, new Set(progress?.completedActivityIds))}
@@ -189,10 +207,11 @@ export default async function DashboardPage() {
         </Card>
       )}
 
-      {/* Streamed: the domains available per language are extra queries the page need not wait for. */}
-      <Suspense fallback={null}>
-        <NextTopicCard today={today} />
-      </Suspense>
+      {/* A beginner language next to content ones: its unit is its part of the mission. */}
+      {(!pathOnly || mission) && pathRows.length > 0 && <PathMission rows={pathRows} primary={false} />}
+
+      {/* After the mission, not above it: the day's work comes first, the account second. */}
+      {guestTrial && <GuestTrialBanner trial={guestTrial} startedToday={mission !== null} />}
 
       {unassessed && (
         <Link
@@ -209,14 +228,26 @@ export default async function DashboardPage() {
       )}
 
       {assessmentInviteFor && <AssessmentInviteCard {...assessmentInviteFor} today={today} />}
+      </div>
+
+      <aside aria-label="À côté de la mission" className="min-w-0 space-y-6 lg:border-l lg:border-line lg:pt-[4.5rem] lg:pl-10">
+      {mission && (
+        <div className="hidden lg:block">
+          <MissionProgressRail mission={mission} done={new Set(progress?.completedActivityIds)} />
+        </div>
+      )}
 
       {orderedModules}
 
-      <WeekCard days={recentDays(studyDates, today)} stats={stats} showStreak={preferences.showStreak} />
+      {/* Day one: a row of zeros says nothing yet; the week shows from the first day studied. */}
+      {stats.daysStudied > 0 && (
+        <WeekCard days={recentDays(studyDates, today)} stats={stats} showStreak={preferences.showStreak} />
+      )}
 
-      <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
         {[
           { href: "/historique" as const, label: "Historique", hint: `${history.length} missions`, icon: HistoryIcon },
+          { href: "/progres" as const, label: "Progrès", hint: "Semaine, parcours, badges", icon: CheckIcon },
           { href: "/productions" as const, label: "Productions", hint: "Mes textes corrigés", icon: PenIcon },
           { href: "/preferences" as const, label: "Préférences", hint: "Niveaux, temps, sujets", icon: SlidersIcon },
         ].map(({ href, label, hint, icon: Icon }, i, all) => (
@@ -225,7 +256,7 @@ export default async function DashboardPage() {
             href={href}
             className={`group flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4 transition-colors hover:bg-surface-sunk ${
               // An odd last tile spans the row on a phone instead of leaving a hole.
-              i === all.length - 1 && all.length % 2 === 1 ? "col-span-2 sm:col-span-1" : ""
+              i === all.length - 1 && all.length % 2 === 1 ? "col-span-2 sm:col-span-1 lg:col-span-1" : ""
             }`}
           >
             <Icon className="text-ink-soft" />
@@ -239,6 +270,7 @@ export default async function DashboardPage() {
           </Link>
         ))}
       </nav>
+      </aside>
     </div>
   );
 }

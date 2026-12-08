@@ -34,6 +34,15 @@ describe("demo repository listContents", () => {
     expect(videos.every((c) => c.type === "video")).toBe(true);
     expect(await repo.listContents(["it", "ru"], 50, { types: ["podcast"], topics: ["voyage"] })).toEqual([]);
   });
+
+  it("keeps only the requested levels, and treats an empty list as no filter", async () => {
+    const all = await repo.listContents(["it", "ru"], 50);
+    const b1 = await repo.listContents(["it", "ru"], 50, { levels: ["A2", "B1"] });
+    expect(b1.length).toBeGreaterThan(0);
+    expect(b1.length).toBeLessThan(all.length);
+    expect(b1.every((c) => c.difficulty === "A2" || c.difficulty === "B1")).toBe(true);
+    expect(await repo.listContents(["it", "ru"], 50, { levels: [] })).toHaveLength(all.length);
+  });
 });
 
 describe("demo repository assessments", () => {

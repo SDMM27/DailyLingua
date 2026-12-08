@@ -6,8 +6,9 @@ import { languageStyle } from "@/components/ui/language-style";
 import { Card, DemoNotice, PageHeader } from "@/components/ui/primitives";
 import { getRepository, requirePreferences } from "@/lib/data/repository";
 import { languageInfo } from "@/lib/domain/languages";
+import { wantedLevels } from "@/lib/domain/levels";
 import { topicLabel } from "@/lib/domain/labels";
-import type { ContentType, Language } from "@/lib/schemas/common";
+import type { CefrLevel, ContentType, Language } from "@/lib/schemas/common";
 import { TOPICS, topicSchema, type Topic } from "@/lib/schemas/preferences";
 
 export const metadata: Metadata = { title: "Lire, regarder, écouter" };
@@ -23,44 +24,67 @@ const TYPE_FILTERS = [
   { value: "podcast", label: "Écouter", type: "podcast" },
 ] as const satisfies readonly { value: string; label: string; type: ContentType }[];
 
+/** Query value of the level filter that shows every level; without it, only the learner's levels are shown. */
+const ALL_LEVELS = "tous";
+
+type ReadingFilters = { langue?: Language; type?: string; theme?: Topic; allLevels: boolean };
+
 /** `/lire` with the given filters; a missing filter is left out of the query string. */
-function readingHref(langue: Language | undefined, type: string | undefined, theme: Topic | undefined): string {
+function readingHref({ langue, type, theme, allLevels }: ReadingFilters): string {
   const params = new URLSearchParams();
   if (langue) params.set("langue", langue);
   if (type) params.set("type", type);
   if (theme) params.set("theme", theme);
+  if (allLevels) params.set("niveau", ALL_LEVELS);
   const query = params.toString();
   return query ? `/lire?${query}` : "/lire";
+}
+
+/** « A1 à A2 » for a run of levels, or the single level. */
+function levelRange(levels: CefrLevel[]): string {
+  return levels.length > 1 ? `${levels[0]} à ${levels[levels.length - 1]}` : (levels[0] ?? "");
 }
 
 export default async function ReadingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ langue?: string; type?: string; theme?: string }>;
+  searchParams: Promise<{ langue?: string; type?: string; theme?: string; niveau?: string }>;
 }) {
   await connection();
   const preferences = await requirePreferences();
   const repository = await getRepository();
   const languages = preferences.goals.map((g) => g.language);
-  const { langue, type, theme } = await searchParams;
+  const { langue, type, theme, niveau } = await searchParams;
   const selected = languages.find((l) => l === langue);
   const selectedType = TYPE_FILTERS.find((f) => f.value === type);
   const parsedTheme = topicSchema.safeParse(theme);
   const selectedTheme = parsedTheme.success ? parsedTheme.data : undefined;
+  const allLevels = niveau === ALL_LEVELS;
+  const filters: ReadingFilters = { langue: selected, type: selectedType?.value, theme: selectedTheme, allLevels };
+  // By default each language shows the levels its missions draw from: the learner's level and its neighbours.
+  const shown = selected ? preferences.goals.filter((g) => g.language === selected) : preferences.goals;
+  const levelsByLanguage = shown.map((goal) => ({
+    language: goal.language,
+    levels: wantedLevels(goal.level, preferences.difficulty),
+  }));
   // The learner's own domains first (in the order of TOPICS), then the others.
   const chosen = new Set(preferences.goals.flatMap((g) => g.topics));
   const topicChips = [...TOPICS.filter((t) => chosen.has(t)), ...TOPICS.filter((t) => !chosen.has(t))];
 
-  const items = await repository.listContents(
-    selected ? [selected] : languages,
-    selected ? PER_LANGUAGE_ONE : PER_LANGUAGE_ALL,
-    selectedType || selectedTheme
-      ? {
-          ...(selectedType && { types: [selectedType.type] }),
-          ...(selectedTheme && { topics: [selectedTheme] }),
-        }
-      : undefined,
-  );
+  const perLanguage = selected ? PER_LANGUAGE_ONE : PER_LANGUAGE_ALL;
+  const options = {
+    ...(selectedType && { types: [selectedType.type] }),
+    ...(selectedTheme && { topics: [selectedTheme] }),
+  };
+  const items = allLevels
+    ? await repository.listContents(selected ? [selected] : languages, perLanguage, options)
+    : (
+        await Promise.all(
+          levelsByLanguage.map(({ language, levels }) =>
+            repository.listContents([language], perLanguage, { ...options, levels }),
+          ),
+        )
+      ).flat();
   // Newest first across languages; undated items last.
   items.sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
   const now = new Date();
@@ -81,11 +105,11 @@ export default async function ReadingPage({
       {languages.length > 1 && (
         <nav aria-label="Filtrer par langue" className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <ul className="flex gap-2 sm:flex-wrap">
-            <FilterChip href={readingHref(undefined, selectedType?.value, selectedTheme)} active={!selected} label="Toutes" />
+            <FilterChip href={readingHref({ ...filters, langue: undefined })} active={!selected} label="Toutes" />
             {languages.map((language) => (
               <FilterChip
                 key={language}
-                href={readingHref(language, selectedType?.value, selectedTheme)}
+                href={readingHref({ ...filters, langue: language })}
                 active={selected === language}
                 label={languageInfo(language).nameFr}
                 language={language}
@@ -95,13 +119,27 @@ export default async function ReadingPage({
         </nav>
       )}
 
+      <nav aria-label="Filtrer par niveau" className="-mx-4 mb-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul className="flex gap-2 sm:flex-wrap">
+          <FilterChip href={readingHref({ ...filters, allLevels: false })} active={!allLevels} label="À mon niveau" />
+          <FilterChip href={readingHref({ ...filters, allLevels: true })} active={allLevels} label="Tous les niveaux" />
+        </ul>
+      </nav>
+      <p className="mb-4 text-xs text-muted">
+        {allLevels
+          ? "Tous les niveaux, du débutant au plus exigeant."
+          : levelsByLanguage
+              .map(({ language, levels }) => `${languageInfo(language).nameFr} ${levelRange(levels)}`)
+              .join(" · ")}
+      </p>
+
       <nav aria-label="Filtrer par type" className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <ul className="flex gap-2 sm:flex-wrap">
-          <FilterChip href={readingHref(selected, undefined, selectedTheme)} active={!selectedType} label="Tout" />
+          <FilterChip href={readingHref({ ...filters, type: undefined })} active={!selectedType} label="Tout" />
           {TYPE_FILTERS.map((filter) => (
             <FilterChip
               key={filter.value}
-              href={readingHref(selected, filter.value, selectedTheme)}
+              href={readingHref({ ...filters, type: filter.value })}
               active={selectedType?.value === filter.value}
               label={filter.label}
             />
@@ -111,11 +149,11 @@ export default async function ReadingPage({
 
       <nav aria-label="Filtrer par thème" className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <ul className="flex gap-2 sm:flex-wrap">
-          <FilterChip href={readingHref(selected, selectedType?.value, undefined)} active={!selectedTheme} label="Tous" />
+          <FilterChip href={readingHref({ ...filters, theme: undefined })} active={!selectedTheme} label="Tous" />
           {topicChips.map((topic) => (
             <FilterChip
               key={topic}
-              href={readingHref(selected, selectedType?.value, topic)}
+              href={readingHref({ ...filters, theme: topic })}
               active={selectedTheme === topic}
               label={topicLabel(topic)}
             />
@@ -125,7 +163,18 @@ export default async function ReadingPage({
 
       {items.length === 0 ? (
         <Card className="text-center">
-          {selectedType || selectedTheme ? (
+          {!allLevels && !selectedType && !selectedTheme ? (
+            <>
+              <p className="text-sm text-ink-soft">Pas encore de contenu à ton niveau ici.</p>
+              <p className="mt-1 text-xs text-muted">
+                Les sources faciles sont rares au début. Continue ta mission du jour, ou{" "}
+                <Link href={readingHref({ ...filters, allLevels: true })} className="underline underline-offset-2 hover:text-ink">
+                  regarde tous les niveaux
+                </Link>
+                .
+              </p>
+            </>
+          ) : selectedType || selectedTheme ? (
             <>
               <p className="text-sm text-ink-soft">
                 Rien{selectedType && ` à ${selectedType.label.toLowerCase()}`}
@@ -136,6 +185,13 @@ export default async function ReadingPage({
                   ? "Essaie un autre thème ou « Tous » : les contenus reçoivent leurs thèmes au fil des relevés."
                   : "Essaie une autre langue, ou « Tout » : toutes les langues n’ont pas encore de source de ce type."}
               </p>
+              {!allLevels && (
+                <p className="mt-2 text-xs">
+                  <Link href={readingHref({ ...filters, allLevels: true })} className="underline underline-offset-2 hover:text-ink">
+                    Voir tous les niveaux
+                  </Link>
+                </p>
+              )}
             </>
           ) : (
             <>

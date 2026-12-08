@@ -32,6 +32,14 @@ export default async function PreferencesPage() {
         <ArrowRightIcon width={16} height={16} className="text-muted" />
       </Link>
       <Link
+        href="/progres"
+        className="mb-6 flex items-center gap-3 rounded-3xl border border-line bg-surface px-5 py-4 transition-colors hover:bg-surface-sunk"
+      >
+        <CheckIcon className="text-ink-soft" />
+        <span className="flex-1 font-semibold">Progrès</span>
+        <ArrowRightIcon width={16} height={16} className="text-muted" />
+      </Link>
+      <Link
         href="/niveau"
         className="mb-6 flex items-center gap-3 rounded-3xl border border-line bg-surface px-5 py-4 transition-colors hover:bg-surface-sunk"
       >

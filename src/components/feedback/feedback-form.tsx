@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { sendFeedback } from "@/app/actions/feedback";
-import { Card } from "@/components/ui/primitives";
+import { Card, Spinner } from "@/components/ui/primitives";
 import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_CATEGORY_LABELS,
@@ -108,6 +108,7 @@ export function FeedbackForm({ persist, page }: { persist: boolean; page?: strin
         disabled={!canSend}
         className="w-full rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98] disabled:opacity-50"
       >
+        {pending && <Spinner className="mr-2" />}
         {pending ? "Envoi…" : "Envoyer"}
       </button>
     </form>

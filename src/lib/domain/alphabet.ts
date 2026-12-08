@@ -46,6 +46,44 @@ export function transliterate(alphabet: Alphabet, word: string): string {
   return context.tokens.map((_, index) => context.readAt(index)).join("");
 }
 
+/** Scripts whose sentences can be shown as a pronunciation (every letter is in the alphabet). */
+const PRONOUNCED_SCRIPTS = new Set<AlphabetScript>(["cyrillic", "hangul"]);
+const STRESS = "́";
+const LETTER_RUN = /[\p{L}\p{M}]+/gu;
+
+/**
+ * Russian « akanie », the one reduction a beginner must hear: an unstressed о reads « a »
+ * (молоко́ « malako »). Only when the stress is known (marked, ё, or a single vowel).
+ */
+function reduceRussian(word: string): string {
+  const chars = [...word.normalize("NFC")];
+  const vowels = chars.flatMap((c, i) => ("аеёиоуыэюя".includes(c.toLowerCase()) ? [i] : []));
+  const stressed = chars.findIndex((c, i) => chars[i + 1] === STRESS || c.toLowerCase() === "ё");
+  if (stressed < 0 && vowels.length !== 1) return word;
+  return chars
+    .map((c, i) => (i !== stressed && vowels.length > 1 && (c === "о" || c === "О") ? (c === "о" ? "а" : "А") : c))
+    .join("");
+}
+
+/**
+ * How a sentence sounds, in the Latin reading a French speaker can say (« Privét ! Ia Maksim »),
+ * word by word, capitals kept; null when the script is not one we transcribe or a letter is
+ * unknown (a kanji, a Latin word...).
+ */
+export function pronounce(alphabet: Alphabet, text: string): string | null {
+  if (!PRONOUNCED_SCRIPTS.has(alphabet.script)) return null;
+  const known = new Set(alphabet.letters.map((l) => l.lower));
+  let unknown = false;
+  const result = text.normalize("NFC").replace(LETTER_RUN, (word) => {
+    const spoken = alphabet.language === "ru" ? reduceRussian(word) : word;
+    if (wordLetters(alphabet, spoken).some((t) => /\p{L}/u.test(t.char) && !known.has(t.char))) unknown = true;
+    const reading = transliterate(alphabet, spoken);
+    const first = [...word][0];
+    return first !== first.toLowerCase() ? reading.charAt(0).toUpperCase() + reading.slice(1) : reading;
+  });
+  return unknown ? null : result;
+}
+
 /** A seeded pseudo-random generator in [0, 1) (mulberry32 over an FNV-1a hash of the seed). */
 export function seededRandom(seed: string): () => number {
   let hash = 2166136261;
@@ -251,15 +289,23 @@ export const ALPHABET_CHECK_PASS = 0.9;
 
 /**
  * The reading check: for every group, 2 of its words to read, all questions mixed. Every letter of
- * the alphabet may appear in a wrong answer (the learner is supposed to know them all). Same seed,
- * same check: the server rebuilds it to grade the answers.
+ * the alphabet may appear in a wrong answer (the learner is supposed to know them all). With
+ * `listening` (the device has a voice), the second word of each group is read then matched to
+ * what it sounds like, among other words heard: reading without any transcription. Same seed and
+ * mode, same check: the server rebuilds it to grade the answers.
  */
-export function buildAlphabetCheck(alphabet: Alphabet, seed: string): AlphabetExercise[] {
+export function buildAlphabetCheck(alphabet: Alphabet, seed: string, { listening = false } = {}): AlphabetExercise[] {
   const random = seededRandom(`${alphabet.language}:${seed}`);
+  const allWords = alphabet.groups.flatMap((g) => g.words.map((w) => w.word));
+  const examples = alphabet.letters.map((l) => l.example.word);
   const questions = alphabet.groups.flatMap((group) =>
     shuffled(group.words, random)
       .slice(0, ALPHABET_CHECK_WORDS_PER_GROUP)
-      .map((w) => readWord(alphabet, group, w.word, alphabet.letters, random)),
+      .map((w, i): AlphabetExercise => {
+        if (!listening || i !== 1) return readWord(alphabet, group, w.word, alphabet.letters, random);
+        const { options, answer } = listenWord(w.word, allWords, examples, random);
+        return { type: "hear-word", word: w.word, options, answer };
+      }),
   );
   return shuffled(questions, random);
 }

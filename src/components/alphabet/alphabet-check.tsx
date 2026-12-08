@@ -5,9 +5,11 @@ import { useState } from "react";
 import { recordAlphabetCheck } from "@/app/actions/alphabet";
 import { optionsInLanguage, Question } from "@/components/alphabet/alphabet-practice";
 import { languageStyle } from "@/components/ui/language-style";
+import { speakLocally, useHasLocalVoice } from "@/components/ui/listen-button";
 import { Card, Eyebrow, ProgressBar } from "@/components/ui/primitives";
 import { ALPHABET_CHECK_PASS, ALPHABET_SCRIPT_NAMES, gradeAlphabetCheck } from "@/lib/domain/alphabet";
 import { languageInfo } from "@/lib/domain/languages";
+import { stripStress } from "@/lib/domain/stress";
 import type { AlphabetExercise, AlphabetScript } from "@/lib/schemas/alphabet";
 import type { DateKey, Language } from "@/lib/schemas/common";
 
@@ -26,11 +28,13 @@ const BUTTON = "min-h-12 w-full rounded-2xl px-5 py-3.5 text-[15px] font-semibol
 
 /**
  * The reading check of an alphabet: one word to read at a time, no verdict until the end. The
- * answers go to the server (`persist`), which rebuilds the check from `day`, grades it and, on a
- * pass, marks every group as known.
+ * answers go to the server (`persist`), which rebuilds the check from `day` (and the mode), grades
+ * it and, on a pass, marks every group as known. With a voice on the device, the check is the one
+ * with listening questions, fixed when it starts.
  */
 export function AlphabetCheck({
-  exercises,
+  exercises: readingExercises,
+  listeningExercises,
   day,
   language,
   script,
@@ -38,6 +42,8 @@ export function AlphabetCheck({
   persist,
 }: {
   exercises: AlphabetExercise[];
+  /** The same day's check with listening questions, used when the device has a voice. */
+  listeningExercises: AlphabetExercise[];
   /** The day the check was drawn: the server rebuilds the same questions from it. */
   day: DateKey;
   language: Language;
@@ -46,7 +52,11 @@ export function AlphabetCheck({
   firstGroupId: string;
   persist: boolean;
 }) {
+  const hasVoice = useHasLocalVoice(language);
+  const [listening, setListening] = useState(false);
   const [phase, setPhase] = useState<Phase>("intro");
+  // Until it starts, the check shown is the one the device would get.
+  const exercises = (phase === "intro" ? hasVoice : listening) ? listeningExercises : readingExercises;
   const [index, setIndex] = useState(0);
   const [choices, setChoices] = useState<(number | null)[]>([]);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -67,10 +77,21 @@ export function AlphabetCheck({
       return;
     }
     setOutcome({ ...local, settled: false, error: null });
-    const result = await recordAlphabetCheck({ language, day, choices: next });
+    const result = await recordAlphabetCheck({
+      language,
+      day,
+      listening,
+      choices: next,
+    });
     setOutcome(
       result.ok
-        ? { correct: result.data.correct, total: result.data.total, passed: result.data.passed, settled: true, error: null }
+        ? {
+            correct: result.data.correct,
+            total: result.data.total,
+            passed: result.data.passed,
+            settled: true,
+            error: null,
+          }
         : { ...local, passed: false, settled: true, error: result.error },
     );
   }
@@ -88,10 +109,18 @@ export function AlphabetCheck({
         <Eyebrow>Test de lecture</Eyebrow>
         <h1 className="mt-2 font-serif text-2xl font-semibold">Tu lis déjà {scriptName} ?</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
-          {exercises.length} mots à lire, il en faut {Math.ceil(exercises.length * ALPHABET_CHECK_PASS)} justes pour passer
-          directement aux révisions.
+          {exercises.length} mots à lire
+          {hasVoice ? ", dont certains à reconnaître à l’oreille" : ""}, il en faut{" "}
+          {Math.ceil(exercises.length * ALPHABET_CHECK_PASS)} justes pour passer directement aux révisions.
         </p>
-        <button type="button" onClick={() => setPhase("questions")} className={`${BUTTON} mt-5 bg-ink text-paper`}>
+        <button
+          type="button"
+          onClick={() => {
+            setListening(hasVoice);
+            setPhase("questions");
+          }}
+          className={`${BUTTON} mt-5 bg-ink text-paper`}
+        >
           Commencer le test
         </button>
         <Link
@@ -159,20 +188,24 @@ export function AlphabetCheck({
       <div className="pt-5">
         <Question exercise={exercise} language={language} />
 
-        <div role="group" aria-label="Choisis la bonne réponse" className="mt-4 grid grid-cols-2 gap-2">
-          {exercise.options.map((option, i) => (
-            <button
-              key={`${index}-${option}`}
-              type="button"
-              onClick={() => answer(i)}
-              lang={inLanguage ? language : undefined}
-              dir={inLanguage ? languageInfo(language).dir : undefined}
-              className="min-h-14 rounded-2xl border border-line px-3 py-3 text-center font-serif text-xl hover:bg-surface-sunk"
-            >
-              {option}
-            </button>
-          ))}
-        </div>
+        {exercise.type === "hear-word" ? (
+          <HeardOptions key={index} options={exercise.options} language={language} onAnswer={answer} />
+        ) : (
+          <div role="group" aria-label="Choisis la bonne réponse" className="mt-4 grid grid-cols-2 gap-2">
+            {exercise.options.map((option, i) => (
+              <button
+                key={`${index}-${option}`}
+                type="button"
+                onClick={() => answer(i)}
+                lang={inLanguage ? language : undefined}
+                dir={inLanguage ? languageInfo(language).dir : undefined}
+                className="min-h-14 rounded-2xl border border-line px-3 py-3 text-center font-serif text-xl hover:bg-surface-sunk"
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        )}
         <button
           type="button"
           onClick={() => answer(null)}
@@ -182,5 +215,52 @@ export function AlphabetCheck({
         </button>
       </div>
     </Card>
+  );
+}
+
+/**
+ * Options that are heard, never shown: a tap says one and picks it, « Valider » answers with the
+ * last one picked (the learner may listen to all four first).
+ */
+function HeardOptions({
+  options,
+  language,
+  onAnswer,
+}: {
+  options: string[];
+  language: Language;
+  onAnswer: (choice: number) => void;
+}) {
+  const [picked, setPicked] = useState<number | null>(null);
+  return (
+    <>
+      <div role="radiogroup" aria-label="Écoute puis choisis le bon son" className="mt-4 grid grid-cols-2 gap-2">
+        {options.map((option, i) => (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={picked === i}
+            onClick={() => {
+              speakLocally(stripStress(option), language);
+              setPicked(i);
+            }}
+            className={`min-h-14 rounded-2xl border px-3 py-3 text-center text-[15px] font-semibold ${
+              picked === i ? "border-ink bg-surface-sunk" : "border-line hover:bg-surface-sunk"
+            }`}
+          >
+            <span aria-hidden="true">▶ </span>Son {i + 1}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        disabled={picked === null}
+        onClick={() => picked !== null && onAnswer(picked)}
+        className={`${BUTTON} mt-3 bg-ink text-paper disabled:opacity-40`}
+      >
+        Valider
+      </button>
+    </>
   );
 }

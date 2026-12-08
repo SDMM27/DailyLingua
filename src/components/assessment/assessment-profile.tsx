@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { applyAssessmentLevel } from "@/app/actions/assessment";
 import { StartAssessmentButton } from "@/components/assessment/start-assessment-button";
-import { Card, Eyebrow } from "@/components/ui/primitives";
+import { Card, Eyebrow, Spinner } from "@/components/ui/primitives";
 import type { PublicDossier } from "@/lib/assessment/public-dossier";
 import { ASSESSMENT_SKILLS, SKILL_DESCRIPTIONS, SKILL_NAMES, type AssessmentSkill } from "@/lib/assessment/skill-descriptions";
 import { receptionLevel } from "@/lib/domain/assessment";
@@ -151,6 +151,7 @@ export function AssessmentProfile({
               disabled={applying}
               className="inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-6 text-sm font-semibold text-paper disabled:opacity-60"
             >
+              {applying && <Spinner className="mr-2" />}
               {applying ? "Application…" : "Appliquer"}
             </button>
             <button

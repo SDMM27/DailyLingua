@@ -79,20 +79,35 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   await page.getByLabel("Mot de passe").fill(PASSWORD);
   await page.getByRole("button", { name: "Créer mon compte" }).click();
 
-  // First run: choose a language.
+  // First run: one question per screen (language, level, time). « Je me débrouille » keeps the mission on
+  // authentic content (a beginner would follow the unit path instead) and sends the learner to the level test.
   await expect(page).toHaveURL(/\/bienvenue$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Quelles langues");
-  await page.getByRole("button", { name: "Italien" }).click();
-  await page.getByRole("button", { name: "Commencer" }).click();
-  // Last onboarding step: the level test, which can be left for later.
-  await expect(page).toHaveURL(/\/niveau\?bienvenue=1$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Quelle langue veux-tu apprendre ?");
+  await page.getByRole("button", { name: /Italien/ }).click();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Où en es-tu en italien ?");
+  await page.getByRole("button", { name: /Je me débrouille/ }).click();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Combien de temps par jour ?");
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: "Terminer" }).click();
+  // Last onboarding step: the test intro, which can be left for later.
+  await expect(page).toHaveURL(/\/niveau\/it\?bienvenue=1$/);
+  await expect(page.getByRole("button", { name: "Je n’ai jamais appris l’italien" })).toBeVisible();
+  await page.getByRole("link", { name: "Passer le test" }).click();
+  await expect(page).toHaveURL(/\/niveau$/);
   await expect(page.getByText("Pas encore évalué")).toBeVisible();
-  await page.getByRole("link", { name: "Continuer vers ma mission" }).click();
+  // The one way on while the language is untested: records the skip, then opens the mission.
+  await page.getByRole("button", { name: "Plus tard, voir ma mission" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-  // Today's mission is prepared on first visit (template generator).
+  // Today's mission: the learner picks a content (the recommended one is selected), then the
+  // mission is written (template generator).
   await page.goto("/mission");
+  await expect(page.getByText("Recommandé").first()).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: "Préparer ma mission" }).click();
   await expect(page.getByText("Exercices simplifiés")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mission du jour");
   await expectNoHorizontalOverflow(page);

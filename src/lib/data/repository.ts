@@ -9,12 +9,14 @@ import { readContentLicensePolicy } from "@/lib/content/policy";
 import {
   assessmentGrader,
   prepareMission,
+  proposeMissionContents,
   replaceSession,
   reserveGuestMission,
   vocabularyTranslator,
   writingFeedbackReviewer,
 } from "@/lib/generation/server";
 import { addDays, toDateKey } from "@/lib/domain/dates";
+import type { ProgressFacts } from "@/lib/domain/progress";
 import type { GuestTrialStatus } from "@/lib/domain/guest-trial";
 import { dateKeySchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
 import type { MissionRequest } from "@/lib/schemas/mission-request";
@@ -66,8 +68,11 @@ import {
 } from "@/lib/schemas/vocabulary";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { RecordUnitStepInput, SubmitUnitTestInput, UnitProgress } from "@/lib/schemas/unit";
+import type { UnitTestGrade } from "@/lib/domain/units";
 import { UserFacingError } from "./errors";
 import { buildMockContents, buildMockSources } from "./mock/contents";
+import { buildMockProgressFacts } from "./mock/progress";
 import { buildMockHistory, buildMockStudyDates } from "./mock/history";
 import { buildMockMission } from "./mock/mission";
 import { MOCK_PREFERENCES } from "./mock/preferences";
@@ -77,6 +82,7 @@ import { buildMockCorrectionCards, buildMockProductions } from "./mock/productio
 import { buildMockVocabulary, buildMockVocabularyLists } from "./mock/vocabulary";
 import { createSupabaseRepository } from "./supabase-repository";
 import type { WritingFeedbackResult } from "@/lib/schemas/writing-feedback";
+import type { ContentProposal } from "@/lib/generation/generate-mission";
 
 /** Outcome of asking for today's mission; internal reasons never leave the server. */
 export interface PrepareMissionResult {
@@ -153,7 +159,12 @@ export interface DailyLinguaRepository {
    * Writes today's mission if it does not exist yet (idempotent; today is the user's, computed
    * server side). Can take several seconds: it calls the language model.
    */
-  prepareTodayMission(): Promise<PrepareMissionResult>;
+  prepareTodayMission(choices?: Partial<Record<Language, string>>): Promise<PrepareMissionResult>;
+  /**
+   * The contents the user can choose from for today's mission, per language (best first). Empty
+   * when there is nothing to choose: the mission is then prepared without asking.
+   */
+  listContentChoices(): Promise<ContentProposal[]>;
   /**
    * « Je n’ai pas accès »: remembers that the user cannot read the content of this session (it is
    * never proposed to them again, even when nothing can replace it) and swaps it for another
@@ -178,6 +189,12 @@ export interface DailyLinguaRepository {
   getHistory(): Promise<MissionHistoryEntry[]>;
   getStudyDates(): Promise<DateKey[]>;
   /**
+   * The raw facts behind the Progress page: activities completed, vocabulary reviews, words saved and
+   * written productions, each with its language and instant. Nothing is stored for the page; it is
+   * computed from these (`languageProgress`).
+   */
+  getProgressData(): Promise<ProgressFacts>;
+  /**
    * Written productions of past missions (today included), newest first, at most 300: those with
    * a saved text or a review. `body` is the reviewed text when there is a review, the draft otherwise.
    */
@@ -192,6 +209,16 @@ export interface DailyLinguaRepository {
   /** Grades a review; returns the card with its new review state. */
   reviewCorrectionCard(input: ReviewCorrectionInput): Promise<CorrectionCard>;
   deleteCorrectionCard(id: string): Promise<void>;
+
+  /** Progress in the units of the beginner path, one entry per unit started. */
+  listUnitProgress(): Promise<UnitProgress[]>;
+  /** Records a validated step of a unit (idempotent: the first validation instant is kept). */
+  recordUnitStep(input: RecordUnitStepInput): Promise<UnitProgress>;
+  /**
+   * Grades the test of a unit on the server and records the attempt; a pass adds the unit's new words to
+   * « Mes mots » (in a list named after the unit), skipping those the learner already has.
+   */
+  submitUnitTest(input: SubmitUnitTestInput): Promise<UnitTestOutcome>;
 
   /** Grammar points practised successfully, as review cards (due date order). */
   listGrammarCards(): Promise<GrammarCard[]>;
@@ -263,12 +290,12 @@ export interface DailyLinguaRepository {
    * Latest authentic contents of `languages` (at most `perLanguage` each, newest first), from the
    * active sources allowed by the licence policy. Broken links are left out. `types` keeps only
    * those content types (all of them when absent); `topics` keeps contents sharing at least one of
-   * those domains.
+   * those domains; `levels` keeps those CEFR levels.
    */
   listContents(
     languages: Language[],
     perLanguage: number,
-    options?: { types?: ContentType[]; topics?: Topic[] },
+    options?: { types?: ContentType[]; topics?: Topic[]; levels?: CefrLevel[] },
   ): Promise<ContentListItem[]>;
   /** Sources of the catalogue allowed by the licence policy, with their licence. */
   listSources(): Promise<SourceInfo[]>;
@@ -286,6 +313,8 @@ export interface DailyLinguaRepository {
    */
   setSourceAccess(sourceId: string, hasAccess: boolean): Promise<void>;
 }
+
+export type UnitTestOutcome = Extract<UnitTestGrade, { valid: true }> & { progress: UnitProgress; wordsAdded: number };
 
 export function createMockRepository(): DailyLinguaRepository {
   const today = () => toDateKey(new Date(), MOCK_PREFERENCES.timeZone);
@@ -340,6 +369,9 @@ export function createMockRepository(): DailyLinguaRepository {
     async prepareTodayMission() {
       return { status: "ready" }; // the demo always has its mission
     },
+    async listContentChoices() {
+      return [];
+    },
     replaceInaccessibleContent: readOnly,
     setActivityDone: readOnly,
     answerQuestion: readOnly,
@@ -352,6 +384,9 @@ export function createMockRepository(): DailyLinguaRepository {
     },
     async getStudyDates() {
       return z.array(dateKeySchema).parse(buildMockStudyDates(today()));
+    },
+    async getProgressData() {
+      return buildMockProgressFacts(today(), MOCK_PREFERENCES.timeZone);
     },
     async listProductions() {
       return z.array(productionEntrySchema).parse(buildMockProductions(today()));
@@ -366,6 +401,11 @@ export function createMockRepository(): DailyLinguaRepository {
       return z.array(grammarCardSchema).parse(buildMockGrammarCards(today()));
     },
     recordGrammarPractice: readOnly,
+    async listUnitProgress() {
+      return [];
+    },
+    recordUnitStep: readOnly,
+    submitUnitTest: readOnly,
     deleteGrammarCard: readOnly,
     async listAlphabetCards() {
       return z.array(alphabetCardSchema).parse(buildMockAlphabetCards(today()));
@@ -422,11 +462,13 @@ export function createMockRepository(): DailyLinguaRepository {
     async listContents(languages, perLanguage, options) {
       const types = options?.types;
       const topics = options?.topics?.length ? options.topics : undefined;
+      const levels = options?.levels?.length ? options.levels : undefined;
       const items = buildMockContents(new Date()).filter(
         (c) =>
           languages.includes(c.language) &&
           (!types || types.includes(c.type)) &&
-          (!topics || c.topics.some((t) => topics.includes(t))),
+          (!topics || c.topics.some((t) => topics.includes(t))) &&
+          (!levels || levels.includes(c.difficulty)),
       );
       const kept = languages.flatMap((l) => items.filter((c) => c.language === l).slice(0, perLanguage));
       return z.array(contentListItemSchema).parse(kept);
@@ -473,6 +515,7 @@ export const getRepository = cache(async (): Promise<DailyLinguaRepository> => {
     isGuest: data.user.is_anonymous === true,
     reserveGuestMission,
     prepareMission,
+    proposeContents: proposeMissionContents,
     replaceSession,
     reviewWriting: writingFeedbackReviewer(),
     gradeAssessment: assessmentGrader(),

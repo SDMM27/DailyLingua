@@ -13,7 +13,7 @@ import { GenerationError } from "./errors";
 import { productionTargetLength } from "./plan-activities";
 import { buildRanks } from "@/lib/domain/frequency";
 import { buildUserMessage } from "./prompt";
-import { buildSessionRequest, generateMission, planSession, type MissionStore, type PlannedSession } from "./generate-mission";
+import { buildSessionRequest, generateMission, planSession, proposeContents, type MissionStore, type PlannedSession } from "./generate-mission";
 import { createTemplateGenerator } from "./template-generator";
 
 const NOW = new Date("2026-10-13T12:00:00Z");
@@ -629,5 +629,95 @@ describe("buildSessionRequest production level", () => {
     expect(withProduction.productionLevel).toBe("C1");
     expect(withProduction.candidates).toEqual(plain.candidates);
     expect(withProduction.level).toBe("B1");
+  });
+});
+
+describe("content choice", () => {
+  const pools = {
+    it: [
+      content("it", 1, { sourceName: "ANSA" }),
+      content("it", 2, { sourceName: "ANSA" }),
+      content("it", 3, { type: "podcast", sourceName: "Il Post" }),
+      content("it", 4, { type: "video", sourceName: "Rai" }),
+    ],
+    es: [content("es", 1)],
+  };
+
+  it("proposes up to three varied contents per language worked today, the best first", async () => {
+    const { store, calls } = memoryStore({ pools });
+    const proposals = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW });
+    expect(proposals.map((p) => [p.language, p.options.map((o) => o.id)])).toEqual([
+      ["it", ["it-1", "it-3", "it-4"]],
+      ["es", ["es-1"]],
+    ]);
+    expect(proposals[0].options[0]).toEqual({
+      id: "it-1", type: "article", title: "Titre it 1", sourceName: "ANSA", difficulty: "B1", durationMinutes: 4,
+    });
+    // Reading only: nothing is claimed.
+    expect(calls.claims).toEqual([]);
+  });
+
+  it("proposes nothing without preferences", async () => {
+    const { store } = memoryStore({ prefs: null, pools });
+    expect(await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW })).toEqual([]);
+  });
+
+  it("builds the session on the content the learner picked", async () => {
+    const { store, calls } = memoryStore({ pools });
+    const generator = aiGenerator();
+    await generateMission({ userId: "u1", date: "2026-10-13", store, generator, now: () => NOW, choices: { it: "it-3" } });
+    expect(generator.requests[0].sessions[0].candidates.map((c) => c.id)).toEqual(["it-3"]);
+    expect(calls.completed[0].sessions[0].contentId).toBe("it-3");
+    // A language without a choice keeps the usual ranking.
+    expect(generator.requests[0].sessions[1].candidates.map((c) => c.id)).toEqual(["es-1"]);
+  });
+
+  it("ignores a pick that is no longer usable", async () => {
+    const { store } = memoryStore({ pools, used: ["it-3"] });
+    const generator = aiGenerator();
+    await generateMission({ userId: "u1", date: "2026-10-13", store, generator, now: () => NOW, choices: { it: "it-3" } });
+    expect(generator.requests[0].sessions[0].candidates.map((c) => c.id)).not.toContain("it-3");
+  });
+});
+
+describe("beginner path", () => {
+  const beginner: Preferences = {
+    ...preferences,
+    goals: [{ ...preferences.goals[0], level: "A1" }, preferences.goals[1]],
+  };
+  const pools = { it: [content("it", 1)], es: [content("es", 1)] };
+
+  it("leaves a language on the path out of the content mission", async () => {
+    const { store, calls } = memoryStore({ prefs: beginner, pools });
+    const generator = aiGenerator();
+    await generateMission({
+      userId: "u1", date: "2026-10-13", now: () => NOW, generator,
+      store: { ...store, listUnitProgress: async () => [] },
+    });
+    expect(generator.requests[0].sessions.map((s) => s.language)).toEqual(["es"]);
+    expect(calls.claims).toEqual([10]);
+    const proposals = await proposeContents({ userId: "u1", date: "2026-10-13", now: () => NOW, store: { ...store, listUnitProgress: async () => [] } });
+    expect(proposals.map((p) => p.language)).toEqual(["es"]);
+  });
+
+  it("writes nothing when every language of the day is on the path", async () => {
+    const onlyIt: Preferences = { ...beginner, goals: [beginner.goals[0]] };
+    const { store, calls } = memoryStore({ prefs: onlyIt, pools });
+    const outcome = await generateMission({
+      userId: "u1", date: "2026-10-13", now: () => NOW, generator: aiGenerator(),
+      store: { ...store, listUnitProgress: async () => [] },
+    });
+    expect(outcome).toEqual({ status: "rest-day" });
+    expect(calls.claims).toEqual([]);
+  });
+
+  it("gives every language a content when the path progress cannot be read", async () => {
+    const { store } = memoryStore({ prefs: beginner, pools });
+    const generator = aiGenerator();
+    await generateMission({
+      userId: "u1", date: "2026-10-13", now: () => NOW, generator,
+      store: { ...store, listUnitProgress: async () => { throw new Error("down"); } },
+    });
+    expect(generator.requests[0].sessions.map((s) => s.language)).toEqual(["it", "es"]);
   });
 });

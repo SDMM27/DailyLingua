@@ -109,3 +109,33 @@ export function DemoNotice({ children }: { children: ReactNode }) {
     </p>
   );
 }
+
+/** Spinning ring in the current text colour. Decorative: pair it with a visible or spoken label. */
+export function Spinner({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`inline-block size-[1em] shrink-0 animate-spin align-[-0.125em] ${className}`}
+    >
+      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeOpacity="0.2" strokeWidth="3" />
+      <path d="M21.5 12a9.5 9.5 0 0 0-9.5-9.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Route-level fallback: a centred spinner while a page loads. */
+export function PageLoading({ wide = false }: { wide?: boolean }) {
+  return (
+    <div
+      {...(wide ? { "data-wide": "" } : {})}
+      role="status"
+      aria-live="polite"
+      className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-muted"
+    >
+      <Spinner className="text-3xl text-ink-soft" />
+      <span className="text-sm">Chargement…</span>
+    </div>
+  );
+}
