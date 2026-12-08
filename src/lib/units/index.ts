@@ -22,9 +22,11 @@ import { ruA108Gouts } from "./ru/08-gouts";
 import { ruA109ChezMoi } from "./ru/09-chez-moi";
 import { ruA110WeekEnd } from "./ru/10-week-end";
 import { ruA111Bilan } from "./ru/11-bilan";
+import { zhA101Saluer } from "./zh/01-saluer";
+import { zhA102Cafe } from "./zh/02-cafe";
 
 /**
- * The beginner path units ported from the rewrite: the situation units (Russian ones come after the alphabet), then the bilan of each language. Each source is validated at load; an invalid one throws with
+ * The beginner path units ported from the rewrite: the situation units (Russian ones come after the alphabet, Chinese ones after the pinyin module), then the bilan of each language. Each source is validated at load; an invalid one throws with
  * its id, so a broken unit fails the build rather than a learner's session.
  */
 const SOURCES = [
@@ -50,6 +52,8 @@ const SOURCES = [
   ruA109ChezMoi,
   ruA110WeekEnd,
   ruA111Bilan,
+  zhA101Saluer,
+  zhA102Cafe,
 ];
 
 const PARSED = SOURCES.map((source) => {

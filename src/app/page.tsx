@@ -23,6 +23,8 @@ import { readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy
 import { readAssessmentDraftPolicy, visibleDossiers } from "@/lib/assessment/policy";
 import { assessmentInvite } from "@/lib/domain/assessment";
 import { isAlphabetComplete } from "@/lib/domain/alphabet";
+import { isPinyinComplete } from "@/lib/domain/pinyin";
+import { visiblePinyinCourse } from "@/lib/pinyin";
 import { LEARNING_PATHS, pathInvites, pathStage, type PathModule } from "@/lib/domain/learning-path";
 import { grammarLanguages } from "@/lib/grammar/courses";
 import { readGrammarDraftPolicy, visibleGrammarPoints } from "@/lib/grammar/policy";
@@ -90,7 +92,9 @@ export default async function DashboardPage() {
   const goalStages = preferences.goals.map((goal) => {
     const alphabet = alphabetLanguages().includes(goal.language) ? visibleAlphabet(goal.language, alphabetPolicy) : undefined;
     const cardsOfLanguage = alphabetCards.filter((c) => c.language === goal.language);
-    const learningScript = !!alphabet && !isAlphabetComplete(alphabet, cardsOfLanguage);
+    const pinyin = visiblePinyinCourse(goal.language, alphabetPolicy);
+    const learningScript =
+      (!!alphabet && !isAlphabetComplete(alphabet, cardsOfLanguage)) || (!!pinyin && !isPinyinComplete(pinyin, cardsOfLanguage));
     return { goal, alphabet, cardsOfLanguage, stage: pathStage(goal.level, { learningScript }) };
   });
   const alphabetPreviews = goalStages.flatMap(({ goal, alphabet, cardsOfLanguage, stage }) => {
