@@ -51,8 +51,8 @@ export const alphabetLetterSchema = z
     lower: grapheme,
     /** The name of the letter in the language, e.g. « бэ ». */
     name: text(20),
-    /** Letter-by-letter transliteration, unique within an alphabet. */
-    latin: text(4),
+    /** Latin reading a French speaker can pronounce (« tch », « ou »), unique within an alphabet. */
+    latin: text(6),
     /** Reading when the letter closes a syllable (hangul), when it differs from `latin`. */
     latinFinal: text(4).optional(),
     /** No sound at the start of a syllable, where the letter only holds the place of a consonant (hangul ㅇ). */
@@ -141,6 +141,8 @@ export type RecordAlphabetPracticeInput = z.infer<typeof recordAlphabetPracticeI
 export const recordAlphabetCheckInputSchema = z.object({
   language: languageSchema,
   day: dateKeySchema,
+  /** The check was drawn with listening questions (the device had a voice). */
+  listening: z.boolean().optional(),
   /** The option picked for each question, null for « Je ne sais pas ». */
   choices: z.array(z.number().int().min(0).max(3).nullable()).min(1).max(40),
 });
@@ -151,4 +153,6 @@ export type AlphabetExercise =
   | { type: "letter-to-latin"; upper: string; lower: string; display?: string; options: string[]; answer: number }
   | { type: "latin-to-letter"; latin: string; soundFr: string; options: string[]; answer: number }
   | { type: "read-word"; word: string; options: string[]; answer: number }
-  | { type: "listen-word"; word: string; options: string[]; answer: number };
+  | { type: "listen-word"; word: string; options: string[]; answer: number }
+  /** The word is shown, the options are heard (never shown: they would give the answer away). */
+  | { type: "hear-word"; word: string; options: string[]; answer: number };

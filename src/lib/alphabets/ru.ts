@@ -1,8 +1,8 @@
 import type { Alphabet } from "@/lib/schemas/alphabet";
 
 /**
- * Russian alphabet (33 letters), phase I1. Transliteration is letter by letter (scholarly style,
- * one Latin form per letter) so that a word can be read back from it. Stress is the combining
+ * Russian alphabet (33 letters), phase I1. Transcription « à la française » (ч tch, ж j, у ou),
+ * one form per letter, read in context by `alphabet-scripts.ts` (е ié / é, й ï / y, г gu, с ss). Stress is the combining
  * acute after the stressed vowel; "ё" is always stressed and carries no extra mark.
  */
 export const ruAlphabet = {
@@ -15,12 +15,12 @@ export const ruAlphabet = {
     { upper: "В", lower: "в", name: "вэ", latin: "v", kind: "false-friend", lookalike: "b", soundFr: "comme « v » dans « vache »", example: { word: "вода́", translation: "eau" } },
     { upper: "Г", lower: "г", name: "гэ", latin: "g", kind: "new", soundFr: "comme « g » dans « gare »", example: { word: "го́род", translation: "ville" } },
     { upper: "Д", lower: "д", name: "дэ", latin: "d", kind: "new", soundFr: "comme « d » dans « dame »", example: { word: "дом", translation: "maison" } },
-    { upper: "Е", lower: "е", name: "е", latin: "e", kind: "same", soundFr: "comme « yé » dans « yeux » (« ié ») ; adoucit la consonne qui précède", example: { word: "нет", translation: "non" } },
-    { upper: "Ё", lower: "ё", name: "ё", latin: "ë", kind: "new", soundFr: "comme « yo » dans « yoyo » ; toujours accentué", example: { word: "ёлка", translation: "sapin" } },
-    { upper: "Ж", lower: "ж", name: "жэ", latin: "ž", kind: "new", soundFr: "comme « j » dans « jour »", example: { word: "жизнь", translation: "vie" } },
+    { upper: "Е", lower: "е", name: "е", latin: "ié", kind: "same", soundFr: "comme « yé » dans « yeux » (« ié ») ; adoucit la consonne qui précède", example: { word: "нет", translation: "non" } },
+    { upper: "Ё", lower: "ё", name: "ё", latin: "io", kind: "new", soundFr: "comme « yo » dans « yoyo » ; toujours accentué", example: { word: "ёлка", translation: "sapin" } },
+    { upper: "Ж", lower: "ж", name: "жэ", latin: "j", kind: "new", soundFr: "comme « j » dans « jour »", example: { word: "жизнь", translation: "vie" } },
     { upper: "З", lower: "з", name: "зэ", latin: "z", kind: "new", soundFr: "comme « z » dans « zèbre »", example: { word: "зима́", translation: "hiver" } },
     { upper: "И", lower: "и", name: "и", latin: "i", kind: "new", soundFr: "comme « i » dans « midi » (malgré sa forme de N à l’envers)", example: { word: "и́мя", translation: "prénom" } },
-    { upper: "Й", lower: "й", name: "и краткое", latin: "j", kind: "new", soundFr: "comme « y » dans « yaourt » ou « ill » dans « travail » ; toujours bref", example: { word: "мой", translation: "mon" } },
+    { upper: "Й", lower: "й", name: "и краткое", latin: "ï", kind: "new", soundFr: "comme « y » dans « yaourt » ou « ill » dans « travail » ; toujours bref", example: { word: "мой", translation: "mon" } },
     { upper: "К", lower: "к", name: "ка", latin: "k", kind: "same", soundFr: "comme « k » dans « kilo »", example: { word: "кот", translation: "chat" } },
     { upper: "Л", lower: "л", name: "эль", latin: "l", kind: "new", soundFr: "comme « l » dans « lac »", example: { word: "ла́мпа", translation: "lampe" } },
     { upper: "М", lower: "м", name: "эм", latin: "m", kind: "same", soundFr: "comme « m » dans « mère »", example: { word: "ма́ма", translation: "maman" } },
@@ -30,19 +30,19 @@ export const ruAlphabet = {
     { upper: "Р", lower: "р", name: "эр", latin: "r", kind: "false-friend", lookalike: "p", soundFr: "un « r » roulé avec la pointe de la langue, comme en italien", example: { word: "рот", translation: "bouche" } },
     { upper: "С", lower: "с", name: "эс", latin: "s", kind: "false-friend", lookalike: "c", soundFr: "comme « s » dans « sac » (toujours dur, jamais « z »)", example: { word: "сок", translation: "jus" } },
     { upper: "Т", lower: "т", name: "тэ", latin: "t", kind: "same", soundFr: "comme « t » dans « table »", example: { word: "торт", translation: "gâteau" } },
-    { upper: "У", lower: "у", name: "у", latin: "u", kind: "false-friend", lookalike: "y", soundFr: "comme « ou » dans « loup »", example: { word: "у́тро", translation: "matin" } },
+    { upper: "У", lower: "у", name: "у", latin: "ou", kind: "false-friend", lookalike: "y", soundFr: "comme « ou » dans « loup »", example: { word: "у́тро", translation: "matin" } },
     { upper: "Ф", lower: "ф", name: "эф", latin: "f", kind: "new", soundFr: "comme « f » dans « fou »", example: { word: "фильм", translation: "film" } },
-    { upper: "Х", lower: "х", name: "ха", latin: "h", kind: "false-friend", lookalike: "x", soundFr: "un souffle rauque, comme « ch » allemand dans « Bach » ou « j » espagnol", example: { word: "хлеб", translation: "pain" } },
-    { upper: "Ц", lower: "ц", name: "цэ", latin: "c", kind: "new", soundFr: "comme « ts » dans « tsé-tsé »", example: { word: "цирк", translation: "cirque" } },
-    { upper: "Ч", lower: "ч", name: "че", latin: "č", kind: "new", soundFr: "comme « tch » dans « tchèque » (toujours doux)", example: { word: "час", translation: "heure" } },
-    { upper: "Ш", lower: "ш", name: "ша", latin: "š", kind: "new", soundFr: "comme « ch » dans « chat » (toujours dur)", example: { word: "шарф", translation: "écharpe" } },
-    { upper: "Щ", lower: "щ", name: "ща", latin: "šč", kind: "new", soundFr: "un « ch » doux et long, la langue contre le palais (autrefois « chtch »)", example: { word: "борщ", translation: "bortsch" } },
+    { upper: "Х", lower: "х", name: "ха", latin: "kh", kind: "false-friend", lookalike: "x", soundFr: "un souffle rauque, comme « ch » allemand dans « Bach » ou « j » espagnol", example: { word: "хлеб", translation: "pain" } },
+    { upper: "Ц", lower: "ц", name: "цэ", latin: "ts", kind: "new", soundFr: "comme « ts » dans « tsé-tsé »", example: { word: "цирк", translation: "cirque" } },
+    { upper: "Ч", lower: "ч", name: "че", latin: "tch", kind: "new", soundFr: "comme « tch » dans « tchèque » (toujours doux)", example: { word: "час", translation: "heure" } },
+    { upper: "Ш", lower: "ш", name: "ша", latin: "ch", kind: "new", soundFr: "comme « ch » dans « chat » (toujours dur)", example: { word: "шарф", translation: "écharpe" } },
+    { upper: "Щ", lower: "щ", name: "ща", latin: "chtch", kind: "new", soundFr: "un « ch » doux et long, la langue contre le palais (autrefois « chtch »)", example: { word: "борщ", translation: "bortsch" } },
     { upper: "Ъ", lower: "ъ", name: "твёрдый знак", latin: "ʺ", kind: "sign", soundFr: "aucun son : sépare une consonne de la voyelle suivante", example: { word: "объе́кт", translation: "objet" } },
     { upper: "Ы", lower: "ы", name: "ы", latin: "y", kind: "new", soundFr: "un « i » prononcé avec la langue en arrière, entre « i » et « ou »", example: { word: "сын", translation: "fils" } },
-    { upper: "Ь", lower: "ь", name: "мягкий знак", latin: "ʹ", kind: "sign", soundFr: "aucun son : adoucit la consonne qui précède", example: { word: "день", translation: "jour" } },
+    { upper: "Ь", lower: "ь", name: "мягкий знак", latin: "’", kind: "sign", soundFr: "aucun son : adoucit la consonne qui précède", example: { word: "день", translation: "jour" } },
     { upper: "Э", lower: "э", name: "э оборотное", latin: "è", kind: "new", soundFr: "comme « è » dans « père » (n’adoucit pas la consonne)", example: { word: "э́то", translation: "ceci, c’est" } },
-    { upper: "Ю", lower: "ю", name: "ю", latin: "ju", kind: "new", soundFr: "comme « iou » dans « you-you »", example: { word: "юг", translation: "sud" } },
-    { upper: "Я", lower: "я", name: "я", latin: "ja", kind: "new", soundFr: "comme « ya » dans « yacht »", example: { word: "я́блоко", translation: "pomme" } },
+    { upper: "Ю", lower: "ю", name: "ю", latin: "iou", kind: "new", soundFr: "comme « iou » dans « you-you »", example: { word: "юг", translation: "sud" } },
+    { upper: "Я", lower: "я", name: "я", latin: "ia", kind: "new", soundFr: "comme « ya » dans « yacht »", example: { word: "я́блоко", translation: "pomme" } },
   ],
   groups: [
     {

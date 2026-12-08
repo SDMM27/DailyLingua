@@ -33,9 +33,38 @@ export interface ScriptRules {
 
 const VOWELS = "aeiou";
 
+const CYRILLIC_VOWELS = new Set([..."аеёиоуыэюяєії"]);
+/** Russian consonants that stay hard: е after them reads « é ». */
+const ALWAYS_HARD = new Set([..."жшц"]);
+/** Before these, a hard « g » is written « gu » in French (« gui », not « gi »). */
+const CYRILLIC_FRONT = new Set([..."еёиэюяєії"]);
+
+/**
+ * Cyrillic, transcribed for a French reader: Russian е reads « ié » (нет « niét »), « é » after
+ * ж, ш and ц, which stay hard; й reads « y » before a vowel, else « ï »
+ * (чай « tchaï »); г / ґ (hard g) becomes « gu » before a front vowel; с between vowels « ss ».
+ */
 const cyrillic: ScriptRules = {
   tokenize: (word) => [...stripStress(word.normalize("NFC")).toLowerCase()].map((char) => ({ char })),
-  read: (_context, _index, letter) => letter.latin,
+  read: (context, index, letter) => {
+    const before = context.tokens[index - 1]?.char;
+    const next = context.tokens[index + 1]?.char;
+    const isVowel = (char: string | undefined) => char !== undefined && CYRILLIC_VOWELS.has(char);
+    switch (letter.lower) {
+      case "е":
+        return context.alphabet.language === "ru" && before !== undefined && ALWAYS_HARD.has(before) ? "é" : letter.latin;
+      case "й":
+        return isVowel(next) ? "y" : letter.latin;
+      case "ґ":
+        return next !== undefined && CYRILLIC_FRONT.has(next) ? "gu" : letter.latin;
+      case "г":
+        return context.alphabet.language === "ru" && next !== undefined && CYRILLIC_FRONT.has(next) ? "gu" : letter.latin;
+      case "с":
+        return isVowel(before) && isVowel(next) ? "ss" : letter.latin;
+      default:
+        return letter.latin;
+    }
+  },
   letterClass: () => "letter",
 };
 

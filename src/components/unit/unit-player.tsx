@@ -30,6 +30,7 @@ export function UnitPlayer({
   progress,
   persist,
   sources = [],
+  pronunciation = {},
 }: {
   unit: Unit;
   /** Shown as « unité N » (`unitNumber`). */
@@ -38,6 +39,8 @@ export function UnitPlayer({
   persist: boolean;
   /** For a bilan: the units its questions come from. */
   sources?: BilanSource[];
+  /** How a dialogue line or key phrase sounds in French-friendly Latin letters, by its text. */
+  pronunciation?: Record<string, string>;
 }) {
   const bilan = unit.kind === "assessment";
   const steps = useMemo(() => flatSteps(unit), [unit]);
@@ -218,8 +221,8 @@ export function UnitPlayer({
 
       {hasInfo && phase === "info" ? (
         <>
-          {current.step === "dialogue" && !bilan && <DialogueView unit={unit} />}
-          {current.step === "key_phrases" && !bilan && <KeyPhrases unit={unit} />}
+          {current.step === "dialogue" && !bilan && <DialogueView unit={unit} pronunciation={pronunciation} />}
+          {current.step === "key_phrases" && !bilan && <KeyPhrases unit={unit} pronunciation={pronunciation} />}
           {current.step === "grammar" && !bilan && unit.grammar && (
             <section className="space-y-3">
               <h1 className="font-serif text-2xl font-semibold">Le point de grammaire</h1>
@@ -301,10 +304,12 @@ function MissedLine({ item, language }: { item: UnitItem; language: string }) {
   );
 }
 
-/** The dialogue line by line: each line plays, its words open their gloss, the translation is a switch. */
-function DialogueView({ unit }: { unit: SituationUnit }) {
+/** The dialogue line by line: each line plays, its words open their gloss; pronunciation and translation are switches. */
+function DialogueView({ unit, pronunciation }: { unit: SituationUnit; pronunciation: Record<string, string> }) {
   const [shown, setShown] = useState(1);
   const [translation, setTranslation] = useState(false);
+  const canPronounce = Object.keys(pronunciation).length > 0;
+  const [spoken, setSpoken] = useState(canPronounce);
   const [gloss, setGloss] = useState<Gloss | null>(null);
   const clip = useClip();
   const lines = unit.dialogue.lines;
@@ -315,10 +320,18 @@ function DialogueView({ unit }: { unit: SituationUnit }) {
         <h1 className="font-serif text-2xl font-semibold" lang={unit.language}>
           {unit.dialogue.title}
         </h1>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={translation} onChange={(event) => setTranslation(event.target.checked)} className="size-5" />
-          Traduction
-        </label>
+        <div className="flex flex-wrap justify-end gap-x-4">
+          {canPronounce && (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={spoken} onChange={(event) => setSpoken(event.target.checked)} className="size-5" />
+              Prononciation
+            </label>
+          )}
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={translation} onChange={(event) => setTranslation(event.target.checked)} className="size-5" />
+            Traduction
+          </label>
+        </div>
       </div>
       <p className="text-sm text-muted">Touche un mot souligné pour voir ce qu’il veut dire.</p>
       <ol className="space-y-3">
@@ -342,6 +355,7 @@ function DialogueView({ unit }: { unit: SituationUnit }) {
                   ),
                 )}
               </p>
+              {spoken && pronunciation[line.text] && <p className="mt-1 text-sm italic text-muted">{pronunciation[line.text]}</p>}
               {translation && <p className="mt-1 text-sm text-ink-soft">{line.translation.fr}</p>}
             </div>
             <button
@@ -390,7 +404,7 @@ function DialogueView({ unit }: { unit: SituationUnit }) {
   );
 }
 
-function KeyPhrases({ unit }: { unit: SituationUnit }) {
+function KeyPhrases({ unit, pronunciation }: { unit: SituationUnit; pronunciation: Record<string, string> }) {
   return (
     <section className="space-y-3">
       <h1 className="font-serif text-2xl font-semibold">Phrases clés</h1>
@@ -402,6 +416,7 @@ function KeyPhrases({ unit }: { unit: SituationUnit }) {
               <span className="block text-[17px] font-semibold" lang={unit.language}>
                 {phrase.text}
               </span>
+              {pronunciation[phrase.text] && <span className="block text-sm italic text-muted">{pronunciation[phrase.text]}</span>}
               <span className="text-sm text-ink-soft">{phrase.translation.fr}</span>
             </span>
           </li>

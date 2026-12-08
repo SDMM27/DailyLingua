@@ -1540,7 +1540,7 @@ export function createSupabaseRepository(
       throw new UserFacingError("Ce test a expiré : recharge la page.");
     }
 
-    const graded = gradeAlphabetCheck(buildAlphabetCheck(alphabet, `check:${input.day}`), input.choices);
+    const graded = gradeAlphabetCheck(buildAlphabetCheck(alphabet, `check:${input.day}`, { listening: input.listening ?? false }), input.choices);
     if (!graded.passed) return { ...graded, marked: 0 };
 
     // Groups that already have a card keep it: the check only fills the gaps, as mastered.
