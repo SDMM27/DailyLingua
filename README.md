@@ -291,3 +291,7 @@ Un test adaptatif par langue (`/niveau`, lien depuis Préférences, dernière é
 - **Enregistrement** : le client n’envoie que ses réponses ; le serveur les rejoue sur la banque et calcule lui-même l’estimation (`src/app/actions/placement.ts`). L’apprenant peut modifier le niveau avant d’enregistrer ; le niveau retenu devient son niveau actuel pour cette langue (RPC `record_placement_test`, atomique). Le test peut être passé : seule la date est enregistrée. L’estimation n’est qu’une aide à l’auto-évaluation, la table `placement_tests` ne la protège pas davantage.
 - **Banques** : `npm run placement:check` (ou `-- ru it`) vérifie leur structure ; un test unitaire exige une banque valide pour chaque langue du registre. Changer une question : mettre à jour `version` de la banque.
 
+
+## Licence
+
+Code source consultable, **pas open source** : tous droits réservés. Voir [`LICENSE`](LICENSE). Les contenus de presse tiers (articles, extraits, flux) restent la propriété de leurs éditeurs, et les dépendances npm sont sous leurs propres licences.
