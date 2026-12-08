@@ -24,6 +24,7 @@ export default async function AlphabetCheckPage({ params }: { params: Promise<{ 
   return (
     <AlphabetCheck
       exercises={buildAlphabetCheck(alphabet, `check:${today}`)}
+      listeningExercises={buildAlphabetCheck(alphabet, `check:${today}`, { listening: true })}
       day={today}
       language={language.data}
       script={alphabet.script}

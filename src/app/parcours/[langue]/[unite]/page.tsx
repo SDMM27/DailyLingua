@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { UnitPlayer } from "@/components/unit/unit-player";
+import { ALPHABETS } from "@/lib/alphabets";
+import { pronounce } from "@/lib/domain/alphabet";
 import { getRepository, requirePreferences } from "@/lib/data/repository";
 import { getUnit, unitNumber, unitsFor } from "@/lib/units";
 
@@ -29,5 +31,23 @@ export default async function UnitPage({ params }: { params: Params }) {
           .filter((entry) => Object.values(unit.drawnFrom).includes(entry.id))
           .map((entry) => ({ id: entry.id, number: unitNumber(entry), title: entry.title.fr }))
       : [];
-  return <UnitPlayer unit={unit} number={unitNumber(unit)} progress={progress} persist={!repo.isDemo} sources={sources} />;
+  // How the dialogue and key phrases sound, for a script the learner may not read yet (« Priviét »).
+  const alphabet = ALPHABETS[unit.language];
+  const pronunciation: Record<string, string> = {};
+  if (alphabet && unit.kind === "situation") {
+    for (const { text } of [...unit.dialogue.lines, ...unit.keyPhrases]) {
+      const reading = pronounce(alphabet, text);
+      if (reading) pronunciation[text] = reading;
+    }
+  }
+  return (
+    <UnitPlayer
+      unit={unit}
+      number={unitNumber(unit)}
+      progress={progress}
+      persist={!repo.isDemo}
+      sources={sources}
+      pronunciation={pronunciation}
+    />
+  );
 }

@@ -283,6 +283,15 @@ export function Question({ exercise, language }: { exercise: AlphabetExercise; l
           </p>
         </>
       );
+    case "hear-word":
+      return (
+        <>
+          <p className="text-[15px] text-ink-soft">Lis ce mot, puis écoute les sons : lequel lui correspond ?</p>
+          <p lang={language} dir={dir} className="mt-2 font-serif text-4xl font-semibold">
+            {exercise.word}
+          </p>
+        </>
+      );
     case "listen-word":
       return (
         <>

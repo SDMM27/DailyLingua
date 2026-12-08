@@ -33,6 +33,19 @@ export function useHasLocalVoice(language: Language): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
 
+/** Says `text` once with the device's own voice, cutting what was being said; false without a voice. */
+export function speakLocally(text: string, language: Language): boolean {
+  const synth = synthesis();
+  const voice = synth ? localVoice(synth, language) : null;
+  if (!synth || !voice) return false;
+  synth.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  synth.speak(utterance);
+  return true;
+}
+
 /** Reads `text` with the device's own voice; renders nothing when there is none (nothing is sent to a third party). */
 export function ListenButton({ text, language }: { text: string; language: Language }) {
   const available = useHasLocalVoice(language);

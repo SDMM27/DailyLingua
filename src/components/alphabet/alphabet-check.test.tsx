@@ -7,8 +7,14 @@ import { AlphabetCheck } from "./alphabet-check";
 
 const actions = vi.hoisted(() => ({ recordAlphabetCheck: vi.fn() }));
 vi.mock("@/app/actions/alphabet", () => actions);
+const voice = vi.hoisted(() => ({ has: false, speakLocally: vi.fn(() => true) }));
+vi.mock("@/components/ui/listen-button", () => ({
+  useHasLocalVoice: () => voice.has,
+  speakLocally: voice.speakLocally,
+}));
 
 afterEach(() => {
+  voice.has = false;
   cleanup();
   vi.clearAllMocks();
 });
@@ -28,6 +34,7 @@ function setup(props: Partial<Parameters<typeof AlphabetCheck>[0]> = {}) {
   render(
     <AlphabetCheck
       exercises={EXERCISES}
+      listeningExercises={EXERCISES}
       day={DAY}
       language="ru"
       script="cyrillic"
@@ -73,6 +80,7 @@ describe("AlphabetCheck", () => {
     expect(actions.recordAlphabetCheck).toHaveBeenCalledWith({
       language: "ru",
       day: DAY,
+      listening: false,
       choices: [null, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     });
     expect(await screen.findByText("9 / 10")).toBeTruthy();
@@ -105,5 +113,24 @@ describe("AlphabetCheck", () => {
     expect(actions.recordAlphabetCheck).not.toHaveBeenCalled();
     expect(screen.getByText("10 / 10")).toBeTruthy();
     expect(screen.getByText(/Mode démonstration.*rien n’est enregistré\./)).toBeTruthy();
+  });
+
+  it("with a voice, asks heard words: a tap says the option, « Valider » answers with it", async () => {
+    voice.has = true;
+    actions.recordAlphabetCheck.mockResolvedValue({ ok: true, data: { correct: 1, total: 1, passed: true, marked: 5 } });
+    const heard: AlphabetExercise = { type: "hear-word", word: "чай", options: ["час", "ча́й", "рай", "мой"], answer: 1 };
+    const user = setup({ listeningExercises: [heard] });
+    expect(screen.getByText(/1 mots à lire, dont certains à reconnaître à l’oreille/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Commencer le test" }));
+
+    expect(screen.getByText("чай")).toBeTruthy();
+    // The options are never written: they would give the answer away.
+    expect(screen.queryByText("час")).toBeNull();
+    const validate = screen.getByRole("button", { name: "Valider" });
+    expect((validate as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole("radio", { name: /Son 2/ }));
+    expect(voice.speakLocally).toHaveBeenCalledWith("чай", "ru");
+    await user.click(validate);
+    expect(actions.recordAlphabetCheck).toHaveBeenCalledWith({ language: "ru", day: DAY, listening: true, choices: [1] });
   });
 });
