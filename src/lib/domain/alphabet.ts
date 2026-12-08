@@ -312,7 +312,7 @@ export function buildAlphabetCheck(alphabet: Alphabet, seed: string, { listening
 
 /** Result of a reading check; `choices` are the option indexes picked, null for « Je ne sais pas ». */
 export function gradeAlphabetCheck(
-  exercises: readonly AlphabetExercise[],
+  exercises: readonly { answer: number }[],
   choices: readonly (number | null)[],
 ): { correct: number; total: number; passed: boolean } {
   const total = exercises.length;

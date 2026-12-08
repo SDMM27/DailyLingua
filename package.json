@@ -33,7 +33,10 @@
     "assessment:check": "tsx scripts/assessment-check.mts",
     "assessment:audio": "tsx scripts/assessment-audio.mts",
     "e2e": "playwright test",
-    "e2e:install": "playwright install webkit"
+    "e2e:install": "playwright install webkit",
+    "audio:pinyin": "tsx --env-file-if-exists=.env.local scripts/azure-audio.mts pinyin",
+    "audio:units": "tsx --env-file-if-exists=.env.local scripts/azure-audio.mts units",
+    "units:generate": "tsx --env-file-if-exists=.env.local scripts/unit-generate.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",

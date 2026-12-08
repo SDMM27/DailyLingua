@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { matchRightOrder, misplacedTiles, orderTiles, sentenceOf, serializeMatch, type Tile } from "@/lib/domain/units";
 import type { Language } from "@/lib/schemas/common";
 import type { UnitItem } from "@/lib/schemas/unit";
+import { PinyinLine } from "./pinyin-context";
 
 type Of<K extends UnitItem["kind"]> = Extract<UnitItem, { kind: K }>;
 
@@ -88,7 +89,10 @@ function ChoiceItem({ item, language, locked, wrong, onAnswer }: ViewProps<"mcq"
   const prompt = typeof item.prompt === "string" ? { text: item.prompt, lang: language } : { text: item.prompt.fr, lang: "fr" };
   return (
     <div className="space-y-5">
-      <p className="font-serif text-2xl leading-tight" lang={prompt.lang}>{prompt.text}</p>
+      <p className="font-serif text-2xl leading-tight" lang={prompt.lang}>
+        {prompt.text}
+        {typeof item.prompt === "string" && <PinyinLine text={item.prompt} className="mt-1 font-sans" />}
+      </p>
       {item.audio && <ClipButton path={item.audio} label="Écouter" />}
       <div role="radiogroup" aria-label={KIND_LABELS[item.kind]} className="space-y-2.5">
         {item.options.map((option) => {
@@ -110,7 +114,10 @@ function ChoiceItem({ item, language, locked, wrong, onAnswer }: ViewProps<"mcq"
               <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${selected ? "border-ink" : "border-line"}`}>
                 {selected && <span className="size-2.5 rounded-full bg-ink" />}
               </span>
-              <span className="min-w-0 break-words">{option.text}</span>
+              <span className="min-w-0 break-words">
+                {option.text}
+                <PinyinLine text={option.text} />
+              </span>
             </button>
           );
         })}
@@ -145,6 +152,7 @@ function OrderItem({ item, language, locked, wrong, onAnswer }: ViewProps<"order
             className={`${TILE} ${bad.has(tile.id) ? "border-danger border-dashed" : "border-ink"}`}
           >
             {tile.text}
+            <PinyinLine text={tile.text} />
           </button>
         ))}
       </div>
@@ -158,6 +166,7 @@ function OrderItem({ item, language, locked, wrong, onAnswer }: ViewProps<"order
             className={`${TILE} border-line disabled:opacity-30`}
           >
             {tile.text}
+            <PinyinLine text={tile.text} />
           </button>
         ))}
       </div>
@@ -237,7 +246,10 @@ function MatchItem({ item, language, locked, wrong, onAnswer }: ViewProps<"match
                 onClick={() => setLeft(index)}
                 className={`${OPTION} min-h-12 text-base ${left === index ? "border-ink" : off ? "border-danger border-dashed" : done ? "border-ink-soft bg-surface-sunk" : "border-line"}`}
               >
-                {pair.left}
+                <span>
+                  {pair.left}
+                  <PinyinLine text={pair.left} />
+                </span>
                 {done && <span className="ms-auto text-xs text-muted">{off ? "✗" : "✓"}</span>}
               </button>
             );

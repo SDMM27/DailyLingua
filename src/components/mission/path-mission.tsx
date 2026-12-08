@@ -4,6 +4,8 @@ import { languageStyle } from "@/components/ui/language-style";
 import { Card, Eyebrow, LanguageTag } from "@/components/ui/primitives";
 import { readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy";
 import { ALPHABET_SCRIPT_NAMES, isAlphabetComplete } from "@/lib/domain/alphabet";
+import { isPinyinComplete } from "@/lib/domain/pinyin";
+import { visiblePinyinCourse } from "@/lib/pinyin";
 import type { DailyLinguaRepository } from "@/lib/data/repository";
 import type { Preferences } from "@/lib/schemas/preferences";
 import type { Language } from "@/lib/schemas/common";
@@ -12,12 +14,13 @@ import { nextPathUnit } from "@/lib/units/path";
 
 /** What a language on the beginner path works on today: learning to read its script, then its next unit. */
 export type PathRow =
-  | { language: Language; kind: "alphabet"; label: string }
+  | { language: Language; kind: "alphabet" | "pinyin"; label: string }
   | { language: Language; kind: "unit"; unitId: string; order: number; title: string; minutes: number; started: boolean; bilan: boolean };
 
 /**
  * The path rows of the day's goals (`goalsForDate`): one per language on the beginner path (A1 with an
- * unfinished unit). A script the learner cannot read yet comes first: the units are written in it.
+ * unfinished unit). A script the learner cannot read yet comes first: the units are written in it; for a
+ * language with a pinyin course, its pinyin and tones come first.
  */
 export async function loadPathRows(repo: DailyLinguaRepository, goals: Preferences["goals"]): Promise<PathRow[]> {
   if (repo.isDemo || goals.every((g) => g.level !== "A1")) return [];
@@ -30,13 +33,18 @@ export async function loadPathRows(repo: DailyLinguaRepository, goals: Preferenc
     if (alphabet && !isAlphabetComplete(alphabet, alphabetCards.filter((c) => c.language === goal.language))) {
       return [{ language: goal.language, kind: "alphabet", label: `Apprendre à lire ${ALPHABET_SCRIPT_NAMES[alphabet.script]}` }];
     }
+    const pinyin = visiblePinyinCourse(goal.language, policy);
+    if (pinyin && !isPinyinComplete(pinyin, alphabetCards.filter((c) => c.language === goal.language))) {
+      return [{ language: goal.language, kind: "pinyin", label: "Apprendre le pinyin et les tons" }];
+    }
     const { unit, started } = next;
     return [{ language: goal.language, kind: "unit", unitId: unit.id, order: unitNumber(unit), title: unit.title.fr, minutes: unit.minutes, started, bilan: unit.kind === "assessment" }];
   });
 }
 
 function rowHref(row: PathRow): string {
-  return row.kind === "alphabet" ? `/alphabet?langue=${row.language}` : `/parcours/${row.language}/${row.unitId}`;
+  if (row.kind === "unit") return `/parcours/${row.language}/${row.unitId}`;
+  return `${row.kind === "pinyin" ? "/pinyin" : "/alphabet"}?langue=${row.language}`;
 }
 
 /**
@@ -49,7 +57,7 @@ export function PathMission({ rows, primary }: { rows: PathRow[]; primary: boole
       <Eyebrow>{primary ? "Mission du jour" : "Parcours débutant"}</Eyebrow>
       <ul className="mt-3 space-y-5">
         {rows.map((row, index) => {
-          const action = row.kind === "alphabet" ? "Commencer" : row.started ? "Continuer le parcours" : "Commencer le parcours";
+          const action = row.kind !== "unit" ? "Commencer" : row.started ? "Continuer le parcours" : "Commencer le parcours";
           const main = primary && index === 0;
           return (
             <li key={row.language} className="flex gap-4">
@@ -76,7 +84,11 @@ export function PathMission({ rows, primary }: { rows: PathRow[]; primary: boole
                 ) : (
                   <>
                     <p className="mt-2 font-serif text-xl leading-snug font-semibold">{row.label}</p>
-                    <p className="mt-1 text-sm text-ink-soft">Les unités du parcours sont écrites dans cet alphabet : on commence par là.</p>
+                    <p className="mt-1 text-sm text-ink-soft">
+                      {row.kind === "pinyin"
+                        ? "Avant les dialogues, on apprend à entendre les sons et les tons du chinois."
+                        : "Les unités du parcours sont écrites dans cet alphabet : on commence par là."}
+                    </p>
                   </>
                 )}
                 <Link

@@ -8,6 +8,7 @@ import { firstOpenStep, flatSteps, segmentLine, stepItems, stepValidated, unitSt
 import type { Gloss, SituationUnit, Unit, UnitItem, UnitProgress, UnitStep } from "@/lib/schemas/unit";
 import { ExerciseRunner } from "./exercise-runner";
 import { ClipButton, PRIMARY_BUTTON, SECONDARY_BUTTON, useClip } from "./item-view";
+import { PinyinContext, PinyinLine } from "./pinyin-context";
 
 const STEP_LABELS: Record<UnitStep, string> = {
   dialogue: "Dialogue",
@@ -31,6 +32,7 @@ export function UnitPlayer({
   persist,
   sources = [],
   pronunciation = {},
+  pinyin,
 }: {
   unit: Unit;
   /** Shown as « unité N » (`unitNumber`). */
@@ -41,6 +43,8 @@ export function UnitPlayer({
   sources?: BilanSource[];
   /** How a dialogue line or key phrase sounds in French-friendly Latin letters, by its text. */
   pronunciation?: Record<string, string>;
+  /** A language written with characters: `pronunciation` is then pinyin (switch « Pinyin », shown from the start or not). */
+  pinyin?: { shownByDefault: boolean };
 }) {
   const bilan = unit.kind === "assessment";
   const steps = useMemo(() => flatSteps(unit), [unit]);
@@ -50,6 +54,8 @@ export function UnitPlayer({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [result, setResult] = useState<TestResult | null>(null);
   const [testRun, setTestRun] = useState(0);
+  // The « Prononciation » (or « Pinyin ») switch is shared by the dialogue and, for pinyin, the exercises.
+  const [spoken, setSpoken] = useState(pinyin ? pinyin.shownByDefault : Object.keys(pronunciation).length > 0);
   const [pending, startTransition] = useTransition();
   const attempts = useRef<UnitAttempt[]>([]);
   const current = steps[index]!;
@@ -221,8 +227,14 @@ export function UnitPlayer({
 
       {hasInfo && phase === "info" ? (
         <>
-          {current.step === "dialogue" && !bilan && <DialogueView unit={unit} pronunciation={pronunciation} />}
-          {current.step === "key_phrases" && !bilan && <KeyPhrases unit={unit} pronunciation={pronunciation} />}
+          {current.step === "dialogue" && !bilan && <DialogueView
+              unit={unit}
+              pronunciation={pronunciation}
+              spoken={spoken}
+              onSpokenChange={setSpoken}
+              label={pinyin ? "Pinyin" : "Prononciation"}
+            />}
+          {current.step === "key_phrases" && !bilan && <KeyPhrases unit={unit} pronunciation={pinyin && !spoken ? {} : pronunciation} />}
           {current.step === "grammar" && !bilan && unit.grammar && (
             <section className="space-y-3">
               <h1 className="font-serif text-2xl font-semibold">Le point de grammaire</h1>
@@ -258,16 +270,24 @@ export function UnitPlayer({
               </p>
             </div>
           )}
-          <ExerciseRunner
-            key={`${current.key}:${testRun}`}
-            items={items}
-            language={unit.language}
-            testMode={isTest}
-            context={current.step === "conversation" && !bilan ? (item) => <ConversationContext unit={unit} item={item} /> : undefined}
-            onAttempt={(attempt) => attempts.current.push(attempt)}
-            onDone={completeStep}
-            onSubmitTest={finishTest}
-          />
+          <PinyinContext.Provider value={pinyin ? { map: pronunciation, shown: spoken } : null}>
+            {pinyin && (
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" checked={spoken} onChange={(event) => setSpoken(event.target.checked)} className="size-5" />
+                Pinyin
+              </label>
+            )}
+            <ExerciseRunner
+              key={`${current.key}:${testRun}`}
+              items={items}
+              language={unit.language}
+              testMode={isTest}
+              context={current.step === "conversation" && !bilan ? (item) => <ConversationContext unit={unit} item={item} /> : undefined}
+              onAttempt={(attempt) => attempts.current.push(attempt)}
+              onDone={completeStep}
+              onSubmitTest={finishTest}
+            />
+          </PinyinContext.Provider>
           {pending && <p role="status" className="text-sm text-muted">Correction en cours…</p>}
         </>
       )}
@@ -305,11 +325,22 @@ function MissedLine({ item, language }: { item: UnitItem; language: string }) {
 }
 
 /** The dialogue line by line: each line plays, its words open their gloss; pronunciation and translation are switches. */
-function DialogueView({ unit, pronunciation }: { unit: SituationUnit; pronunciation: Record<string, string> }) {
+function DialogueView({
+  unit,
+  pronunciation,
+  spoken,
+  onSpokenChange,
+  label,
+}: {
+  unit: SituationUnit;
+  pronunciation: Record<string, string>;
+  spoken: boolean;
+  onSpokenChange(value: boolean): void;
+  label: string;
+}) {
   const [shown, setShown] = useState(1);
   const [translation, setTranslation] = useState(false);
   const canPronounce = Object.keys(pronunciation).length > 0;
-  const [spoken, setSpoken] = useState(canPronounce);
   const [gloss, setGloss] = useState<Gloss | null>(null);
   const clip = useClip();
   const lines = unit.dialogue.lines;
@@ -323,8 +354,8 @@ function DialogueView({ unit, pronunciation }: { unit: SituationUnit; pronunciat
         <div className="flex flex-wrap justify-end gap-x-4">
           {canPronounce && (
             <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" checked={spoken} onChange={(event) => setSpoken(event.target.checked)} className="size-5" />
-              Prononciation
+              <input type="checkbox" checked={spoken} onChange={(event) => onSpokenChange(event.target.checked)} className="size-5" />
+              {label}
             </label>
           )}
           <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -441,6 +472,7 @@ function ConversationContext({ unit, item }: { unit: SituationUnit; item: UnitIt
             <span lang={unit.language} className="text-[16px]">
               {turn.text}
             </span>
+            <PinyinLine text={turn.text} />
           </span>
         </li>
       ))}

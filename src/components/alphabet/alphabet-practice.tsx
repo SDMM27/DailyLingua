@@ -16,7 +16,7 @@ import { stripStress } from "@/lib/domain/stress";
 import type { AlphabetCard, AlphabetExercise } from "@/lib/schemas/alphabet";
 import type { DateKey, Language } from "@/lib/schemas/common";
 
-interface Finish {
+export interface Finish {
   correct: number;
   total: number;
   /** Null while saving, in the demo, or when the save failed. */
@@ -25,7 +25,7 @@ interface Finish {
   error: string | null;
 }
 
-function finishMessage(finish: Finish, today: DateKey, persist: boolean): string | null {
+export function finishMessage(finish: Finish, today: DateKey, persist: boolean): string | null {
   if (!persist) return "Mode démonstration : rien n’est enregistré.";
   const { outcome, card } = finish;
   const label = card ? relativeDueLabel(card.review.dueOn, today) : "";

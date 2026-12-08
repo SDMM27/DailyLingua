@@ -4,7 +4,9 @@ import { connection } from "next/server";
 import { UnitPlayer } from "@/components/unit/unit-player";
 import { ALPHABETS } from "@/lib/alphabets";
 import { pronounce } from "@/lib/domain/alphabet";
+import { pinyinShownByDefault, unitPinyin } from "@/lib/domain/hanzi";
 import { getRepository, requirePreferences } from "@/lib/data/repository";
+import { PINYIN_LEXICONS } from "@/lib/pinyin";
 import { getUnit, unitNumber, unitsFor } from "@/lib/units";
 
 type Params = Promise<{ langue: string; unite: string }>;
@@ -40,6 +42,10 @@ export default async function UnitPage({ params }: { params: Params }) {
       if (reading) pronunciation[text] = reading;
     }
   }
+  // A language written with characters: the pinyin of its texts, shown or hidden by the unit's place in the path.
+  const lexicon = PINYIN_LEXICONS[unit.language];
+  const pinyin = lexicon && unit.kind === "situation" ? { shownByDefault: pinyinShownByDefault(unitNumber(unit)) } : undefined;
+  if (lexicon && unit.kind === "situation") Object.assign(pronunciation, unitPinyin(unit, lexicon));
   return (
     <UnitPlayer
       unit={unit}
@@ -48,6 +54,7 @@ export default async function UnitPage({ params }: { params: Params }) {
       persist={!repo.isDemo}
       sources={sources}
       pronunciation={pronunciation}
+      pinyin={pinyin}
     />
   );
 }
