@@ -159,7 +159,7 @@ export interface ImportVocabularyResult {
 
 // Automatic translation --------------------------------------------------------------------------
 
-export const VOCABULARY_TRANSLATION_LIMITS = { termsPerRequest: 50, termsPerDay: 200, term: 120 } as const;
+export const VOCABULARY_TRANSLATION_LIMITS = { termsPerRequest: 20, termsPerDay: 200, term: 120 } as const;
 
 export const translateVocabularyInputSchema = z.object({
   language: languageSchema,
@@ -172,7 +172,7 @@ export const translateVocabularyInputSchema = z.object({
         .max(VOCABULARY_TRANSLATION_LIMITS.term, "Le mot est trop long"),
     )
     .min(1, "Aucun mot à traduire")
-    .max(VOCABULARY_TRANSLATION_LIMITS.termsPerRequest, "50 mots au plus par demande"),
+    .max(VOCABULARY_TRANSLATION_LIMITS.termsPerRequest, `${VOCABULARY_TRANSLATION_LIMITS.termsPerRequest} mots au plus par demande`),
 });
 export type TranslateVocabularyInput = z.infer<typeof translateVocabularyInputSchema>;
 
@@ -180,6 +180,8 @@ export interface SuggestedTranslation {
   /** The term as the user sent it. */
   term: string;
   translation: string;
+  /** A short sentence using the term, then its French translation: "sentence — traduction". */
+  example?: string;
   /** The model doubts the term (misspelled, ambiguous): the user should check it first. */
   uncertain: boolean;
 }
@@ -200,6 +202,10 @@ export const wireVocabularyTranslationSchema = z.object({
       translation_fr: z
         .string()
         .describe("In French: the main senses, separated by commas, at most 3. Short."),
+      example: z
+        .string()
+        .describe("A short, natural sentence in the source language that uses the term in its main sense."),
+      example_fr: z.string().describe("The French translation of example."),
       uncertain: z
         .boolean()
         .describe("True when the term looks misspelled or is too ambiguous to translate reliably."),

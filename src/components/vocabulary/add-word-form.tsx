@@ -45,6 +45,10 @@ export function AddWordForm({
   const [language, setLanguage] = useState<Language>(languages[0]);
   const [term, setTerm] = useState("");
   const [translation, setTranslation] = useState("");
+  const [example, setExample] = useState("");
+  const autoTranslate = canTranslate && !isGuest;
+  /** The word last sent to the model, so leaving the field again does not ask twice. */
+  const [askedFor, setAskedFor] = useState<string | null>(null);
   /** Filled in by the model and not edited since: to be checked by the user. */
   const [suggestion, setSuggestion] = useState<"suggested" | "uncertain" | null>(null);
   const [translating, setTranslating] = useState(false);
@@ -54,6 +58,7 @@ export function AddWordForm({
   async function translate() {
     const word = term.trim();
     if (word === "") return;
+    setAskedFor(`${language}:${word}`);
     setTranslating(true);
     setNotice(null);
     const result = await onTranslate({ language, terms: [word] });
@@ -66,6 +71,7 @@ export function AddWordForm({
         if (!found) return setNotice("Pas de suggestion pour ce mot : tape la traduction toi-même.");
         setTranslation(found.translation);
         setSuggestion(found.uncertain ? "uncertain" : "suggested");
+        if (found.example) setExample((current) => (current.trim() === "" ? found.example! : current));
         setErrors((current) => ({ ...current, translation: undefined }));
         return;
       }
@@ -146,6 +152,13 @@ export function AddWordForm({
           name="term"
           value={term}
           onChange={(event) => setTerm(event.target.value)}
+          onBlur={() => {
+            // Leaving the word with no translation yet: suggest one, with an example, right away.
+            const word = term.trim();
+            if (autoTranslate && word !== "" && translation.trim() === "" && !translating && askedFor !== `${language}:${word}`) {
+              void translate();
+            }
+          }}
           autoComplete="off"
           autoCapitalize="none"
           className={inputClass}
@@ -176,7 +189,7 @@ export function AddWordForm({
           className="w-full rounded-2xl border border-line py-2.5 text-sm font-semibold text-ink-soft hover:bg-surface-sunk disabled:opacity-60"
         >
           {translating && <Spinner className="mr-2" />}
-          {translating ? "Traduction en cours…" : "Traduire automatiquement"}
+          {translating ? "Traduction en cours…" : "Traduire et ajouter un exemple"}
         </button>
       )}
       {notice && (
@@ -188,7 +201,13 @@ export function AddWordForm({
         <input name="definition" autoComplete="off" className={inputClass} />
       </Field>
       <Field label="Exemple (facultatif)" error={errors.example}>
-        <textarea name="example" rows={2} className={inputClass} />
+        <textarea
+          name="example"
+          rows={2}
+          value={example}
+          onChange={(event) => setExample(event.target.value)}
+          className={inputClass}
+        />
       </Field>
       <Field label="Source (facultatif)" error={errors.sourceName}>
         <input name="sourceName" autoComplete="off" placeholder="ex. Meduza, Il Post…" className={inputClass} />
