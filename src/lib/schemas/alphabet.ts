@@ -152,7 +152,8 @@ export type RecordAlphabetCheckInput = z.infer<typeof recordAlphabetCheckInputSc
 export type AlphabetExercise =
   | { type: "letter-to-latin"; upper: string; lower: string; display?: string; options: string[]; answer: number }
   | { type: "latin-to-letter"; latin: string; soundFr: string; options: string[]; answer: number }
-  | { type: "read-word"; word: string; options: string[]; answer: number }
-  | { type: "listen-word"; word: string; options: string[]; answer: number }
+  | { type: "read-word"; word: string; translation?: string; options: string[]; answer: number }
+  /** `translation` is shown only once answered: before, the meaning would hint at the word. */
+  | { type: "listen-word"; word: string; translation?: string; options: string[]; answer: number }
   /** The word is shown, the options are heard (never shown: they would give the answer away). */
-  | { type: "hear-word"; word: string; options: string[]; answer: number };
+  | { type: "hear-word"; word: string; translation?: string; options: string[]; answer: number };

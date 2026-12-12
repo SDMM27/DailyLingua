@@ -6,6 +6,7 @@ import {
   type AlphabetGroup,
   type AlphabetLetter,
   type AlphabetScript,
+  type AlphabetWord,
 } from "@/lib/schemas/alphabet";
 import type { GrammarPracticeOutcome } from "./grammar";
 import { readingContext, scriptRules, type WordToken } from "./alphabet-scripts";
@@ -221,7 +222,13 @@ function misreadings(
   return { preferred, others };
 }
 
-function readWord(alphabet: Alphabet, group: AlphabetGroup, word: string, learned: AlphabetLetter[], random: Random): AlphabetExercise {
+function readWord(
+  alphabet: Alphabet,
+  group: AlphabetGroup,
+  { word, translation }: AlphabetWord,
+  learned: AlphabetLetter[],
+  random: Random,
+): AlphabetExercise {
   const correct = transliterate(alphabet, word);
   const { preferred, others } = misreadings(alphabet, word, learned, random);
   const otherWords = group.words.map((w) => transliterate(alphabet, w.word));
@@ -232,16 +239,21 @@ function readWord(alphabet: Alphabet, group: AlphabetGroup, word: string, learne
     alphabet.letters.flatMap((l) => misreadings(alphabet, word, [l], () => 0).others),
     random,
   );
-  return { type: "read-word", word, options, answer };
+  return { type: "read-word", word, translation, options, answer };
 }
 
-function listenWord(word: string, learnedWords: string[], otherWords: string[], random: Random): AlphabetExercise {
+function listenWord(
+  { word, translation }: AlphabetWord,
+  learnedWords: string[],
+  otherWords: string[],
+  random: Random,
+): Extract<AlphabetExercise, { type: "listen-word" }> {
   const length = normalizeWord(word).length;
   // Words of a similar length are the plausible wrong answers.
   const byLength = (words: string[]) =>
     shuffled(words, random).sort((a, b) => Math.abs(normalizeWord(a).length - length) - Math.abs(normalizeWord(b).length - length));
   const { options, answer } = withOptions(word, byLength(learnedWords), byLength(otherWords), random, normalizeWord);
-  return { type: "listen-word", word, options, answer };
+  return { type: "listen-word", word, translation, options, answer };
 }
 
 /**
@@ -272,8 +284,8 @@ export function buildAlphabetExercises(alphabet: Alphabet, groupId: string, seed
   const otherWords = alphabet.letters.map((l) => l.example.word);
 
   const wordQuestions = [
-    ...toRead.map((w) => readWord(alphabet, group, w.word, learned, random)),
-    ...toHear.map((w) => listenWord(w.word, learnedWords, otherWords, random)),
+    ...toRead.map((w) => readWord(alphabet, group, w, learned, random)),
+    ...toHear.map((w) => listenWord(w, learnedWords, otherWords, random)),
   ];
   return shuffled([...letterQuestions, ...wordQuestions], random).slice(0, ALPHABET_PRACTICE_MAX);
 }
@@ -302,9 +314,9 @@ export function buildAlphabetCheck(alphabet: Alphabet, seed: string, { listening
     shuffled(group.words, random)
       .slice(0, ALPHABET_CHECK_WORDS_PER_GROUP)
       .map((w, i): AlphabetExercise => {
-        if (!listening || i !== 1) return readWord(alphabet, group, w.word, alphabet.letters, random);
-        const { options, answer } = listenWord(w.word, allWords, examples, random);
-        return { type: "hear-word", word: w.word, options, answer };
+        if (!listening || i !== 1) return readWord(alphabet, group, w, alphabet.letters, random);
+        const { options, answer } = listenWord(w, allWords, examples, random);
+        return { type: "hear-word", word: w.word, translation: w.translation, options, answer };
       }),
   );
   return shuffled(questions, random);
