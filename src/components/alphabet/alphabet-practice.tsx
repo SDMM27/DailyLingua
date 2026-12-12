@@ -234,6 +234,9 @@ export function AlphabetPractice({
                   </span>
                 </p>
               )}
+              {exercise.type === "listen-word" && exercise.translation && (
+                <p className="text-[15px] text-ink-soft">Ce mot veut dire « {exercise.translation} ».</p>
+              )}
             </div>
           )}
         </div>
@@ -252,6 +255,12 @@ export function AlphabetPractice({
       </div>
     </Card>
   );
+}
+
+/** The French meaning of a word to read, under it. */
+function Translation({ text }: { text?: string }) {
+  if (!text) return null;
+  return <p className="mt-1 text-sm text-muted">« {text} »</p>;
 }
 
 export function Question({ exercise, language }: { exercise: AlphabetExercise; language: Language }) {
@@ -281,6 +290,7 @@ export function Question({ exercise, language }: { exercise: AlphabetExercise; l
           <p lang={language} dir={dir} className="mt-2 font-serif text-4xl font-semibold">
             {exercise.word}
           </p>
+          <Translation text={exercise.translation} />
         </>
       );
     case "hear-word":
@@ -290,6 +300,7 @@ export function Question({ exercise, language }: { exercise: AlphabetExercise; l
           <p lang={language} dir={dir} className="mt-2 font-serif text-4xl font-semibold">
             {exercise.word}
           </p>
+          <Translation text={exercise.translation} />
         </>
       );
     case "listen-word":
