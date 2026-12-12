@@ -101,7 +101,7 @@ describe("VocabularyView", () => {
   });
 
   describe("automatic translation of a new word", () => {
-    const translateButton = () => screen.queryByRole("button", { name: "Traduire automatiquement" });
+    const translateButton = () => screen.queryByRole("button", { name: "Traduire et ajouter un exemple" });
 
     it("is offered only when it is on and not to guests", async () => {
       let user = setup({ canTranslate: false });
@@ -114,19 +114,30 @@ describe("VocabularyView", () => {
       expect(translateButton()).toBeNull();
     });
 
-    it("fills the translation, marked to be checked until edited, then adds the word", async () => {
+    it("fills the translation and an example on leaving the word, marked to be checked until edited", async () => {
       actions.translateWords.mockResolvedValue({
         ok: true,
-        data: { status: "ready", translations: [{ term: "вдобавок", translation: "en plus", uncertain: true }] },
+        data: {
+          status: "ready",
+          translations: [{ term: "вдобавок", translation: "en plus", uncertain: true, example: "Вдобавок пошёл дождь. — En plus, il s’est mis à pleuvoir." }],
+        },
       });
       const user = setup({ canTranslate: true });
       await user.click(screen.getByRole("button", { name: "Ajouter" }));
       expect((translateButton() as HTMLButtonElement).disabled).toBe(true); // no word yet
 
       await user.type(screen.getByLabelText("Mot ou expression"), " вдобавок ");
-      await user.click(translateButton()!);
+      await user.tab();
+      expect(actions.translateWords).toHaveBeenCalledTimes(1);
       expect(actions.translateWords).toHaveBeenCalledWith({ language: "ru", terms: ["вдобавок"] });
-      expect((screen.getByLabelText("Traduction") as HTMLInputElement).value).toBe("en plus");
+      expect((await screen.findByLabelText("Traduction") as HTMLInputElement).value).toBe("en plus");
+      expect((screen.getByLabelText(/Exemple/) as HTMLTextAreaElement).value).toBe(
+        "Вдобавок пошёл дождь. — En plus, il s’est mis à pleuvoir.",
+      );
+      // Leaving the field again does not ask twice for the same word.
+      await user.click(screen.getByLabelText("Mot ou expression"));
+      await user.tab();
+      expect(actions.translateWords).toHaveBeenCalledTimes(1);
       expect(screen.getByText("à vérifier · incertain")).toBeTruthy();
 
       await user.type(screen.getByLabelText("Traduction"), ", de plus");
@@ -379,35 +390,38 @@ describe("VocabularyView", () => {
       it("is hidden when it is off", async () => {
         const user = setup({ persist: true, canTranslate: false });
         await paste(user, "привет");
-        expect(screen.queryByRole("button", { name: /Traduire automatiquement/ })).toBeNull();
+        expect(screen.queryByRole("button", { name: /Traduire/ })).toBeNull();
+        expect(actions.translateWords).not.toHaveBeenCalled();
       });
 
       it("sends guests to create an account", async () => {
         const user = setup({ persist: true, canTranslate: true, isGuest: true });
         await paste(user, "привет");
-        expect(screen.queryByRole("button", { name: /Traduire automatiquement/ })).toBeNull();
+        expect(screen.queryByRole("button", { name: /Traduire/ })).toBeNull();
+        expect(actions.translateWords).not.toHaveBeenCalled();
         const link = screen.getByRole("link", { name: "Crée ton compte" });
         expect(link.getAttribute("href")).toBe("/creer-mon-compte");
       });
 
-      it("fills the missing translations, marked to be checked until edited", async () => {
+      it("fills the missing translations and examples as soon as the paste is read, marked to be checked", async () => {
         actions.translateWords.mockResolvedValue({
           ok: true,
           data: {
             status: "ready",
             translations: [
-              { term: "привет", translation: "salut", uncertain: false },
+              { term: "привет", translation: "salut", uncertain: false, example: "Привет, как дела? — Salut, ça va ?" },
               { term: "пака", translation: "au revoir", uncertain: true },
+              { term: "спасибо", translation: "merci beaucoup", uncertain: false, example: "Спасибо за помощь. — Merci pour ton aide." },
             ],
           },
         });
         const user = setup({ persist: true, canTranslate: true });
         await paste(user, "привет\nпака\nспасибо ; merci\nтуман");
 
-        await user.click(screen.getByRole("button", { name: "Traduire automatiquement (3)" }));
-        expect(actions.translateWords).toHaveBeenCalledWith({ language: "ru", terms: ["привет", "пака", "туман"] });
-
-        expect((screen.getByLabelText("Traduction de привет") as HTMLInputElement).value).toBe("salut");
+        expect(actions.translateWords).toHaveBeenCalledWith({ language: "ru", terms: ["привет", "пака", "спасибо", "туман"] });
+        expect((await screen.findByLabelText("Traduction de привет") as HTMLInputElement).value).toBe("salut");
+        expect((screen.getByLabelText("Exemple de привет") as HTMLTextAreaElement).value).toBe("Привет, как дела? — Salut, ça va ?");
+        expect((screen.getByLabelText("Exemple de спасибо") as HTMLTextAreaElement).value).toBe("Спасибо за помощь. — Merci pour ton aide.");
         expect(screen.getByText("à vérifier")).toBeTruthy();
         expect(screen.getByText("à vérifier · incertain")).toBeTruthy();
         expect(screen.getByText("1 mot sans suggestion : tape la traduction toi-même.")).toBeTruthy();
@@ -419,16 +433,14 @@ describe("VocabularyView", () => {
         expect(screen.getByText("à vérifier · incertain")).toBeTruthy();
       });
 
-      it("explains when the day's quota is used up or the model is unavailable", async () => {
+      it("explains when the day's quota is used up or the model is unavailable, and can be retried", async () => {
         const user = setup({ persist: true, canTranslate: true });
-        await paste(user, "привет");
-
         actions.translateWords.mockResolvedValueOnce({ ok: true, data: { status: "limit" } });
-        await user.click(screen.getByRole("button", { name: "Traduire automatiquement (1)" }));
+        await paste(user, "привет");
         expect((await screen.findByRole("status")).textContent).toMatch(/limite de 200 traductions/);
 
         actions.translateWords.mockResolvedValueOnce({ ok: true, data: { status: "unavailable" } });
-        await user.click(screen.getByRole("button", { name: "Traduire automatiquement (1)" }));
+        await user.click(screen.getByRole("button", { name: "Traduire et ajouter des exemples (1)" }));
         expect((await screen.findByRole("status")).textContent).toMatch(/indisponible/);
         expect((screen.getByLabelText("Traduction de привет") as HTMLInputElement).value).toBe("");
       });

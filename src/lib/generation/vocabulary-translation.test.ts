@@ -7,13 +7,20 @@ import {
   buildVocabularyTranslationMessage,
   createClaudeVocabularyTranslator,
   translateVocabulary,
+  formatExample,
   validateVocabularyTranslation,
   type TranslationParseClient,
   type VocabularyTranslationStore,
   type VocabularyTranslator,
 } from "./vocabulary-translation";
 
-const item = (term: string, translation_fr: string, uncertain = false) => ({ term, translation_fr, uncertain });
+const item = (term: string, translation_fr: string, uncertain = false, example = "", example_fr = "") => ({
+  term,
+  translation_fr,
+  example,
+  example_fr,
+  uncertain,
+});
 
 type Response = Awaited<ReturnType<TranslationParseClient["messages"]["parse"]>>;
 
@@ -46,7 +53,34 @@ describe("buildVocabularyTranslationMessage", () => {
   });
 });
 
+describe("formatExample", () => {
+  it("joins the sentence and its translation", () => {
+    expect(formatExample(" Он упрекал брата. ", " Il faisait des reproches à son frère. ")).toBe(
+      "Он упрекал брата. — Il faisait des reproches à son frère.",
+    );
+  });
+
+  it("keeps the sentence alone without a translation, and nothing without a sentence", () => {
+    expect(formatExample("Он упрекал брата.", " ")).toBe("Он упрекал брата.");
+    expect(formatExample(" ", "Il faisait des reproches.")).toBeUndefined();
+  });
+
+  it("drops an example too long for the word", () => {
+    expect(formatExample("a".repeat(400), "b".repeat(200))).toBeUndefined();
+  });
+});
+
 describe("validateVocabularyTranslation", () => {
+  it("adds the example sentence with its translation", () => {
+    const result = validateVocabularyTranslation(
+      { items: [item("свирепый", "féroce", false, "Свирепый пёс лаял.", "Le chien féroce aboyait.")] },
+      ["свирепый"],
+    );
+    expect(result).toEqual([
+      { term: "свирепый", translation: "féroce", uncertain: false, example: "Свирепый пёс лаял. — Le chien féroce aboyait." },
+    ]);
+  });
+
   it("maps answers to the requested terms, in the requested order", () => {
     const result = validateVocabularyTranslation(
       { items: [item("b", "deux", true), item("a", " un ")] },

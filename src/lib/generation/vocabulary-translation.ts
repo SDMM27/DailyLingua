@@ -23,6 +23,8 @@ export const VOCABULARY_TRANSLATION_SYSTEM_PROMPT = `You translate vocabulary fo
 For each term, return:
 - term: the term copied exactly as given.
 - translation_fr: its translation into French, short and dictionary-like: the main senses separated by commas, at most 3 (one when the term has a single clear sense). No explanation, no example, no quotation marks. For a verb, give the French infinitive; for a noun, the noun without article unless the article changes the meaning; for an expression, the French expression with the same meaning rather than a word-for-word rendering.
+- example: one short, natural sentence in the source language (at most 15 words, everyday register, A2–B1 vocabulary around the term) that uses the term in its main sense, so the learner understands it in context. Inflect the term as the sentence requires.
+- example_fr: the French translation of that sentence, natural rather than word for word.
 - uncertain: true when the term looks misspelled, is not a word or expression of the source language, or is too ambiguous to translate reliably without context; false otherwise. When uncertain, still give your best guess.
 
 Rules:
@@ -52,7 +54,7 @@ export interface TranslationParseClient {
   };
 }
 
-/** Translates terms into French. Throws `GenerationError` on any failure (the user then types the translations). */
+/** Translates terms into French, with an example sentence. Throws `GenerationError` on any failure (the user then types the translations). */
 export interface VocabularyTranslator {
   translate(language: Language, terms: readonly string[]): Promise<SuggestedTranslation[]>;
 }
@@ -77,8 +79,11 @@ export function validateVocabularyTranslation(
   for (const item of wire.items) {
     const translation = item.translation_fr.trim();
     if (!translation || translation.length > VOCABULARY_IMPORT_LIMITS.translation) continue;
+    const example = formatExample(item.example, item.example_fr);
     for (const term of byKey.get(normalizeTermKey(item.term)) ?? []) {
-      if (!answered.has(term)) answered.set(term, { term, translation, uncertain: item.uncertain });
+      if (!answered.has(term)) {
+        answered.set(term, { term, translation, uncertain: item.uncertain, ...(example ? { example } : {}) });
+      }
     }
   }
   return requested.flatMap((term) => {
@@ -87,11 +92,23 @@ export function validateVocabularyTranslation(
   });
 }
 
+/**
+ * "sentence — traduction", stored in the word's single example field. No example when the
+ * sentence is missing or the whole is too long; the sentence alone when its translation is missing.
+ */
+export function formatExample(sentence: string | undefined, french: string | undefined): string | undefined {
+  const source = sentence?.trim() ?? "";
+  if (source === "") return undefined;
+  const target = french?.trim() ?? "";
+  const example = target === "" ? source : `${source} — ${target}`;
+  return example.length > VOCABULARY_IMPORT_LIMITS.example ? undefined : example;
+}
+
 export interface ClaudeVocabularyTranslatorOptions {
   apiKeys?: string[];
   model?: string;
   client?: TranslationParseClient;
-  /** Per attempt; the SDK retries once. Default 20 s: the user is waiting on the screen. */
+  /** Per attempt; the SDK retries once. Default 30 s: the user is waiting on the screen. */
   timeoutMs?: number;
 }
 
@@ -103,7 +120,7 @@ export function createClaudeVocabularyTranslator(options: ClaudeVocabularyTransl
   function getClient(): TranslationParseClient {
     client ??= createFailoverParseClient<TranslationParseClient>({
       apiKeys: options.apiKeys ?? [],
-      timeoutMs: options.timeoutMs ?? 20_000,
+      timeoutMs: options.timeoutMs ?? 30_000,
     });
     return client;
   }
@@ -117,7 +134,7 @@ export function createClaudeVocabularyTranslator(options: ClaudeVocabularyTransl
       try {
         response = await getClient().messages.parse({
           model,
-          max_tokens: 4000,
+          max_tokens: 6000,
           system: VOCABULARY_TRANSLATION_SYSTEM_PROMPT,
           messages: [{ role: "user", content: buildVocabularyTranslationMessage(language, terms) }],
           output_config: { format: zodOutputFormat(wireVocabularyTranslationSchema), effort: "low" },
