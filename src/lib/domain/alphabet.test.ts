@@ -239,6 +239,14 @@ describe("buildAlphabetExercises", () => {
       expect(labels.sort()).toEqual([...group.letters].sort());
     });
 
+    it("gives every word question the French meaning of its word", () => {
+      for (const e of exercises) {
+        if (e.type !== "read-word" && e.type !== "listen-word") continue;
+        const taught = group.words.find((w) => w.word === e.word);
+        expect(e.translation).toBe(taught?.translation);
+      }
+    });
+
     it("offers 4 distinct options with the right one at `answer`", () => {
       for (const e of exercises) {
         expect(e.options).toHaveLength(4);
