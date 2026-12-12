@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ActionResult } from "@/app/actions/result";
 import { languageInfo } from "@/lib/domain/languages";
 import { Spinner } from "@/components/ui/primitives";
@@ -49,6 +49,7 @@ export function AddWordForm({
   const autoTranslate = canTranslate && !isGuest;
   /** The word last sent to the model, so leaving the field again does not ask twice. */
   const [askedFor, setAskedFor] = useState<string | null>(null);
+  const inFlight = useRef(false);
   /** Filled in by the model and not edited since: to be checked by the user. */
   const [suggestion, setSuggestion] = useState<"suggested" | "uncertain" | null>(null);
   const [translating, setTranslating] = useState(false);
@@ -57,11 +58,15 @@ export function AddWordForm({
 
   async function translate() {
     const word = term.trim();
-    if (word === "") return;
+    // A blur then a click on the button would otherwise ask twice (and spend the quota twice).
+    if (word === "" || inFlight.current) return;
+    inFlight.current = true;
     setAskedFor(`${language}:${word}`);
     setTranslating(true);
     setNotice(null);
-    const result = await onTranslate({ language, terms: [word] });
+    const result = await onTranslate({ language, terms: [word] }).finally(() => {
+      inFlight.current = false;
+    });
     setTranslating(false);
     if (!result.ok) return setNotice(result.error);
 
@@ -123,6 +128,8 @@ export function AddWordForm({
       setLanguage(languages[0]);
       setTerm("");
       setTranslation("");
+      setExample("");
+      setAskedFor(null);
       setSuggestion(null);
       setNotice(null);
     }
