@@ -38,9 +38,21 @@ interface Row {
   suggestion: "suggested" | "uncertain" | null;
 }
 
+function translationNotice(status: "guest" | "limit" | "unavailable"): string {
+  switch (status) {
+    case "limit":
+      return `Tu as atteint la limite de ${VOCABULARY_TRANSLATION_LIMITS.termsPerDay} traductions automatiques pour aujourd’hui. Tape les traductions toi-même ou reviens demain.`;
+    case "guest":
+      return "La traduction automatique est réservée aux comptes complets.";
+    default:
+      return "La traduction automatique est indisponible pour le moment. Tape les traductions toi-même.";
+  }
+}
+
 /**
  * Import of many words from a paste, in two steps: paste and choose the list, then check the
- * preview (each kept word needs a translation, typed or suggested by the model) before saving.
+ * preview (each kept word needs a translation, typed or suggested by the model, which also proposes
+ * an example sentence as soon as the paste is read) before saving.
  * Nothing is saved until the last button.
  */
 export function ImportWordsForm({
@@ -80,6 +92,9 @@ export function ImportWordsForm({
   const languageLists = lists.filter((list) => list.language === language);
   const kept = rows.filter((row) => row.checked && !row.existing);
   const missing = kept.filter((row) => row.translation.trim() === "");
+  /** Kept words still without a translation or an example: what the model can fill in. */
+  const toComplete = kept.filter((row) => row.translation.trim() === "" || row.example.trim() === "");
+  const autoTranslate = canTranslate && !isGuest;
   const alreadyThere = rows.filter((row) => row.existing).length;
 
   function chooseLanguage(next: Language) {
@@ -95,8 +110,7 @@ export function ImportWordsForm({
       if (name === "") return setFormError("Le nom de la liste est obligatoire");
       if (lists.some((list) => list.name === name)) return setFormError("Tu as déjà une liste de ce nom.");
     }
-    setRows(
-      markExisting(parsed.entries, items, language).map((entry) => ({
+    const next: Row[] = markExisting(parsed.entries, items, language).map((entry) => ({
         line: entry.line,
         term: entry.term,
         translation: entry.translation ?? "",
@@ -104,48 +118,60 @@ export function ImportWordsForm({
         checked: !entry.existing,
         existing: entry.existing,
         suggestion: null,
-      })),
-    );
+      }));
+    setRows(next);
     setLineErrors(parsed.errors);
     setFormError(null);
     setNotice(null);
     setStep("preview");
+    // Straight away: the user pasted bare words and expects them translated, with an example.
+    if (autoTranslate) {
+      void translate(next.filter((row) => row.checked && (row.translation.trim() === "" || row.example.trim() === "")));
+    }
   }
 
   const updateRow = (line: number, change: Partial<Row>) =>
     setRows((list) => list.map((row) => (row.line === line ? { ...row, ...change } : row)));
 
-  async function translate() {
-    const batch = missing.slice(0, VOCABULARY_TRANSLATION_LIMITS.termsPerRequest);
+  /**
+   * Asks the model for the translation and an example of `targets`, a batch at a time. Only empty
+   * fields are filled: what the user typed or pasted is kept.
+   */
+  async function translate(targets: Row[]) {
+    if (targets.length === 0) return;
     setTranslating(true);
     setNotice(null);
-    const result = await onTranslate({ language, terms: batch.map((row) => row.term) });
-    setTranslating(false);
-    if (!result.ok) return setNotice(result.error);
-
-    switch (result.data.status) {
-      case "ready": {
-        const byTerm = new Map(result.data.translations.map((t) => [t.term, t]));
-        setRows((list) =>
-          list.map((row) => {
-            const suggestion = byTerm.get(row.term);
-            if (!suggestion || row.translation.trim() !== "") return row;
-            return { ...row, translation: suggestion.translation, suggestion: suggestion.uncertain ? "uncertain" : "suggested" };
-          }),
-        );
-        const without = batch.filter((row) => !byTerm.has(row.term)).length;
-        setNotice(without > 0 ? `${without} mot${without > 1 ? "s" : ""} sans suggestion : tape la traduction toi-même.` : null);
-        return;
+    let without = 0;
+    for (let start = 0; start < targets.length; start += VOCABULARY_TRANSLATION_LIMITS.termsPerRequest) {
+      const batch = targets.slice(start, start + VOCABULARY_TRANSLATION_LIMITS.termsPerRequest);
+      const result = await onTranslate({ language, terms: batch.map((row) => row.term) });
+      if (!result.ok) {
+        setTranslating(false);
+        return setNotice(result.error);
       }
-      case "limit":
-        return setNotice(
-          `Tu as atteint la limite de ${VOCABULARY_TRANSLATION_LIMITS.termsPerDay} traductions automatiques pour aujourd’hui. Tape les traductions toi-même ou reviens demain.`,
-        );
-      case "guest":
-        return setNotice("La traduction automatique est réservée aux comptes complets.");
-      default:
-        return setNotice("La traduction automatique est indisponible pour le moment. Tape les traductions toi-même.");
+      const data = result.data;
+      if (data.status !== "ready") {
+        setTranslating(false);
+        return setNotice(translationNotice(data.status));
+      }
+      const byTerm = new Map(data.translations.map((t) => [t.term, t]));
+      without += batch.filter((row) => !byTerm.has(row.term)).length;
+      setRows((list) =>
+        list.map((row) => {
+          const suggestion = byTerm.get(row.term);
+          if (!suggestion) return row;
+          const change: Partial<Row> = {};
+          if (row.translation.trim() === "") {
+            change.translation = suggestion.translation;
+            change.suggestion = suggestion.uncertain ? "uncertain" : "suggested";
+          }
+          if (row.example.trim() === "" && suggestion.example) change.example = suggestion.example;
+          return { ...row, ...change };
+        }),
+      );
     }
+    setTranslating(false);
+    setNotice(without > 0 ? `${without} mot${without > 1 ? "s" : ""} sans suggestion : tape la traduction toi-même.` : null);
   }
 
   async function save() {
@@ -255,12 +281,12 @@ export function ImportWordsForm({
                         à vérifier{row.suggestion === "uncertain" && " · incertain"}
                       </p>
                     )}
-                    <input
+                    <textarea
                       aria-label={`Exemple de ${row.term}`}
                       value={row.example}
                       onChange={(event) => updateRow(row.line, { example: event.target.value })}
                       placeholder="Exemple (facultatif)"
-                      autoComplete="off"
+                      rows={2}
                       className={inputClass}
                     />
                   </div>
@@ -270,7 +296,7 @@ export function ImportWordsForm({
           </ul>
         )}
 
-        {canTranslate && missing.length > 0 && (
+        {canTranslate && toComplete.length > 0 && (
           <div className="space-y-2">
             {isGuest ? (
               <p className="rounded-2xl bg-surface-sunk px-4 py-3 text-sm text-ink-soft">
@@ -283,19 +309,12 @@ export function ImportWordsForm({
             ) : (
               <button
                 type="button"
-                onClick={translate}
+                onClick={() => translate(toComplete)}
                 disabled={translating}
                 className="w-full rounded-2xl border border-line py-3 font-semibold text-ink-soft hover:bg-surface-sunk disabled:opacity-60"
               >
-                {translating
-                  ? "Traduction en cours…"
-                  : `Traduire automatiquement (${Math.min(missing.length, VOCABULARY_TRANSLATION_LIMITS.termsPerRequest)})`}
+                {translating ? "Traduction et exemples en cours…" : `Traduire et ajouter des exemples (${toComplete.length})`}
               </button>
-            )}
-            {!isGuest && missing.length > VOCABULARY_TRANSLATION_LIMITS.termsPerRequest && (
-              <p className="text-xs text-muted">
-                {VOCABULARY_TRANSLATION_LIMITS.termsPerRequest} mots par demande : relance pour les suivants.
-              </p>
             )}
           </div>
         )}
@@ -324,7 +343,7 @@ export function ImportWordsForm({
           <button
             type="button"
             onClick={save}
-            disabled={pending || kept.length === 0 || missing.length > 0}
+            disabled={pending || translating || kept.length === 0 || missing.length > 0}
             className="flex-1 rounded-2xl bg-ink py-3 font-semibold text-paper disabled:opacity-60"
           >
             Enregistrer {kept.length} mot{kept.length > 1 ? "s" : ""}
@@ -408,6 +427,7 @@ export function ImportWordsForm({
         Un mot par ligne : <span className="font-mono">mot ; traduction ; exemple</span> (la traduction et l’exemple sont
         facultatifs). Tu peux aussi séparer par une tabulation, un signe = ou un tiret entouré d’espaces : un copier-coller
         depuis un tableur fonctionne. Les lignes vides et celles qui commencent par # sont ignorées.{" "}
+        {autoTranslate && "Pour les mots sans traduction ni exemple, l’appli te les propose, à vérifier avant d’enregistrer. "}
         {VOCABULARY_IMPORT_LIMITS.entries} mots au plus par import.
       </p>
 
