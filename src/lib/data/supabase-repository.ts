@@ -1,6 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { findVisibleAlphabetGroup, readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy";
+import { buildPinyinCheck } from "@/lib/domain/pinyin";
+import { findVisiblePinyinGroup, visiblePinyinCourse } from "@/lib/pinyin";
+import { PINYIN_PRACTICE_LENGTH } from "@/lib/schemas/pinyin";
 import { buildAlphabetCheck, gradeAlphabetCheck, type AlphabetCheckResult, type AlphabetPracticeResult } from "@/lib/domain/alphabet";
 import { addDays, toDateKey } from "@/lib/domain/dates";
 import { GRAMMAR_MASTERED_BOX, planGrammarPractice, type GrammarPracticeResult } from "@/lib/domain/grammar";
@@ -1504,11 +1507,19 @@ export function createSupabaseRepository(
 
   async function recordAlphabetPractice(input: RecordAlphabetPracticeInput): Promise<AlphabetPracticeResult> {
     const stale = () => new UserFacingError("Cette fiche a changé entre-temps : recharge la page.");
-    const found = findVisibleAlphabetGroup(input.groupId, readAlphabetDraftPolicy());
-    if (!found) throw new UserFacingError("Ce groupe de lettres n’existe pas.");
-    // Every letter and 3 words, plus up to 2 listening questions (dropped without a local voice).
-    const letters = found.group.letters.length;
-    if (input.total < letters + 3 || input.total > letters + 5) throw new UserFacingError("Données invalides.");
+    // A group of letters, or of pinyin and tones: both keep their cards in alphabet_cards.
+    const policy = readAlphabetDraftPolicy();
+    const found = findVisibleAlphabetGroup(input.groupId, policy);
+    const pinyin = found ? undefined : findVisiblePinyinGroup(input.groupId, policy);
+    if (!found && !pinyin) throw new UserFacingError("Ce groupe de lettres n’existe pas.");
+    if (found) {
+      // Every letter and 3 words, plus up to 2 listening questions (dropped without a local voice).
+      const letters = found.group.letters.length;
+      if (input.total < letters + 3 || input.total > letters + 5) throw new UserFacingError("Données invalides.");
+    } else if (input.total !== PINYIN_PRACTICE_LENGTH) {
+      throw new UserFacingError("Données invalides.");
+    }
+    const language = found?.language ?? pinyin!.course.language;
 
     const today = await getToday();
     const existing = await readAlphabetCard(input.groupId);
@@ -1519,7 +1530,7 @@ export function createSupabaseRepository(
 
     const { data: applied, error } = await client.rpc("record_alphabet_practice", {
       p_group_id: input.groupId,
-      p_language: found.language,
+      p_language: language,
       p_practised_on: today,
       p_box_after: plan.review.box,
       p_due_on_after: plan.review.dueOn,
@@ -1533,18 +1544,23 @@ export function createSupabaseRepository(
 
   /** A pass is trusted only after grading the answers against the check rebuilt from its day. */
   async function recordAlphabetCheck(input: RecordAlphabetCheckInput): Promise<AlphabetCheckResult> {
-    const alphabet = visibleAlphabet(input.language, readAlphabetDraftPolicy());
-    if (!alphabet) throw new UserFacingError("Cet alphabet n’existe pas.");
+    const policy = readAlphabetDraftPolicy();
+    const alphabet = visibleAlphabet(input.language, policy);
+    const pinyin = alphabet ? undefined : visiblePinyinCourse(input.language, policy);
+    const groups = alphabet?.groups ?? pinyin?.groups;
+    if (!groups) throw new UserFacingError("Cet alphabet n’existe pas.");
     const today = await getToday();
     if (input.day !== today && input.day !== addDays(today, -1)) {
       throw new UserFacingError("Ce test a expiré : recharge la page.");
     }
 
-    const graded = gradeAlphabetCheck(buildAlphabetCheck(alphabet, `check:${input.day}`, { listening: input.listening ?? false }), input.choices);
+    const seed = `check:${input.day}`;
+    const exercises = alphabet ? buildAlphabetCheck(alphabet, seed, { listening: input.listening ?? false }) : buildPinyinCheck(pinyin!, seed);
+    const graded = gradeAlphabetCheck(exercises, input.choices);
     if (!graded.passed) return { ...graded, marked: 0 };
 
     // Groups that already have a card keep it: the check only fills the gaps, as mastered.
-    const rows = alphabet.groups.map((group) => ({
+    const rows = groups.map((group) => ({
       user_id: userId,
       group_id: group.id,
       language: input.language,
