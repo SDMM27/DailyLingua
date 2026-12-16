@@ -32,6 +32,8 @@ export function RecallQuiz({
   onComplete: () => void;
 }) {
   const [queue] = useState(() => words.slice(0, target));
+  // Done before this visit: the quiz is not asked again. Done during it: its result stays on screen.
+  const [doneAtOpen] = useState(done);
   const [phase, setPhase] = useState<Phase>("first");
   const [index, setIndex] = useState(0);
   const [missed, setMissed] = useState<VocabularyItem[]>([]);
@@ -43,14 +45,14 @@ export function RecallQuiz({
     onComplete();
   };
 
-  const nothingDue = !done && queue.length === 0;
+  const nothingDue = !doneAtOpen && queue.length === 0;
   useEffect(() => {
     if (nothingDue) complete();
     // Once, when the block opens with nothing due.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nothingDue]);
 
-  if (done && !completed.current) {
+  if (doneAtOpen) {
     return (
       <div>
         <Eyebrow>Quiz de vocabulaire</Eyebrow>
