@@ -1,5 +1,5 @@
 import { workedDaysBefore } from "@/lib/domain/schedule";
-import type { CefrLevel, ContentType, DateKey } from "@/lib/schemas/common";
+import { CEFR_LEVELS, type CefrLevel, type ContentType, type DateKey } from "@/lib/schemas/common";
 import type { GeneratedProductionMode, PlannedActivity, ProductionMode } from "@/lib/schemas/generation";
 import type { ActivityKind } from "@/lib/schemas/mission";
 
@@ -44,6 +44,11 @@ const PRODUCTION_BY_LEVEL: Record<CefrLevel, { rate: number; minWords: number; w
   C1: { rate: 12, minWords: 200, writingCap: 25, spokenCap: 15 },
   C2: { rate: 13, minWords: 250, writingCap: 25, spokenCap: 15 },
 };
+
+/** From B2 the production task asks to argue and nuance (CEFR: a clear, detailed, argued text), not to summarise. */
+export function asksArgument(level: CefrLevel): boolean {
+  return CEFR_LEVELS.indexOf(level) >= CEFR_LEVELS.indexOf("B2");
+}
 
 /** Most minutes a production task takes at this level. */
 export function productionCap(mode: GeneratedProductionMode, level: CefrLevel): number {

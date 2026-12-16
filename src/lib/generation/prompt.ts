@@ -1,7 +1,7 @@
 import { LANGUAGE_REGISTRY, languageInfo } from "@/lib/domain/languages";
 import { GENERATION_LIMITS, type GenerationRequest, type SessionRequest } from "@/lib/schemas/generation";
 import type { LanguagePurpose } from "@/lib/schemas/preferences";
-import { productionTargetLength } from "./plan-activities";
+import { asksArgument, productionTargetLength } from "./plan-activities";
 
 /**
  * Prompt of the mission generator. Bump PROMPT_VERSION on any change to the wording: it is stored
@@ -107,13 +107,16 @@ teaser: ${escapeData(c.summary)}${frequent}
       ? `
 production level: ${session.productionLevel} (set the production task and its expected complexity at this level)`
       : "";
+  const argue = asksArgument(session.productionLevel ?? session.level)
+    ? "\nproduction task: argue, nuance and react to the content (give and defend an opinion, compare, propose); never a summary"
+    : "";
   const focus = session.focus.trim() ? `\nlearner's own goal: <focus>${escapeData(session.focus.trim())}</focus>` : "";
   return `## Language "${session.language}" (${info.nativeName}, written ${info.dir})
 learner level: ${session.level}, target: ${session.targetLevel}${productionLevel}
 learner's purpose: ${session.purpose} (${PURPOSE_REGISTERS[session.purpose]})${focus}
 learner's interests for this language (French labels): ${topics}
 time for this language today: ${session.minutes} minutes
-production: ${session.productionMode}, expected length: ${productionTargetLength(session.productionMode, session.productionMinutes, session.productionLevel ?? session.level)}
+production: ${session.productionMode}, expected length: ${productionTargetLength(session.productionMode, session.productionMinutes, session.productionLevel ?? session.level)}${argue}
 candidates:
 ${candidates}`;
 }

@@ -122,6 +122,12 @@ describe("production level", () => {
     expect(message({ productionLevel: "B1" })).toBe(base);
   });
 
+  it("asks a B2 learner to argue, not to summarise", () => {
+    expect(message({ productionLevel: "B2" })).toContain("production task: argue, nuance and react to the content");
+    expect(message({ level: "C1", targetLevel: "C2" })).toContain("production task: argue, nuance and react to the content");
+    expect(message({ level: "A2" })).not.toContain("production task:");
+  });
+
   it("adds a line when the production level differs from the level", () => {
     const text = message({ productionLevel: "B2" });
     expect(text).toContain("production level: B2 (set the production task and its expected complexity at this level)");
