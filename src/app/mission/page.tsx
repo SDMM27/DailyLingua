@@ -11,9 +11,11 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import { formatLongDate } from "@/lib/domain/dates";
 import { goalsForDate } from "@/lib/domain/schedule";
+import { dueToday } from "@/lib/domain/spaced-repetition";
 import { checkBudget } from "@/lib/domain/time-budget";
 import type { Language } from "@/lib/schemas/common";
 import type { Topic } from "@/lib/schemas/preferences";
+import type { VocabularyItem } from "@/lib/schemas/vocabulary";
 
 export const metadata: Metadata = { title: "Mission du jour" };
 // Preparing the mission (server action called from this page) can wait for the language model.
@@ -84,6 +86,12 @@ export default async function MissionPage() {
   // The domains asked for today: a session whose content has none of them says so.
   const requestedTopics: Partial<Record<Language, Topic>> = {};
   for (const request of requests) if (request.date === today) requestedTopics[request.language] = request.topic;
+  // Words due today per language, for the quiz block (same rule as the review screen).
+  const dueWords: Partial<Record<Language, VocabularyItem[]>> = {};
+  if (mission.sessions.some((s) => s.activities.some((a) => a.kind === "recall"))) {
+    const [items, lists] = await Promise.all([repo.listVocabulary(), repo.listVocabularyLists()]);
+    for (const item of dueToday(items, today, lists)) (dueWords[item.language] ??= []).push(item);
+  }
   const header = (
     <>
       <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour">
@@ -113,6 +121,8 @@ export default async function MissionPage() {
       persist={!repo.isDemo}
       canReviewWriting={repo.canReviewWriting}
       requestedTopics={requestedTopics}
+      dueWords={dueWords}
+      today={today}
       header={header}
     />
   );

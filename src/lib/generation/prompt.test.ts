@@ -45,7 +45,7 @@ describe("production modes", () => {
   it("gives the expected length of a spoken task as a word range", () => {
     const spoken = { ...session("it", "general"), productionMode: "spoken", productionMinutes: 8 } as const;
     const message = buildUserMessage({ date: "2026-10-15", sessions: [spoken] });
-    expect(message).toContain("production: spoken, expected length: 30–50 mots");
+    expect(message).toContain("production: spoken, expected length: 40–50 mots");
   });
 });
 
@@ -120,6 +120,12 @@ describe("production level", () => {
     const base = message({});
     expect(base).not.toContain("production level");
     expect(message({ productionLevel: "B1" })).toBe(base);
+  });
+
+  it("asks a B2 learner to argue, not to summarise", () => {
+    expect(message({ productionLevel: "B2" })).toContain("production task: argue, nuance and react to the content");
+    expect(message({ level: "C1", targetLevel: "C2" })).toContain("production task: argue, nuance and react to the content");
+    expect(message({ level: "A2" })).not.toContain("production task:");
   });
 
   it("adds a line when the production level differs from the level", () => {

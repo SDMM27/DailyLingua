@@ -1,10 +1,14 @@
 import { languageInfo } from "@/lib/domain/languages";
 import type { ExerciseGenerator, SessionRequest, WireSession } from "@/lib/schemas/generation";
+import { asksArgument } from "./plan-activities";
 
 function templateSession(request: SessionRequest): WireSession {
   const title = request.candidates[0].title;
   const language = languageInfo(request.language).nameFr.toLowerCase();
   const writing = request.productionMode === "writing";
+  // From B2: an argued opinion rather than a summary.
+  const argued = `En ${language}, donne ton avis argumenté sur « ${title} » : ce qui te convainc, ce qui te gêne, et ce que tu proposerais`;
+  const argue = asksArgument(request.productionLevel ?? request.level);
   return {
     language: request.language,
     candidateIndex: 0,
@@ -12,7 +16,9 @@ function templateSession(request: SessionRequest): WireSession {
     questions: [],
     expressions: [],
     production: {
-      prompt: writing
+      prompt: argue
+        ? `${argued}${writing ? "." : ", puis dis-le à voix haute."}`
+        : writing
         ? `En ${language}, résume en quelques phrases ce que tu as compris de « ${title} », puis donne ton avis.`
         : `En ${language}, écris ce que tu dirais à quelqu’un pour lui raconter « ${title} » et donner ton avis, puis dis-le à voix haute.`,
       hints_fr: writing

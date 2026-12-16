@@ -45,6 +45,7 @@ export const ACTIVITY_KINDS = [
   "vocabulary",
   "writing",
   "speaking",
+  "recall",
 ] as const;
 export const activityKindSchema = z.enum(ACTIVITY_KINDS);
 export type ActivityKind = z.infer<typeof activityKindSchema>;

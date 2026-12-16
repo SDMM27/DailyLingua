@@ -52,6 +52,21 @@ describe("clozeSentence", () => {
 });
 
 describe("chooseReviewMode", () => {
+  it("typedOnly asks for the word itself, whatever the box", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      for (const box of [0, 1, 2, 5]) {
+        const item = word({ id: `w${i}`, box, term: "casa", example: "La casa è bella." });
+        seen.add(chooseReviewMode(item, TODAY, { canListen: true, typedOnly: true, fixed: "flip" }));
+      }
+    }
+    expect([...seen].sort()).toEqual(["cloze", "listen", "produce"]);
+  });
+
+  it("typedOnly without voice nor example falls back to produce", () => {
+    expect(chooseReviewMode(word({ box: 0 }), TODAY, { canListen: false, typedOnly: true })).toBe("produce");
+  });
+
   it("only flips new words", () => {
     expect(chooseReviewMode(word({ box: 0 }), TODAY, { canListen: true })).toBe("flip");
   });

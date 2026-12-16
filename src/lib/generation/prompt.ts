@@ -1,7 +1,7 @@
 import { LANGUAGE_REGISTRY, languageInfo } from "@/lib/domain/languages";
 import { GENERATION_LIMITS, type GenerationRequest, type SessionRequest } from "@/lib/schemas/generation";
 import type { LanguagePurpose } from "@/lib/schemas/preferences";
-import { productionTargetLength } from "./plan-activities";
+import { asksArgument, productionTargetLength } from "./plan-activities";
 
 /**
  * Prompt of the mission generator. Bump PROMPT_VERSION on any change to the wording: it is stored
@@ -11,7 +11,7 @@ import { productionTargetLength } from "./plan-activities";
  * that varies goes in the user message. Feed titles and teasers come from third-party publishers:
  * they are wrapped in <content> tags and the model is told to treat them as data only.
  */
-export const PROMPT_VERSION = "2026-11-02.1";
+export const PROMPT_VERSION = "2026-12-16.1";
 
 const L = GENERATION_LIMITS;
 
@@ -107,13 +107,16 @@ teaser: ${escapeData(c.summary)}${frequent}
       ? `
 production level: ${session.productionLevel} (set the production task and its expected complexity at this level)`
       : "";
+  const argue = asksArgument(session.productionLevel ?? session.level)
+    ? "\nproduction task: argue, nuance and react to the content (give and defend an opinion, compare, propose); never a summary"
+    : "";
   const focus = session.focus.trim() ? `\nlearner's own goal: <focus>${escapeData(session.focus.trim())}</focus>` : "";
   return `## Language "${session.language}" (${info.nativeName}, written ${info.dir})
 learner level: ${session.level}, target: ${session.targetLevel}${productionLevel}
 learner's purpose: ${session.purpose} (${PURPOSE_REGISTERS[session.purpose]})${focus}
 learner's interests for this language (French labels): ${topics}
 time for this language today: ${session.minutes} minutes
-production: ${session.productionMode}, expected length: ${productionTargetLength(session.productionMode, session.productionMinutes)}
+production: ${session.productionMode}, expected length: ${productionTargetLength(session.productionMode, session.productionMinutes, session.productionLevel ?? session.level)}${argue}
 candidates:
 ${candidates}`;
 }

@@ -38,6 +38,18 @@ function request(): GenerationRequest {
 describe("createTemplateGenerator", () => {
   const generator = createTemplateGenerator();
 
+  it("asks for an argued opinion from B2, and keeps the simpler task below", async () => {
+    const base = request();
+    const atLevel = (level: "A2" | "B2") => ({ ...base, sessions: base.sessions.slice(0, 2).map((s) => ({ ...s, level })) });
+    const b2 = await generator.generate(atLevel("B2"));
+    const [writing, spoken] = b2.sessions.map((s) => s.production.prompt);
+    expect(writing).toMatch(/^En .*avis argumenté sur « Un titre »/);
+    expect(spoken).toContain("avis argumenté");
+    expect(spoken).toMatch(/puis dis-le à voix haute\.$/);
+    const a2 = await generator.generate(atLevel("A2"));
+    expect(a2.sessions[0].production.prompt).not.toContain("avis argumenté");
+  });
+
   it("produces a valid session for every language", async () => {
     const req = request();
     const result = await generator.generate(req);

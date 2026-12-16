@@ -115,23 +115,29 @@ export function ReviewSession({
   );
 }
 
-function ReviewCard({
+/**
+ * One word to recall. `typedOnly` (the mission's quiz) asks for the word itself, typed: never a
+ * card to flip, never a translation into French.
+ */
+export function ReviewCard({
   item,
   listName,
   today,
   fixed,
+  typedOnly = false,
   onGrade,
 }: {
   item: VocabularyItem;
-  listName: string | undefined;
+  listName?: string;
   today: DateKey;
-  fixed: ReviewMode | undefined;
+  fixed?: ReviewMode;
+  typedOnly?: boolean;
   onGrade: (grade: ReviewGrade, mode: ReviewMode) => void;
 }) {
   const canListen = useHasLocalVoice(item.language);
   // Voices load asynchronously: once the learner starts answering, the mode no longer changes.
   const [frozen, setFrozen] = useState<ReviewMode | null>(null);
-  const mode = frozen ?? chooseReviewMode(item, today, { canListen, fixed });
+  const mode = frozen ?? chooseReviewMode(item, today, { canListen, fixed, typedOnly });
   const [revealed, setRevealed] = useState(false);
   const [answer, setAnswer] = useState("");
   const [result, setResult] = useState<TypedCheck | null>(null);
