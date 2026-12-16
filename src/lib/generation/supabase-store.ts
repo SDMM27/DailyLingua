@@ -92,6 +92,24 @@ export function createSupabaseMissionStore(
       return requests;
     },
 
+    async countDueWords(userId, language, date) {
+      // Same rule as the review screen (dueToday): being learned, due, not in a paused list.
+      const [items, paused] = await Promise.all([
+        client
+          .from("vocabulary_items")
+          .select("list_id")
+          .eq("user_id", userId)
+          .eq("language", language)
+          .eq("status", "learning")
+          .lte("due_on", date),
+        client.from("vocabulary_lists").select("id").eq("user_id", userId).eq("active", false),
+      ]);
+      if (items.error) fail("mots à revoir", items.error);
+      if (paused.error) fail("listes en pause", paused.error);
+      const pausedIds = new Set(paused.data.map((row) => row.id));
+      return items.data.filter((row) => row.list_id === null || !pausedIds.has(row.list_id)).length;
+    },
+
     async listUnitProgress(userId) {
       const { data, error } = await client
         .from("unit_progress")

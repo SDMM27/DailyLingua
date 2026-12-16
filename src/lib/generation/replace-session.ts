@@ -14,6 +14,7 @@ import {
 import {
   buildMeta,
   buildSessionRequest,
+  countDueWords,
   generateWithFallback,
   loadFrequencies,
   loadMissionRequests,
@@ -47,7 +48,7 @@ export interface ReplaceableSession {
 export interface SessionReplacementStore
   extends Pick<
       MissionStore,
-      "getPreferences" | "listCandidates" | "listMissionRequests" | "listUsedContentIds" | "listRefusedContentIds" | "listDeclaredSourceIds"
+      "getPreferences" | "listCandidates" | "listMissionRequests" | "listUsedContentIds" | "listRefusedContentIds" | "listDeclaredSourceIds" | "countDueWords"
     > {
   /** Null when the session does not exist or is not this user's. */
   getSessionForReplacement(userId: string, sessionId: string): Promise<ReplaceableSession | null>;
@@ -161,6 +162,7 @@ export async function replaceMissionSession(input: ReplaceSessionInput): Promise
       return { status: "no-content" };
     }
 
+    const dueWords = (await countDueWords(store, userId, [goal.language], old.missionDate)).get(goal.language) ?? 0;
     const request = generationRequestSchema.parse({
       date: old.missionDate,
       sessions: [
@@ -168,12 +170,13 @@ export async function replaceMissionSession(input: ReplaceSessionInput): Promise
           ...options,
           pool,
           productionMode: chooseProductionMode(old.missionDate, goal.days, position),
+          dueWords,
         }),
       ],
     });
     const { result, sessions, fallbackReason } = await generateWithFallback(request, { generator, fallback, log });
     const asked = request.sessions[0];
-    const planned = planSession(sessions[0], old.minutes, { level: asked.productionLevel ?? asked.level, dueWords: 0 });
+    const planned = planSession(sessions[0], old.minutes, { level: asked.productionLevel ?? asked.level, dueWords });
     const meta = buildMeta(result, {
       durationMs: now().getTime() - startedAt.getTime(),
       fallbackReason,

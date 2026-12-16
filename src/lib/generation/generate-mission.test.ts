@@ -312,6 +312,29 @@ describe("generateMission", () => {
     ]);
   });
 
+  it("opens a session with the quiz when words are due in its language", async () => {
+    const { store, calls } = memoryStore();
+    const asked: [string, string, string][] = [];
+    const withDue: MissionStore = {
+      ...store,
+      async countDueWords(userId, language, date) {
+        asked.push([userId, language, date]);
+        return language === "it" ? 8 : 0;
+      },
+    };
+    await run(withDue, aiGenerator());
+    const [it, es] = calls.completed[0].sessions;
+    expect(it.activities[0].kind).toBe("recall");
+    expect(es.activities.some((a) => a.kind === "recall")).toBe(false);
+    expect(asked).toContainEqual(["u1", "it", "2026-10-13"]);
+  });
+
+  it("plans no quiz when the store cannot count due words", async () => {
+    const { store, calls } = memoryStore();
+    await run(store, aiGenerator());
+    expect(calls.completed[0].sessions.flatMap((s) => s.activities).some((a) => a.kind === "recall")).toBe(false);
+  });
+
   it("tells the model the production time and sizes the task from the final plan", async () => {
     const { store, calls } = memoryStore();
     const generator = aiGenerator();
