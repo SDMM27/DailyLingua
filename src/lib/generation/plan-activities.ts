@@ -1,5 +1,5 @@
 import { workedDaysBefore } from "@/lib/domain/schedule";
-import type { ContentType, DateKey } from "@/lib/schemas/common";
+import type { CefrLevel, ContentType, DateKey } from "@/lib/schemas/common";
 import type { GeneratedProductionMode, PlannedActivity, ProductionMode } from "@/lib/schemas/generation";
 import type { ActivityKind } from "@/lib/schemas/mission";
 
@@ -31,11 +31,25 @@ const CONSUME: Record<ContentType, { kind: ActivityKind; title: string }> = {
 const CONSUME_SHARE = 0.45;
 
 /**
- * An exercise is never stretched beyond what it takes: a 2-minute talk is not a 30-minute
- * activity because the day's budget is large. Time beyond every cap is left unplanned.
+ * Production pace and size by CEFR level (production level). `rate`: words per minute of writing,
+ * thinking included; `minWords`: the least a task asks for at that level (CEFR written production:
+ * short simple phrases at A1, a detailed argued text at B2); `writingCap` / `spokenCap`: most minutes
+ * the task takes. An exercise is never stretched beyond its cap: time beyond every cap is left unplanned.
  */
-const MAX_WRITING_MINUTES = 15;
-const MAX_SPOKEN_MINUTES = 10;
+const PRODUCTION_BY_LEVEL: Record<CefrLevel, { rate: number; minWords: number; writingCap: number; spokenCap: number }> = {
+  A1: { rate: 5, minWords: 20, writingCap: 8, spokenCap: 6 },
+  A2: { rate: 7, minWords: 40, writingCap: 10, spokenCap: 8 },
+  B1: { rate: 9, minWords: 80, writingCap: 15, spokenCap: 10 },
+  B2: { rate: 11, minWords: 150, writingCap: 20, spokenCap: 12 },
+  C1: { rate: 12, minWords: 200, writingCap: 25, spokenCap: 15 },
+  C2: { rate: 13, minWords: 250, writingCap: 25, spokenCap: 15 },
+};
+
+/** Most minutes a production task takes at this level. */
+export function productionCap(mode: GeneratedProductionMode, level: CefrLevel): number {
+  const row = PRODUCTION_BY_LEVEL[level];
+  return mode === "spoken" ? row.spokenCap : row.writingCap;
+}
 
 export interface PlanInput {
   type: ContentType;
@@ -45,25 +59,28 @@ export interface PlanInput {
   questionCount: number;
   expressionCount: number;
   productionMode: GeneratedProductionMode;
+  /** Level of the production task: sets its pace, minimum length and cap. */
+  level: CefrLevel;
 }
 
-/** Writing pace assumed for a learner, words per minute of the activity (thinking included). */
-const WORDS_PER_MINUTE = { min: 8, max: 12 };
 /** Spoken: about half of the activity is writing, the other half is saying it aloud. */
 const SPOKEN_WRITING_SHARE = 1 / 2;
 
 const roundTo5 = (n: number) => Math.max(5, Math.round(n / 5) * 5);
 
 /**
- * Length asked for the production task, derived from the minutes it was given so the request is
- * doable: "25–35 mots" for 3 minutes of writing; a spoken task counts only the half of the
- * minutes spent writing ("30–50 mots" for 8 minutes, about a minute of talk).
- * Set by the app, in French like the rest of the interface, never by the model.
+ * Length asked for the production task, from the minutes it was given and the learner's level:
+ * the words written at the level's pace, never less than the level's minimum ("155–200 mots" for
+ * 14 minutes at B2). A spoken task counts only the half of the minutes spent writing, and half the
+ * minimum. Set by the app, in French like the rest of the interface, never by the model.
  */
-export function productionTargetLength(mode: GeneratedProductionMode, minutes: number): string {
-  const writingMinutes = mode === "spoken" ? minutes * SPOKEN_WRITING_SHARE : minutes;
-  const low = roundTo5(Math.max(20, writingMinutes * WORDS_PER_MINUTE.min));
-  const high = Math.max(low + 10, roundTo5(writingMinutes * WORDS_PER_MINUTE.max));
+export function productionTargetLength(mode: GeneratedProductionMode, minutes: number, level: CefrLevel): string {
+  const { rate, minWords } = PRODUCTION_BY_LEVEL[level];
+  const spoken = mode === "spoken";
+  const writingMinutes = spoken ? minutes * SPOKEN_WRITING_SHARE : minutes;
+  const floor = spoken ? minWords / 2 : minWords;
+  const low = roundTo5(Math.max(floor, writingMinutes * rate));
+  const high = Math.max(low + 10, roundTo5(low * 1.3));
   return `${low}–${high} mots`;
 }
 
@@ -145,8 +162,8 @@ export function planActivities(input: PlanInput): PlannedActivity[] {
   }
   exercises.push(
     input.productionMode === "writing"
-      ? { kind: productionActivityKind("writing"), title: "Écrire un court texte", weight: 4, cap: MAX_WRITING_MINUTES }
-      : { kind: productionActivityKind("spoken"), title: "Écrire puis dire à voix haute", weight: 4, cap: MAX_SPOKEN_MINUTES },
+      ? { kind: productionActivityKind("writing"), title: "Écrire un court texte", weight: 4, cap: productionCap("writing", input.level) }
+      : { kind: productionActivityKind("spoken"), title: "Écrire puis dire à voix haute", weight: 4, cap: productionCap("spoken", input.level) },
   );
 
   // Not enough time for all of them: drop vocabulary, then comprehension.

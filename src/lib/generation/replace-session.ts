@@ -172,7 +172,8 @@ export async function replaceMissionSession(input: ReplaceSessionInput): Promise
       ],
     });
     const { result, sessions, fallbackReason } = await generateWithFallback(request, { generator, fallback, log });
-    const planned = planSession(sessions[0], old.minutes);
+    const asked = request.sessions[0];
+    const planned = planSession(sessions[0], old.minutes, { level: asked.productionLevel ?? asked.level, dueWords: 0 });
     const meta = buildMeta(result, {
       durationMs: now().getTime() - startedAt.getTime(),
       fallbackReason,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/domain/dates";
 import { CONTENT_TYPES } from "@/lib/schemas/common";
-import { chooseProductionMode, planActivities, productionActivityKind, productionTargetLength } from "./plan-activities";
+import { chooseProductionMode, planActivities, productionActivityKind, productionCap, productionTargetLength } from "./plan-activities";
 
 const CAPS: Record<string, (questions: number, expressions: number, mode: string) => number> = {
   comprehension: (questions) => 2 + questions,
@@ -10,16 +10,28 @@ const CAPS: Record<string, (questions: number, expressions: number, mode: string
 };
 
 describe("productionTargetLength", () => {
-  it("asks for what fits in the planned minutes", () => {
-    expect(productionTargetLength("writing", 3)).toBe("25–35 mots");
-    expect(productionTargetLength("writing", 15)).toBe("120–180 mots");
-    expect(productionTargetLength("writing", 1)).toBe("20–30 mots");
+  it("asks for what fits in the planned minutes, at the level's pace", () => {
+    expect(productionTargetLength("writing", 14, "B2")).toBe("155–200 mots");
+    expect(productionTargetLength("writing", 8, "A1")).toBe("40–50 mots");
   });
 
-  it("asks a spoken task for the words of half the minutes: the other half is for saying it", () => {
-    expect(productionTargetLength("spoken", 8)).toBe(productionTargetLength("writing", 4));
-    expect(productionTargetLength("spoken", 8)).toBe("30–50 mots");
-    expect(productionTargetLength("spoken", 1)).toBe("20–30 mots");
+  it("never asks less than the level's minimum", () => {
+    expect(productionTargetLength("writing", 3, "B2")).toBe("150–195 mots");
+    expect(productionTargetLength("writing", 1, "A1")).toBe("20–30 mots");
+  });
+
+  it("asks a spoken task for the words of half the minutes, with half the minimum", () => {
+    expect(productionTargetLength("spoken", 8, "A2")).toBe("30–40 mots");
+    expect(productionTargetLength("spoken", 12, "B2")).toBe("75–100 mots");
+  });
+});
+
+describe("productionCap", () => {
+  it("gives more time to higher levels", () => {
+    expect(productionCap("writing", "A1")).toBe(8);
+    expect(productionCap("writing", "B2")).toBe(20);
+    expect(productionCap("spoken", "B2")).toBe(12);
+    expect(productionCap("spoken", "C2")).toBe(15);
   });
 });
 
@@ -88,6 +100,7 @@ describe("planActivities", () => {
     questionCount: 3,
     expressionCount: 4,
     productionMode: "writing",
+    level: "B1",
   } as const;
 
   it("lists the activities in order with French titles", () => {
@@ -153,6 +166,16 @@ describe("planActivities", () => {
     ]);
   });
 
+  it("A1 length is capped, even with a large budget", () => {
+    const plan = planActivities({ ...base, level: "A1", minutes: 60, durationMinutes: 6 });
+    expect(plan.at(-1)!.estimatedMinutes).toBeLessThanOrEqual(8);
+  });
+
+  it("gives a B2 writer more time than a B1 one", () => {
+    const plan = planActivities({ ...base, level: "B2", minutes: 60, durationMinutes: 6 });
+    expect(plan.at(-1)).toMatchObject({ kind: "writing", estimatedMinutes: 20 });
+  });
+
   it("keeps whole minutes, at least one each, adding up to the budget", () => {
     for (const type of CONTENT_TYPES) {
       for (const durationMinutes of [1, 3, 10, 45]) {
@@ -160,7 +183,7 @@ describe("planActivities", () => {
           for (const expressionCount of [0, 1, 5]) {
             for (const productionMode of ["writing", "spoken"] as const) {
               for (let minutes = 1; minutes <= 40; minutes++) {
-                const plan = planActivities({ type, durationMinutes, minutes, questionCount, expressionCount, productionMode });
+                const plan = planActivities({ type, durationMinutes, minutes, questionCount, expressionCount, productionMode, level: "B1" });
                 const total = plan.reduce((sum, a) => sum + a.estimatedMinutes, 0);
                 for (const a of plan) {
                   expect(Number.isInteger(a.estimatedMinutes)).toBe(true);

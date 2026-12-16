@@ -322,7 +322,11 @@ describe("generateMission", () => {
       expect(request.productionMinutes).toBeGreaterThan(0);
       expect(request.productionMinutes).toBeLessThanOrEqual(request.minutes);
       expect(session.production.targetLength).toBe(
-        productionTargetLength(session.production.mode as "writing" | "spoken", production.estimatedMinutes),
+        productionTargetLength(
+          session.production.mode as "writing" | "spoken",
+          production.estimatedMinutes,
+          request.productionLevel ?? request.level,
+        ),
       );
     }
   });
@@ -337,10 +341,11 @@ describe("generateMission", () => {
         production: { mode: "spoken", prompt: "Scrivi.", hints: [] },
       },
       40,
+      { level: "B1", dueWords: 0 },
     );
     expect(planned.activities.at(-1)).toMatchObject({ kind: "writing", title: "Écrire puis dire à voix haute", estimatedMinutes: 10 });
-    expect(planned.production).toMatchObject({ mode: "spoken", targetLength: productionTargetLength("spoken", 10) });
-    expect(planned.production.targetLength).toBe("40–60 mots");
+    expect(planned.production).toMatchObject({ mode: "spoken", targetLength: productionTargetLength("spoken", 10, "B1") });
+    expect(planned.production.targetLength).toBe("45–60 mots");
   });
 
   it("falls back to the template when the generator throws", async () => {

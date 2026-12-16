@@ -4,7 +4,7 @@ import { loadFrequencyRanks } from "@/lib/frequency";
 import { wantedLevels } from "@/lib/domain/levels";
 import { goalsForDate } from "@/lib/domain/schedule";
 import { splitBudget, totalMinutes } from "@/lib/domain/time-budget";
-import type { ContentType, DateKey, Language } from "@/lib/schemas/common";
+import type { CefrLevel, ContentType, DateKey, Language } from "@/lib/schemas/common";
 import {
   GENERATION_LIMITS,
   generationMetaSchema,
@@ -211,6 +211,7 @@ export function buildSessionRequest(
     questionCount: GENERATION_LIMITS.questions.max,
     expressionCount: GENERATION_LIMITS.expressions.max,
     productionMode: o.productionMode,
+    level: o.goal.productionLevel ?? o.goal.level,
   });
   return {
     language: o.goal.language,
@@ -245,8 +246,15 @@ export async function generateWithFallback(
   }
 }
 
-/** A validated session with its activities planned for `minutes`. */
-export function planSession(session: ValidatedSession, minutes: number): PlannedSession {
+/**
+ * A validated session with its activities planned for `minutes`, at the learner's production
+ * `level`; `dueWords` is the number of words due in the language (the quiz block).
+ */
+export function planSession(
+  session: ValidatedSession,
+  minutes: number,
+  { level }: { level: CefrLevel; dueWords: number },
+): PlannedSession {
   const activities = planActivities({
     type: session.content.type,
     durationMinutes: session.content.durationMinutes,
@@ -254,6 +262,7 @@ export function planSession(session: ValidatedSession, minutes: number): Planned
     questionCount: session.questions.length,
     expressionCount: session.expressions.length,
     productionMode: session.production.mode,
+    level,
   }).map((activity) => plannedActivitySchema.parse(activity));
   const production = activities.find((a) => a.kind === productionActivityKind(session.production.mode));
   return {
@@ -263,7 +272,7 @@ export function planSession(session: ValidatedSession, minutes: number): Planned
     expressions: session.expressions,
     // The length asked follows the minutes actually planned (none when there is no room).
     production: production
-      ? { ...session.production, targetLength: productionTargetLength(session.production.mode, production.estimatedMinutes) }
+      ? { ...session.production, targetLength: productionTargetLength(session.production.mode, production.estimatedMinutes, level) }
       : session.production,
     activities,
   };
@@ -463,7 +472,10 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
     });
 
     const { result, sessions, fallbackReason } = await generateWithFallback(request, { generator, fallback, log });
-    const planned = sessions.map((session, index) => planSession(session, shares[index].minutes));
+    const planned = sessions.map((session, index) => {
+      const asked = request.sessions[index];
+      return planSession(session, shares[index].minutes, { level: asked.productionLevel ?? asked.level, dueWords: 0 });
+    });
     const meta = buildMeta(result, {
       durationMs: now().getTime() - startedAt.getTime(),
       fallbackReason,

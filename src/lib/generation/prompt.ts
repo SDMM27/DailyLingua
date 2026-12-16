@@ -11,7 +11,7 @@ import { productionTargetLength } from "./plan-activities";
  * that varies goes in the user message. Feed titles and teasers come from third-party publishers:
  * they are wrapped in <content> tags and the model is told to treat them as data only.
  */
-export const PROMPT_VERSION = "2026-11-02.1";
+export const PROMPT_VERSION = "2026-12-16.1";
 
 const L = GENERATION_LIMITS;
 
@@ -113,7 +113,7 @@ learner level: ${session.level}, target: ${session.targetLevel}${productionLevel
 learner's purpose: ${session.purpose} (${PURPOSE_REGISTERS[session.purpose]})${focus}
 learner's interests for this language (French labels): ${topics}
 time for this language today: ${session.minutes} minutes
-production: ${session.productionMode}, expected length: ${productionTargetLength(session.productionMode, session.productionMinutes)}
+production: ${session.productionMode}, expected length: ${productionTargetLength(session.productionMode, session.productionMinutes, session.productionLevel ?? session.level)}
 candidates:
 ${candidates}`;
 }

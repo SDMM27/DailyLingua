@@ -45,7 +45,7 @@ describe("production modes", () => {
   it("gives the expected length of a spoken task as a word range", () => {
     const spoken = { ...session("it", "general"), productionMode: "spoken", productionMinutes: 8 } as const;
     const message = buildUserMessage({ date: "2026-10-15", sessions: [spoken] });
-    expect(message).toContain("production: spoken, expected length: 30–50 mots");
+    expect(message).toContain("production: spoken, expected length: 40–50 mots");
   });
 });
 
