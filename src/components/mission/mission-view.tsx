@@ -8,11 +8,14 @@ import {
   saveProduction,
   setActivityDone,
 } from "@/app/actions/mission";
+import { reviewWord } from "@/app/actions/vocabulary";
 import { CheckIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, Eyebrow, LanguageTag, ProgressBar } from "@/components/ui/primitives";
 import { ACTIVITY_LABELS, topicLabel } from "@/lib/domain/labels";
-import type { Language } from "@/lib/schemas/common";
+import { recallTarget } from "@/lib/generation/plan-activities";
+import type { DateKey, Language } from "@/lib/schemas/common";
+import type { ReviewGrade, ReviewMode, VocabularyItem } from "@/lib/schemas/vocabulary";
 import type { Topic } from "@/lib/schemas/preferences";
 import { completedMinutes, missionMinutes, sessionMinutes } from "@/lib/domain/time-budget";
 import type { LanguageSession, Mission, MissionProgress } from "@/lib/schemas/mission";
@@ -22,6 +25,7 @@ import { ExpressionList } from "./expression-list";
 import { MissionProgressRail } from "./mission-progress-rail";
 import { ProductionTask } from "./production-task";
 import { Quiz } from "./quiz";
+import { RecallQuiz } from "./recall-quiz";
 
 function toggle(set: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(set);
@@ -43,6 +47,8 @@ export function MissionView({
   persist,
   canReviewWriting = false,
   requestedTopics = {},
+  dueWords = {},
+  today,
   header,
 }: {
   mission: Mission;
@@ -51,6 +57,10 @@ export function MissionView({
   canReviewWriting?: boolean;
   /** Domain asked for today, per language (« Demain, plutôt » of the day before). */
   requestedTopics?: Partial<Record<Language, Topic>>;
+  /** Words due today per language (most overdue first), for the quiz block. */
+  dueWords?: Partial<Record<Language, VocabularyItem[]>>;
+  /** Today in the learner's time zone; required when a session has a quiz. */
+  today?: DateKey;
   /** Title and banners, shown above the mission in the main column. */
   header?: ReactNode;
 }) {
@@ -77,6 +87,23 @@ export function MissionView({
       () => setActivityDone({ activityId, done: checked }),
       () => setDone((d) => toggle(d, activityId)),
     );
+  }
+
+  /** The quiz ticks its step itself once every word has an answer; never unticks it. */
+  function handleRecallComplete(activityId: string) {
+    if (done.has(activityId)) return;
+    setDone((d) => new Set(d).add(activityId));
+    void save(
+      () => setActivityDone({ activityId, done: true }),
+      () => setDone((d) => toggle(d, activityId)),
+    );
+  }
+
+  async function handleRecallReviewed(item: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) {
+    if (!persist) return;
+    const result = await reviewWord({ id: item.id, grade, mode, expectedReviewCount: item.review.reviewCount });
+    if (result.ok) setError(null);
+    else setError(`« ${item.term} » n’a pas été enregistré : ${result.error}`);
   }
 
   function handleAnswer(sessionId: string, questionId: string, selectedIndex: number) {
@@ -170,6 +197,16 @@ export function MissionView({
             review={progress.writingReviews[session.id]}
             canReportNoAccess={persist}
             requestedTopic={requestedTopics[session.language]}
+            recall={
+              today
+                ? {
+                    words: dueWords[session.language] ?? [],
+                    today,
+                    onReviewed: handleRecallReviewed,
+                    onComplete: handleRecallComplete,
+                  }
+                : undefined
+            }
           />
         ))}
 
@@ -205,6 +242,7 @@ function SessionSection({
   review,
   canReportNoAccess,
   requestedTopic,
+  recall,
 }: {
   session: LanguageSession;
   done: ReadonlySet<string>;
@@ -221,8 +259,16 @@ function SessionSection({
   canReportNoAccess: boolean;
   /** Domain the learner asked for today in this language, if any. */
   requestedTopic?: Topic;
+  /** What the quiz block needs; absent, a quiz step is only a step to tick. */
+  recall?: {
+    words: readonly VocabularyItem[];
+    today: DateKey;
+    onReviewed: (item: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) => Promise<void>;
+    onComplete: (activityId: string) => void;
+  };
 }) {
   const { language } = session;
+  const recallActivity = session.activities.find((a) => a.kind === "recall");
   const style = languageStyle(language);
 
   return (
@@ -233,6 +279,19 @@ function SessionSection({
         </h2>
         <span className="text-sm font-medium text-ink-soft">{sessionMinutes(session)} min</span>
       </div>
+
+      {recallActivity && recall && (
+        <Card>
+          <RecallQuiz
+            words={recall.words}
+            target={recallTarget(recallActivity.estimatedMinutes)}
+            today={recall.today}
+            done={done.has(recallActivity.id)}
+            onReviewed={recall.onReviewed}
+            onComplete={() => recall.onComplete(recallActivity.id)}
+          />
+        </Card>
+      )}
 
       <ContentCard content={session.content} sessionId={canReportNoAccess ? session.id : undefined} />
 

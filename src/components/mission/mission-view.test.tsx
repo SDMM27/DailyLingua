@@ -16,6 +16,8 @@ const actions = vi.hoisted(() => ({
   reportNoAccess: vi.fn(),
 }));
 vi.mock("@/app/actions/mission", () => actions);
+const vocabularyActions = vi.hoisted(() => ({ reviewWord: vi.fn() }));
+vi.mock("@/app/actions/vocabulary", () => vocabularyActions);
 
 afterEach(() => {
   cleanup();
@@ -42,6 +44,40 @@ const progress = () => {
 };
 
 describe("MissionView", () => {
+  it("runs the quiz block and ticks its step once every word has an answer", async () => {
+    actions.setActivityDone.mockResolvedValue({ ok: true });
+    vocabularyActions.reviewWord.mockResolvedValue({ ok: true, data: {} });
+    const mission = buildMockMission("2026-10-13");
+    const [first, ...rest] = mission.sessions;
+    const recall = { id: "act-recall", kind: "recall" as const, title: "Quiz de vocabulaire", estimatedMinutes: 1 };
+    const withQuiz = { ...mission, sessions: [{ ...first, activities: [recall, ...first.activities] }, ...rest] };
+    const word = {
+      id: "w1",
+      language: first.language,
+      term: "parola",
+      translation: "mot",
+      status: "learning" as const,
+      review: { box: 3, dueOn: "2026-10-13", lastReviewedOn: "2026-10-05", reviewCount: 3 },
+      addedOn: "2026-10-01",
+    };
+    const user = userEvent.setup();
+    render(
+      <MissionView
+        mission={withQuiz}
+        progress={EMPTY_MISSION_PROGRESS}
+        persist
+        dueWords={{ [first.language]: [word] }}
+        today="2026-10-13"
+      />,
+    );
+    await user.type(screen.getByRole("textbox", { name: "Ta réponse" }), "parola");
+    await user.click(screen.getByRole("button", { name: "Vérifier" }));
+    await user.click(screen.getByRole("button", { name: "Continuer" }));
+    expect(vocabularyActions.reviewWord).toHaveBeenCalledWith({ id: "w1", grade: "good", mode: "produce", expectedReviewCount: 3 });
+    expect(actions.setActivityDone).toHaveBeenCalledWith({ activityId: "act-recall", done: true });
+    expect(screen.getByRole("checkbox", { name: /Quiz de vocabulaire/ }).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("updates progress as activities are checked", async () => {
     const user = userEvent.setup();
     render(<MissionView mission={buildMockMission("2026-10-13")} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
