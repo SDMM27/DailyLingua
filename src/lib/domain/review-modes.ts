@@ -64,6 +64,9 @@ export function clozeSentence(item: Pick<VocabularyItem, "language" | "term" | "
   };
 }
 
+/** Modes that ask for the word in the studied language, typed: never a card, never a translation. */
+const TYPED_TARGET_MODES: readonly ReviewMode[] = ["produce", "listen", "cloze"];
+
 function eligibleModes(box: number): ReviewMode[] {
   if (box <= 0) return ["flip"];
   if (box === 1) return ["flip", "translate"];
@@ -75,13 +78,20 @@ function eligibleModes(box: number): ReviewMode[] {
  * The mode a word is reviewed in. In a mixed session it depends on the Leitner box; the draw is
  * seeded by word and day so the mode does not change within the day. `fixed` is the learner's
  * choice for the whole session: listen and cloze fall back to translate when they are impossible.
+ * `typedOnly` (the mission's quiz) asks for the word itself, typed, whatever the box and `fixed`:
+ * produce, listen or cloze, falling back to produce.
  */
 export function chooseReviewMode(
   item: ModeItem,
   today: DateKey,
-  { canListen, fixed }: { canListen: boolean; fixed?: ReviewMode },
+  { canListen, fixed, typedOnly = false }: { canListen: boolean; fixed?: ReviewMode; typedOnly?: boolean },
 ): ReviewMode {
   const hasCloze = clozeSentence(item) !== null;
+  const seed = `${item.id}:${today}`;
+  if (typedOnly) {
+    const typed = TYPED_TARGET_MODES.filter((mode) => (mode !== "listen" || canListen) && (mode !== "cloze" || hasCloze));
+    return typed[Math.floor(seededRandom(seed)() * typed.length)];
+  }
   if (fixed) {
     if ((fixed === "listen" && !canListen) || (fixed === "cloze" && !hasCloze)) return "translate";
     return fixed;
@@ -90,7 +100,7 @@ export function chooseReviewMode(
     (mode) => (mode !== "listen" || canListen) && (mode !== "cloze" || hasCloze),
   );
   if (modes.length === 0) return "translate";
-  return modes[Math.floor(seededRandom(`${item.id}:${today}`)() * modes.length)];
+  return modes[Math.floor(seededRandom(seed)() * modes.length)];
 }
 
 export type TypedCheck = "right" | "close" | "wrong";

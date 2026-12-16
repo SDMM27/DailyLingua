@@ -4,7 +4,7 @@ import { loadFrequencyRanks } from "@/lib/frequency";
 import { wantedLevels } from "@/lib/domain/levels";
 import { goalsForDate } from "@/lib/domain/schedule";
 import { splitBudget, totalMinutes } from "@/lib/domain/time-budget";
-import type { ContentType, DateKey, Language } from "@/lib/schemas/common";
+import type { CefrLevel, ContentType, DateKey, Language } from "@/lib/schemas/common";
 import {
   GENERATION_LIMITS,
   generationMetaSchema,
@@ -66,6 +66,19 @@ export interface MissionStore {
   ): Promise<{ missionId: string; status: "generating" | "ready" | "failed"; claimed: boolean }>;
   complete(missionId: string, sessions: PlannedSession[], meta: GenerationMeta): Promise<void>;
   fail(missionId: string, error: string): Promise<void>;
+  /** Words of `language` due on `date` (being learned, not in a paused list): sizes the quiz. Absent: no quiz. */
+  countDueWords?(userId: string, language: Language, date: DateKey): Promise<number>;
+}
+
+/** Due words per language of the day, 0 when the store cannot count them. */
+export async function countDueWords(
+  store: Pick<MissionStore, "countDueWords">,
+  userId: string,
+  languages: readonly Language[],
+  date: DateKey,
+): Promise<Map<Language, number>> {
+  const counts = await Promise.all(languages.map((language) => store.countDueWords?.(userId, language, date) ?? 0));
+  return new Map(languages.map((language, i) => [language, counts[i]]));
 }
 
 export interface PlannedSession {
@@ -192,7 +205,7 @@ export async function loadUsablePool(store: Pick<MissionStore, "listCandidates">
 
 /** The request for one language: ranked candidates, minutes and the production task asked for. */
 export function buildSessionRequest(
-  o: PoolOptions & { pool: CandidateContent[]; productionMode: GeneratedProductionMode; chosenId?: string },
+  o: PoolOptions & { pool: CandidateContent[]; productionMode: GeneratedProductionMode; chosenId?: string; dueWords?: number },
 ): GenerationRequest["sessions"][number] {
   // The content the learner picked is the only candidate; otherwise the model picks among the best.
   const chosen = o.chosenId ? o.pool.find((c) => c.id === o.chosenId && !o.excludeIds.has(c.id)) : undefined;
@@ -211,6 +224,8 @@ export function buildSessionRequest(
     questionCount: GENERATION_LIMITS.questions.max,
     expressionCount: GENERATION_LIMITS.expressions.max,
     productionMode: o.productionMode,
+    level: o.goal.productionLevel ?? o.goal.level,
+    dueWords: o.dueWords ?? 0,
   });
   return {
     language: o.goal.language,
@@ -245,8 +260,15 @@ export async function generateWithFallback(
   }
 }
 
-/** A validated session with its activities planned for `minutes`. */
-export function planSession(session: ValidatedSession, minutes: number): PlannedSession {
+/**
+ * A validated session with its activities planned for `minutes`, at the learner's production
+ * `level`; `dueWords` is the number of words due in the language (the quiz block).
+ */
+export function planSession(
+  session: ValidatedSession,
+  minutes: number,
+  { level, dueWords }: { level: CefrLevel; dueWords: number },
+): PlannedSession {
   const activities = planActivities({
     type: session.content.type,
     durationMinutes: session.content.durationMinutes,
@@ -254,6 +276,8 @@ export function planSession(session: ValidatedSession, minutes: number): Planned
     questionCount: session.questions.length,
     expressionCount: session.expressions.length,
     productionMode: session.production.mode,
+    level,
+    dueWords,
   }).map((activity) => plannedActivitySchema.parse(activity));
   const production = activities.find((a) => a.kind === productionActivityKind(session.production.mode));
   return {
@@ -263,7 +287,7 @@ export function planSession(session: ValidatedSession, minutes: number): Planned
     expressions: session.expressions,
     // The length asked follows the minutes actually planned (none when there is no room).
     production: production
-      ? { ...session.production, targetLength: productionTargetLength(session.production.mode, production.estimatedMinutes) }
+      ? { ...session.production, targetLength: productionTargetLength(session.production.mode, production.estimatedMinutes, level) }
       : session.production,
     activities,
   };
@@ -444,6 +468,7 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
 
     // The whole budget goes to the languages that have content.
     const shares = splitBudget(budgetMinutes, goals);
+    const dueWords = await countDueWords(store, userId, goals.map((g) => g.language), date);
     const request: GenerationRequest = generationRequestSchema.parse({
       date,
       sessions: goals.map((goal, index) =>
@@ -458,12 +483,19 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
           pool: pools.get(goal.language) ?? [],
           productionMode: chooseProductionMode(date, goal.days, preferences.goals.indexOf(goal)),
           chosenId: input.choices?.[goal.language],
+          dueWords: dueWords.get(goal.language),
         }),
       ),
     });
 
     const { result, sessions, fallbackReason } = await generateWithFallback(request, { generator, fallback, log });
-    const planned = sessions.map((session, index) => planSession(session, shares[index].minutes));
+    const planned = sessions.map((session, index) => {
+      const asked = request.sessions[index];
+      return planSession(session, shares[index].minutes, {
+        level: asked.productionLevel ?? asked.level,
+        dueWords: dueWords.get(asked.language) ?? 0,
+      });
+    });
     const meta = buildMeta(result, {
       durationMs: now().getTime() - startedAt.getTime(),
       fallbackReason,
