@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/domain/dates";
 import { CONTENT_TYPES } from "@/lib/schemas/common";
-import { chooseProductionMode, planActivities, productionActivityKind, productionCap, productionTargetLength } from "./plan-activities";
+import { activityKindSchema } from "@/lib/schemas/mission";
+import {
+  chooseProductionMode,
+  planActivities,
+  productionActivityKind,
+  productionCap,
+  productionTargetLength,
+  recallTarget,
+} from "./plan-activities";
 
 const CAPS: Record<string, (questions: number, expressions: number, mode: string) => number> = {
   comprehension: (questions) => 2 + questions,
@@ -23,6 +31,17 @@ describe("productionTargetLength", () => {
   it("asks a spoken task for the words of half the minutes, with half the minimum", () => {
     expect(productionTargetLength("spoken", 8, "A2")).toBe("30–40 mots");
     expect(productionTargetLength("spoken", 12, "B2")).toBe("75–100 mots");
+  });
+});
+
+describe("recallTarget", () => {
+  it("asks two words a minute", () => {
+    expect(recallTarget(5)).toBe(10);
+  });
+
+  it("is a kind of activity, next to the old ones", () => {
+    expect(activityKindSchema.parse("recall")).toBe("recall");
+    expect(activityKindSchema.parse("speaking")).toBe("speaking");
   });
 });
 
@@ -101,6 +120,7 @@ describe("planActivities", () => {
     expressionCount: 4,
     productionMode: "writing",
     level: "B1",
+    dueWords: 0,
   } as const;
 
   it("lists the activities in order with French titles", () => {
@@ -176,6 +196,23 @@ describe("planActivities", () => {
     expect(plan.at(-1)).toMatchObject({ kind: "writing", estimatedMinutes: 20 });
   });
 
+  it("no recall block without due words", () => {
+    expect(planActivities({ ...base, minutes: 30 }).some((a) => a.kind === "recall")).toBe(false);
+  });
+
+  it("recall comes first, sized by the due words", () => {
+    const plan = planActivities({ ...base, level: "B2", minutes: 30, dueWords: 12 });
+    expect(plan[0]).toMatchObject({ kind: "recall", title: "Quiz de vocabulaire" });
+    expect(plan[0].estimatedMinutes).toBeLessThanOrEqual(6);
+    expect(plan[1].kind).toBe("reading");
+    expect(plan.reduce((sum, a) => sum + a.estimatedMinutes, 0)).toBe(30);
+  });
+
+  it("small budget drops recall before comprehension", () => {
+    const plan = planActivities({ ...base, level: "B2", minutes: 4, durationMinutes: 3, expressionCount: 0, dueWords: 20 });
+    expect(plan.map((a) => a.kind)).toEqual(["reading", "comprehension", "writing"]);
+  });
+
   it("keeps whole minutes, at least one each, adding up to the budget", () => {
     for (const type of CONTENT_TYPES) {
       for (const durationMinutes of [1, 3, 10, 45]) {
@@ -183,7 +220,7 @@ describe("planActivities", () => {
           for (const expressionCount of [0, 1, 5]) {
             for (const productionMode of ["writing", "spoken"] as const) {
               for (let minutes = 1; minutes <= 40; minutes++) {
-                const plan = planActivities({ type, durationMinutes, minutes, questionCount, expressionCount, productionMode, level: "B1" });
+                const plan = planActivities({ type, durationMinutes, minutes, questionCount, expressionCount, productionMode, level: "B1", dueWords: 0 });
                 const total = plan.reduce((sum, a) => sum + a.estimatedMinutes, 0);
                 for (const a of plan) {
                   expect(Number.isInteger(a.estimatedMinutes)).toBe(true);

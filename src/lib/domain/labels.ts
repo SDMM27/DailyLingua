@@ -26,6 +26,7 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   vocabulary: "Expressions",
   writing: "Production écrite",
   speaking: "Production orale",
+  recall: "Quiz de vocabulaire",
 };
 
 export const DIFFICULTY_LABELS: Record<DifficultyMode, { title: string; hint: string }> = {

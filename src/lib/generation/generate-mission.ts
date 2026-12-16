@@ -212,6 +212,7 @@ export function buildSessionRequest(
     expressionCount: GENERATION_LIMITS.expressions.max,
     productionMode: o.productionMode,
     level: o.goal.productionLevel ?? o.goal.level,
+    dueWords: 0,
   });
   return {
     language: o.goal.language,
@@ -253,7 +254,7 @@ export async function generateWithFallback(
 export function planSession(
   session: ValidatedSession,
   minutes: number,
-  { level }: { level: CefrLevel; dueWords: number },
+  { level, dueWords }: { level: CefrLevel; dueWords: number },
 ): PlannedSession {
   const activities = planActivities({
     type: session.content.type,
@@ -263,6 +264,7 @@ export function planSession(
     expressionCount: session.expressions.length,
     productionMode: session.production.mode,
     level,
+    dueWords,
   }).map((activity) => plannedActivitySchema.parse(activity));
   const production = activities.find((a) => a.kind === productionActivityKind(session.production.mode));
   return {

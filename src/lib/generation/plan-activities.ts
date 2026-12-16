@@ -61,6 +61,17 @@ export interface PlanInput {
   productionMode: GeneratedProductionMode;
   /** Level of the production task: sets its pace, minimum length and cap. */
   level: CefrLevel;
+  /** Words due in the language: the typed quiz block exists only when there are some. */
+  dueWords: number;
+}
+
+/** Pace of the typed vocabulary quiz, and the most minutes it takes. */
+export const RECALL_WORDS_PER_MINUTE = 2;
+export const RECALL_MAX_MINUTES = 10;
+
+/** Number of words the quiz asks for in the minutes it was given. */
+export function recallTarget(minutes: number): number {
+  return minutes * RECALL_WORDS_PER_MINUTE;
 }
 
 /** Spoken: about half of the activity is writing, the other half is saying it aloud. */
@@ -160,14 +171,22 @@ export function planActivities(input: PlanInput): PlannedActivity[] {
       cap: 1 + input.expressionCount,
     });
   }
+  if (input.dueWords > 0) {
+    exercises.push({
+      kind: "recall",
+      title: "Quiz de vocabulaire",
+      weight: 2,
+      cap: Math.min(RECALL_MAX_MINUTES, Math.ceil(input.dueWords / RECALL_WORDS_PER_MINUTE)),
+    });
+  }
   exercises.push(
     input.productionMode === "writing"
       ? { kind: productionActivityKind("writing"), title: "Écrire un court texte", weight: 4, cap: productionCap("writing", input.level) }
       : { kind: productionActivityKind("spoken"), title: "Écrire puis dire à voix haute", weight: 4, cap: productionCap("spoken", input.level) },
   );
 
-  // Not enough time for all of them: drop vocabulary, then comprehension.
-  for (const droppable of ["vocabulary", "comprehension"] as const) {
+  // Not enough time for all of them: drop vocabulary, then the quiz, then comprehension.
+  for (const droppable of ["vocabulary", "recall", "comprehension"] as const) {
     if (remaining >= exercises.length) break;
     const at = exercises.findIndex((e) => e.kind === droppable);
     if (at !== -1) exercises.splice(at, 1);
@@ -184,7 +203,10 @@ export function planActivities(input: PlanInput): PlannedActivity[] {
     exercises.map((e) => e.cap),
   );
   exercises.forEach((e, i) => {
-    activities.push({ kind: e.kind, title: e.title, estimatedMinutes: minutes[i] });
+    const activity = { kind: e.kind, title: e.title, estimatedMinutes: minutes[i] };
+    // The quiz opens the session: recalling words warms up before the content.
+    if (e.kind === "recall") activities.unshift(activity);
+    else activities.push(activity);
   });
   return activities;
 }
