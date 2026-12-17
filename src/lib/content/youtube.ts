@@ -42,3 +42,11 @@ export function youtubeEmbedUrl(id: string, language: Language): string {
   });
   return `https://www.youtube-nocookie.com/embed/${id}?${params.toString()}`;
 }
+
+/** Player address for a list of videos played in order, without any account: the first plays, the others follow. */
+export function youtubePlaylistEmbedUrl(ids: readonly string[], language: Language): string {
+  const [first, ...rest] = ids;
+  const url = youtubeEmbedUrl(first, language);
+  // Commas kept literal, as YouTube documents the parameter (ids never need escaping).
+  return rest.length > 0 ? `${url}&playlist=${rest.join(",")}` : url;
+}
