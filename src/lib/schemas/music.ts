@@ -15,5 +15,7 @@ export const musicTrackSchema = z.object({
   videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
   /** The YouTube channel that published the video (artist, "<artist> - Topic", VEVO or label). */
   channel: z.string().min(1),
+  /** Its id: the name alone could be a namesake's. */
+  channelId: z.string().regex(/^UC[A-Za-z0-9_-]{22}$/),
 });
 export type MusicTrack = z.infer<typeof musicTrackSchema>;

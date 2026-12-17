@@ -1,6 +1,7 @@
 /**
  * Turns candidate songs (artist, title, style) into catalogue entries: finds the official YouTube
- * video with the YouTube Data API, keeps it only if the artist published it and it can be embedded,
+ * video with the YouTube Data API, keeps it only if the artist published it (channel named after them
+ * and with a real audience, or their "- Topic" channel) and it can be embedded,
  * and appends it to src/lib/content/music-catalog.json. Needs YOUTUBE_API_KEY in .env.local.
  *
  *   npm run music:resolve -- --language ru
@@ -12,7 +13,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { pickOfficialVideo, type SearchResult } from "@/lib/content/music-resolve";
+import { pickOfficialVideo, trustedChannel, type SearchResult } from "@/lib/content/music-resolve";
 import { languageSchema } from "@/lib/schemas/common";
 import { musicStyleSchema, musicTrackSchema, type MusicTrack } from "@/lib/schemas/music";
 
@@ -52,8 +53,22 @@ async function search(artist: string, title: string): Promise<SearchResult[]> {
     videoCategoryId: "10",
     maxResults: "5",
     q: `${artist} ${title}`,
-  })) as { items: { id: { videoId: string }; snippet: { channelTitle: string; title: string } }[] };
-  return body.items.map((i) => ({ videoId: i.id.videoId, channelTitle: i.snippet.channelTitle, title: i.snippet.title }));
+  })) as { items: { id: { videoId: string }; snippet: { channelTitle: string; channelId: string; title: string } }[] };
+  return body.items.map((i) => ({
+    videoId: i.id.videoId,
+    channelTitle: i.snippet.channelTitle,
+    channelId: i.snippet.channelId,
+    title: i.snippet.title,
+  }));
+}
+
+async function channelTrusted(channelId: string, title: string): Promise<boolean> {
+  const body = (await call("channels", { part: "statistics", id: channelId })) as {
+    items: { statistics: { subscriberCount?: string; hiddenSubscriberCount: boolean } }[];
+  };
+  const stats = body.items[0]?.statistics;
+  if (!stats) return false;
+  return trustedChannel({ title, subscriberCount: Number(stats.subscriberCount ?? 0), hiddenSubscriberCount: stats.hiddenSubscriberCount });
 }
 
 async function embeddable(videoId: string): Promise<boolean> {
@@ -69,6 +84,10 @@ try {
     const official = pickOfficialVideo(await search(artist, title), artist);
     if (!official) {
       rows.push({ style, chanson, résultat: "rejetée : aucune vidéo de l'artiste" });
+      continue;
+    }
+    if (!(await channelTrusted(official.channelId, official.channel))) {
+      rows.push({ style, chanson, résultat: `rejetée : chaîne « ${official.channel} » trop peu suivie` });
       continue;
     }
     if (catalog.some((t) => t.videoId === official.videoId)) {

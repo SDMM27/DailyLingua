@@ -4,7 +4,7 @@ import { PLAYLIST_SIZE, musicOfTheDay } from "./music";
 
 function track(language: MusicTrack["language"], style: MusicTrack["style"], n: number): MusicTrack {
   const videoId = `${language}${style}`.padEnd(9, "x").slice(0, 9) + String(n).padStart(2, "0");
-  return { language, style, artist: `Artist ${n}`, title: `Song ${n}`, videoId, channel: `Artist ${n}` };
+  return { language, style, artist: `Artist ${n}`, title: `Song ${n}`, videoId, channel: `Artist ${n}`, channelId: "UCabcdefghijklmnopqrstuv" };
 }
 const many = (language: MusicTrack["language"], style: MusicTrack["style"], count: number) =>
   Array.from({ length: count }, (_, i) => track(language, style, i));
