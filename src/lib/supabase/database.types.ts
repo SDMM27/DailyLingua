@@ -433,14 +433,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "content_types": (string)[],"created_at": string,"daily_minutes": number,"difficulty": string,"generation_time": string,"id": string,"music_styles": (string)[],"show_streak": boolean,"time_zone": string,"topics": (string)[],"updated_at": string
+                    "content_types": (string)[],"created_at": string,"daily_minutes": number,"difficulty": string,"generation_time": string,"id": string,"music_styles": (string)[],"show_streak": boolean,"speech_consent_at": string | null,"time_zone": string,"topics": (string)[],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id": string,"music_styles"?: (string)[],"show_streak"?: boolean,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
+                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id": string,"music_styles"?: (string)[],"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
                   }
                   Update: {
-                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id"?: string,"music_styles"?: (string)[],"show_streak"?: boolean,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
+                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id"?: string,"music_styles"?: (string)[],"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -537,6 +537,18 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"speech_transcriptions": {
+                  Row: {
+                    "created_at": string,"id": string,"seconds": number,"session_id": string | null,"used_on": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"seconds": number,"session_id"?: string | null,"used_on": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"seconds"?: number,"session_id"?: string | null,"used_on"?: string,"user_id"?: string
+                  }
+                  Relationships: []
                 },"unit_progress": {
                   Row: {
                     "best_score": number | null,"created_at": string,"language": string,"passed_at": string | null,"steps": NonNullable<Json>,"test_attempts": number,"unit_id": string,"updated_at": string,"user_id": string

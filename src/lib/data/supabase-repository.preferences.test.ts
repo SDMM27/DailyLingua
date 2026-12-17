@@ -33,3 +33,31 @@ describe("music styles", () => {
     expect(eq).toHaveBeenCalledWith("id", "user-1");
   });
 });
+
+describe("speech", () => {
+  it("stores consent as a date and withdraws it as null", async () => {
+    const eq = vi.fn(async () => ({ error: null }));
+    const update = vi.fn(() => ({ eq }));
+    const repo = createSupabaseRepository({ from: vi.fn(() => ({ update })) } as never, "user-1");
+    await repo.setSpeechConsent(true);
+    await repo.setSpeechConsent(false);
+    const [[given], [withdrawn]] = update.mock.calls as unknown as [[{ speech_consent_at: string | null }], [{ speech_consent_at: string | null }]];
+    expect(typeof given.speech_consent_at).toBe("string");
+    expect(withdrawn.speech_consent_at).toBeNull();
+    expect(eq).toHaveBeenCalledWith("id", "user-1");
+  });
+
+  it("logs a transcription for the user and counts the day's ones", async () => {
+    const insert = vi.fn(async () => ({ error: null }));
+    const eqDay = vi.fn(async () => ({ count: 4, error: null }));
+    const eqUser = vi.fn(() => ({ eq: eqDay }));
+    const select = vi.fn(() => ({ eq: eqUser }));
+    const from = vi.fn(() => ({ insert, select }));
+    const repo = createSupabaseRepository({ from } as never, "user-1");
+    await repo.logTranscription({ sessionId: "s1", usedOn: "2026-12-18", seconds: 42 });
+    expect(insert).toHaveBeenCalledWith({ user_id: "user-1", session_id: "s1", used_on: "2026-12-18", seconds: 42 });
+    expect(await repo.countTranscriptionsOn("2026-12-18")).toBe(4);
+    expect(select).toHaveBeenCalledWith("id", { count: "exact", head: true });
+    expect(eqDay).toHaveBeenCalledWith("used_on", "2026-12-18");
+  });
+});

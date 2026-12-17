@@ -121,6 +121,12 @@ export interface DailyLinguaRepository {
   savePreferences(preferences: Preferences): Promise<void>;
   /** The music styles of the « Pour aller plus loin » card (one list for every language). */
   saveMusicStyles(styles: MusicStyle[]): Promise<void>;
+  /** Consent to send the voice for transcription (recorded speaking); false withdraws it. */
+  setSpeechConsent(consent: boolean): Promise<void>;
+  /** Transcriptions asked on `date` (the learner's day), failed ones included. */
+  countTranscriptionsOn(date: DateKey): Promise<number>;
+  /** Logs one transcription (its length only: no audio, no text). */
+  logTranscription(entry: { sessionId: string; usedOn: DateKey; seconds: number }): Promise<void>;
 
   getMission(date: DateKey): Promise<Mission | null>;
   /** The domains the user asked for their missions from today on (« Demain, plutôt »), one per language and day. */
@@ -341,6 +347,11 @@ export function createMockRepository(): DailyLinguaRepository {
     },
     savePreferences: readOnly,
     saveMusicStyles: readOnly,
+    setSpeechConsent: readOnly,
+    async countTranscriptionsOn() {
+      return 0;
+    },
+    logTranscription: readOnly,
     async getMission(date) {
       // The demo only has a mission for the current day.
       return date === today() ? missionSchema.parse(buildMockMission(date)) : null;

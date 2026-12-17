@@ -90,6 +90,8 @@ export const preferencesSchema = z
     showStreak: z.boolean().default(true),
     /** Music styles of the « Pour aller plus loin » card, for every language; empty = every style. */
     musicStyles: z.array(musicStyleSchema).default([]),
+    /** Agreed to send their voice for transcription (recorded speaking); withdrawable. */
+    speechConsent: z.boolean().default(false),
   })
   .superRefine((prefs, ctx) => {
     // A day may carry any number of languages, as long as they fit in 120 minutes together.

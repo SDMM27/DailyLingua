@@ -346,6 +346,7 @@ export async function fetchPreferences(client: Client, userId: string): Promise<
     timeZone: p.time_zone,
     showStreak: p.show_streak,
     musicStyles: p.music_styles ?? [],
+    speechConsent: p.speech_consent_at != null,
   });
 }
 
@@ -798,6 +799,31 @@ export function createSupabaseRepository(
   async function saveMusicStyles(styles: MusicStyle[]): Promise<void> {
     const { error } = await client.from("profiles").update({ music_styles: styles }).eq("id", userId);
     if (error) throw new Error(`Supabase (styles de musique) : ${error.message}`);
+  }
+
+  async function setSpeechConsent(consent: boolean): Promise<void> {
+    const { error } = await client
+      .from("profiles")
+      .update({ speech_consent_at: consent ? new Date().toISOString() : null })
+      .eq("id", userId);
+    if (error) throw new Error(`Supabase (accord oral) : ${error.message}`);
+  }
+
+  async function countTranscriptionsOn(date: DateKey): Promise<number> {
+    const { count, error } = await client
+      .from("speech_transcriptions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("used_on", date);
+    if (error) throw new Error(`Supabase (transcriptions) : ${error.message}`);
+    return count ?? 0;
+  }
+
+  async function logTranscription(entry: { sessionId: string; usedOn: DateKey; seconds: number }): Promise<void> {
+    const { error } = await client
+      .from("speech_transcriptions")
+      .insert({ user_id: userId, session_id: entry.sessionId, used_on: entry.usedOn, seconds: entry.seconds });
+    if (error) throw new Error(`Supabase (journal oral) : ${error.message}`);
   }
 
   async function savePreferences(preferences: Preferences): Promise<void> {
@@ -1899,6 +1925,9 @@ export function createSupabaseRepository(
     getPreferences,
     savePreferences,
     saveMusicStyles,
+    setSpeechConsent,
+    countTranscriptionsOn,
+    logTranscription,
     getMission,
     listMissionRequests,
     setMissionRequest,

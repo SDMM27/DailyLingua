@@ -67,6 +67,7 @@ const PREFERENCES: Preferences = {
   timeZone: TIME_ZONE,
   showStreak: true,
   musicStyles: [],
+  speechConsent: false,
 };
 
 const stackIsUp = await localStackIsUp();
