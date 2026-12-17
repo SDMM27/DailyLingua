@@ -1,0 +1,287 @@
+[
+  {
+    "style": "rock",
+    "artist": "Кино",
+    "title": "Группа крови",
+    "aliases": [
+      "KINO",
+      "Kino",
+      "Виктор Цой",
+      "Viktor Tsoi"
+    ]
+  },
+  {
+    "style": "rock",
+    "artist": "Кино",
+    "title": "Звезда по имени Солнце",
+    "aliases": [
+      "KINO",
+      "Kino",
+      "Виктор Цой",
+      "Viktor Tsoi"
+    ]
+  },
+  {
+    "style": "rock",
+    "artist": "Земфира",
+    "title": "Хочешь?",
+    "aliases": [
+      "Zemfira"
+    ]
+  },
+  {
+    "style": "rock",
+    "artist": "Сплин",
+    "title": "Выхода нет",
+    "aliases": [
+      "Splin"
+    ]
+  },
+  {
+    "style": "rock",
+    "artist": "Би-2",
+    "title": "Полковнику никто не пишет"
+  },
+  {
+    "style": "rock",
+    "artist": "Мумий Тролль",
+    "title": "Владивосток 2000",
+    "aliases": [
+      "Mumiy Troll",
+      "Mumiy Troll Music"
+    ]
+  },
+  {
+    "style": "rock",
+    "artist": "ДДТ",
+    "title": "Что такое осень",
+    "aliases": [
+      "DDT",
+      "ДДТ / DDT"
+    ]
+  },
+  {
+    "style": "pop",
+    "artist": "Zivert",
+    "title": "Life"
+  },
+  {
+    "style": "pop",
+    "artist": "Мот",
+    "title": "Капкан"
+  },
+  {
+    "style": "pop",
+    "artist": "Monetochka",
+    "title": "Каждый раз",
+    "aliases": [
+      "Монеточка"
+    ]
+  },
+  {
+    "style": "pop",
+    "artist": "Полина Гагарина",
+    "title": "Кукушка",
+    "aliases": [
+      "Polina Gagarina"
+    ]
+  },
+  {
+    "style": "pop",
+    "artist": "Artik & Asti",
+    "title": "Грустный дэнс",
+    "aliases": [
+      "Artik&Asti",
+      "ARTIK & ASTI Official"
+    ]
+  },
+  {
+    "style": "pop",
+    "artist": "Мари Краймбрери",
+    "title": "Она тебе не идёт",
+    "aliases": [
+      "Mari Kraimbrery"
+    ]
+  },
+  {
+    "style": "pop",
+    "artist": "Нюша",
+    "title": "Выбирать чудо",
+    "aliases": [
+      "Nyusha"
+    ]
+  },
+  {
+    "style": "pop",
+    "artist": "Ёлка",
+    "title": "Прованс",
+    "aliases": [
+      "Yolka",
+      "Елка"
+    ]
+  },
+  {
+    "style": "rap",
+    "artist": "Баста",
+    "title": "Сансара",
+    "aliases": [
+      "Basta"
+    ]
+  },
+  {
+    "style": "rap",
+    "artist": "Noize MC",
+    "title": "Вселенная бесконечна?"
+  },
+  {
+    "style": "rap",
+    "artist": "Каста",
+    "title": "Вокруг шум"
+  },
+  {
+    "style": "rap",
+    "artist": "Oxxxymiron",
+    "title": "Где нас нет"
+  },
+  {
+    "style": "rap",
+    "artist": "Скриптонит",
+    "title": "Положение",
+    "aliases": [
+      "Scriptonite"
+    ]
+  },
+  {
+    "style": "rap",
+    "artist": "Miyagi & Andy Panda",
+    "title": "Kosandra",
+    "aliases": [
+      "MiyaGi & Andy Panda",
+      "MiyaGi"
+    ]
+  },
+  {
+    "style": "rap",
+    "artist": "Макс Корж",
+    "title": "Малый повзрослел",
+    "aliases": [
+      "Max Korzh"
+    ]
+  },
+  {
+    "style": "rap",
+    "artist": "L'One",
+    "title": "Все танцуют локтями",
+    "aliases": [
+      "LOne",
+      "L One"
+    ]
+  },
+  {
+    "style": "electro",
+    "artist": "Little Big",
+    "title": "Uno"
+  },
+  {
+    "style": "electro",
+    "artist": "IC3PEAK",
+    "title": "Смерти больше нет"
+  },
+  {
+    "style": "electro",
+    "artist": "Тату",
+    "title": "Нас не догонят",
+    "aliases": [
+      "t.A.T.u.",
+      "tATu"
+    ]
+  },
+  {
+    "style": "electro",
+    "artist": "Мальбэк",
+    "title": "Равнодушие",
+    "aliases": [
+      "Malbec"
+    ]
+  },
+  {
+    "style": "electro",
+    "artist": "Нервы",
+    "title": "Батареи",
+    "aliases": [
+      "Nervy"
+    ]
+  },
+  {
+    "style": "electro",
+    "artist": "Shortparis",
+    "title": "Страшно"
+  },
+  {
+    "style": "electro",
+    "artist": "Хлеб",
+    "title": "Шашлындос"
+  },
+  {
+    "style": "electro",
+    "artist": "Cream Soda",
+    "title": "Никаких больше вечеринок",
+    "aliases": [
+      "Cream Soda Official"
+    ]
+  },
+  {
+    "style": "acoustique",
+    "artist": "Бумбокс",
+    "title": "Вахтёрам",
+    "aliases": [
+      "Boombox"
+    ]
+  },
+  {
+    "style": "acoustique",
+    "artist": "Аквариум",
+    "title": "Город золотой",
+    "aliases": [
+      "Aquarium",
+      "Борис Гребенщиков"
+    ]
+  },
+  {
+    "style": "acoustique",
+    "artist": "Мельница",
+    "title": "Ночная кобыла"
+  },
+  {
+    "style": "acoustique",
+    "artist": "Сурганова и Оркестр",
+    "title": "Мураками",
+    "aliases": [
+      "Surganova and Orchestra",
+      "Светлана Сурганова"
+    ]
+  },
+  {
+    "style": "acoustique",
+    "artist": "Ночные Снайперы",
+    "title": "31-я весна"
+  },
+  {
+    "style": "acoustique",
+    "artist": "Мураками",
+    "title": "Нелюбовь",
+    "aliases": [
+      "Murakami"
+    ]
+  },
+  {
+    "style": "acoustique",
+    "artist": "Наутилус Помпилиус",
+    "title": "Я хочу быть с тобой"
+  },
+  {
+    "style": "acoustique",
+    "artist": "Animal ДжаZ",
+    "title": "Три полоски"
+  }
+]

@@ -73,6 +73,7 @@ import {
 import { productionEntrySchema, type ProductionEntry } from "@/lib/schemas/production";
 import { placementSummarySchema, type PlacementRecord, type PlacementSummary } from "@/lib/schemas/placement";
 import { preferencesSchema, topicSchema, type Preferences, type Topic } from "@/lib/schemas/preferences";
+import type { MusicStyle } from "@/lib/schemas/music";
 import {
   reviewGradeSchema,
   reviewModeSchema,
@@ -344,6 +345,7 @@ export async function fetchPreferences(client: Client, userId: string): Promise<
     generationTime: p.generation_time.slice(0, 5), // "HH:mm:ss" -> "HH:mm"
     timeZone: p.time_zone,
     showStreak: p.show_streak,
+    musicStyles: p.music_styles ?? [],
   });
 }
 
@@ -791,6 +793,11 @@ export function createSupabaseRepository(
   async function getAccountEmail(): Promise<string | null> {
     const { data } = await client.auth.getUser();
     return data.user?.email ?? null;
+  }
+
+  async function saveMusicStyles(styles: MusicStyle[]): Promise<void> {
+    const { error } = await client.from("profiles").update({ music_styles: styles }).eq("id", userId);
+    if (error) throw new Error(`Supabase (styles de musique) : ${error.message}`);
   }
 
   async function savePreferences(preferences: Preferences): Promise<void> {
@@ -1891,6 +1898,7 @@ export function createSupabaseRepository(
     getToday,
     getPreferences,
     savePreferences,
+    saveMusicStyles,
     getMission,
     listMissionRequests,
     setMissionRequest,

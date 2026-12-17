@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { PlayIcon } from "@/components/icons";
-import { youtubeEmbedUrl } from "@/lib/content/youtube";
+import { youtubeEmbedUrl, youtubePlaylistEmbedUrl } from "@/lib/content/youtube";
 import type { Language } from "@/lib/schemas/common";
 
 /**
@@ -15,12 +15,15 @@ export function YouTubePlayer({
   title,
   language,
   startPlaying = false,
+  playlist,
 }: {
   videoId: string;
   title: string;
   language: Language;
   /** The learner already asked to watch (e.g. « Regarder ici »): skip the facade. */
   startPlaying?: boolean;
+  /** Videos played after this one, in order (a playlist built by the app, no account needed). */
+  playlist?: readonly string[];
 }) {
   const [playing, setPlaying] = useState(startPlaying);
 
@@ -28,7 +31,7 @@ export function YouTubePlayer({
     return (
       <div className="aspect-video w-full overflow-hidden rounded-2xl bg-ink">
         <iframe
-          src={youtubeEmbedUrl(videoId, language)}
+          src={playlist?.length ? youtubePlaylistEmbedUrl([videoId, ...playlist], language) : youtubeEmbedUrl(videoId, language)}
           title={title}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
@@ -43,7 +46,7 @@ export function YouTubePlayer({
     <button
       type="button"
       onClick={() => setPlaying(true)}
-      aria-label={`Lire la vidéo : ${title}`}
+      aria-label={playlist?.length ? `Écouter la playlist : ${title}` : `Lire la vidéo : ${title}`}
       className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl bg-ink px-5 text-center text-paper transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <span className="flex size-14 items-center justify-center rounded-full bg-paper text-ink">

@@ -20,3 +20,16 @@ describe("savePreferences and the production level", () => {
     expect(JSON.stringify(args)).not.toContain("production");
   });
 });
+
+describe("music styles", () => {
+  it("writes only the profile's music_styles column", async () => {
+    const eq = vi.fn(async () => ({ error: null }));
+    const update = vi.fn(() => ({ eq }));
+    const from = vi.fn(() => ({ update }));
+    const repo = createSupabaseRepository({ from } as never, "user-1");
+    await repo.saveMusicStyles(["rock", "pop"]);
+    expect(from).toHaveBeenCalledWith("profiles");
+    expect(update).toHaveBeenCalledWith({ music_styles: ["rock", "pop"] });
+    expect(eq).toHaveBeenCalledWith("id", "user-1");
+  });
+});
