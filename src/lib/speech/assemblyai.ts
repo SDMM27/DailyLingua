@@ -22,7 +22,10 @@ export interface TranscribeDeps {
   fetch?: typeof fetch;
   /** Delay between two status checks. */
   pollMs?: number;
-  /** Longest wait for the transcript, upload included. */
+  /**
+   * Longest wait for the transcript, upload included. Every request ends by then, so the deletion
+   * (two tries of 10 s at most) always runs within the route's 60 s.
+   */
   timeoutMs?: number;
 }
 
@@ -44,7 +47,7 @@ async function deleteWith(doFetch: typeof fetch, apiKey: string, id: string): Pr
 export async function transcribe(
   audio: Blob,
   language: Language,
-  { apiKey, fetch: doFetch = fetch, pollMs = 1000, timeoutMs = 45_000 }: TranscribeDeps,
+  { apiKey, fetch: doFetch = fetch, pollMs = 1000, timeoutMs = 30_000 }: TranscribeDeps,
 ): Promise<{ text: string; seconds: number }> {
   const deadline = Date.now() + timeoutMs;
   async function deleteTranscript(id: string) {
@@ -53,14 +56,19 @@ export async function transcribe(
     console.error(`AssemblyAI: transcript ${id} could not be deleted`);
   }
   const headers = { authorization: apiKey };
-  // Every request is bounded, so a hung call can never hold the deletion back.
-  const requestTimeout = () => AbortSignal.timeout(Math.min(timeoutMs, 30_000));
+  // Every request ends by the deadline, so a hung call can never hold the deletion back.
+  const requestTimeout = () => AbortSignal.timeout(Math.max(1, deadline - Date.now()));
   async function call(path: string, init: RequestInit): Promise<Record<string, unknown>> {
-    const response = await doFetch(`${HOST}${path}`, {
-      ...init,
-      headers: { ...headers, ...(init.headers as object) },
-      signal: requestTimeout(),
-    });
+    let response: Response;
+    try {
+      response = await doFetch(`${HOST}${path}`, {
+        ...init,
+        headers: { ...headers, ...(init.headers as object) },
+        signal: requestTimeout(),
+      });
+    } catch {
+      throw new SpeechUnavailableError(`AssemblyAI ${path}: no answer`);
+    }
     if (!response.ok) throw new SpeechUnavailableError(`AssemblyAI ${path}: HTTP ${response.status}`);
     return (await response.json()) as Record<string, unknown>;
   }

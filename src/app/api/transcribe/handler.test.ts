@@ -92,6 +92,13 @@ describe("handleTranscribeRequest", () => {
     expect(c.repo.claimTranscription).toHaveBeenCalledOnce();
   });
 
+  it("still returns the text when logging its length fails", async () => {
+    ctx.repo.finishTranscription.mockRejectedValueOnce(new Error("db down"));
+    const { status, body } = await call(ctx.deps);
+    expect(status).toBe(200);
+    expect(body.text).toBe("Я хотеть пить");
+  });
+
   it("answers 503 without a key, before any call", async () => {
     const c = makeDeps();
     expect((await call({ ...c.deps, apiKey: undefined })).status).toBe(503);

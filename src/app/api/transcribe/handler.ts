@@ -60,7 +60,10 @@ export async function handleTranscribeRequest(request: Request, deps: Transcribe
 
   try {
     const { text, seconds } = await deps.transcribe(audio, session.language);
-    await repo.finishTranscription(claim, seconds);
+    // The text matters more than the logged length: a logging failure must not lose it.
+    await repo.finishTranscription(claim, seconds).catch((error: unknown) => {
+      console.error(error instanceof Error ? error.message : "transcription log failed");
+    });
     if (!text) return fail(422, "Rien n’a été entendu. Réessaie plus près du micro.");
     return Response.json({ text });
   } catch (error) {

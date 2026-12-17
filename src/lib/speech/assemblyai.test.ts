@@ -70,6 +70,20 @@ describe("transcribe", () => {
     expect(calls.at(-1)?.init?.method).toBe("DELETE");
   });
 
+  it("aborts a request that hangs past the deadline, then deletes the transcript", async () => {
+    const { fetch, calls } = fakeFetch([{ status: "processing" }]);
+    const hanging = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith("/v2/transcript/t1") && init?.method === "GET") {
+        return new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+      }
+      return fetch(url, init);
+    });
+    await expect(transcribe(audio, "ru", { apiKey: "k", fetch: hanging, pollMs: 0, timeoutMs: 30 })).rejects.toBeInstanceOf(
+      SpeechUnavailableError,
+    );
+    expect(calls.at(-1)?.init?.method).toBe("DELETE");
+  });
+
   it("throws when the upload is refused, without any transcript to delete", async () => {
     const fetch = vi.fn(async () => json({ error: "nope" }, 401));
     await expect(transcribe(audio, "ru", { apiKey: "k", fetch, pollMs: 0 })).rejects.toBeInstanceOf(SpeechUnavailableError);
