@@ -70,6 +70,16 @@ async function failure(client: FeedbackParseClient, req = request): Promise<Gene
   throw new Error("expected a failure");
 }
 
+describe("buildWritingFeedbackMessage, recorded speech", () => {
+  it("says when the text is a transcript of the learner's speech, and only then", () => {
+    expect(buildWritingFeedbackMessage({ ...request, mode: "spoken", fromSpeech: true })).toContain(
+      "text source: automatic transcript of the learner's recorded speech",
+    );
+    expect(buildWritingFeedbackMessage({ ...request, mode: "spoken" })).not.toContain("text source");
+    expect(WRITING_FEEDBACK_SYSTEM_PROMPT).toMatch(/transcript[\s\S]*ignore punctuation, capitalisation and hesitation/);
+  });
+});
+
 describe("buildWritingFeedbackMessage", () => {
   it("gives the level, the purpose's register, the task and the text", () => {
     const message = buildWritingFeedbackMessage(request);

@@ -19,6 +19,7 @@ import { checkBudget } from "@/lib/domain/time-budget";
 import { recallTarget } from "@/lib/generation/plan-activities";
 import type { Language } from "@/lib/schemas/common";
 import type { Topic } from "@/lib/schemas/preferences";
+import { SPEECH_LIMITS } from "@/lib/schemas/speech";
 import type { VocabularyItem } from "@/lib/schemas/vocabulary";
 
 export const metadata: Metadata = { title: "Mission du jour" };
@@ -159,6 +160,12 @@ export default async function MissionPage() {
       furtherContents={furtherContents}
       reviewsLeft={reviewsLeft}
       musicStyles={preferences.musicStyles}
+      speech={{
+        consent: preferences.speechConsent,
+        maxSeconds: Object.fromEntries(
+          preferences.goals.map((g) => [g.language, SPEECH_LIMITS.maxSeconds[g.productionLevel ?? g.level]]),
+        ),
+      }}
     />
   );
 }

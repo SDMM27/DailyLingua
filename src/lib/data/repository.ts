@@ -121,6 +121,19 @@ export interface DailyLinguaRepository {
   savePreferences(preferences: Preferences): Promise<void>;
   /** The music styles of the « Pour aller plus loin » card (one list for every language). */
   saveMusicStyles(styles: MusicStyle[]): Promise<void>;
+  /** Consent to send the voice for transcription (recorded speaking); false withdraws it. */
+  setSpeechConsent(consent: boolean): Promise<void>;
+  /**
+   * Reserves one transcription of the day atomically (failed ones count too); null when the
+   * learner already used `limit` on `usedOn`. Returns the log entry to complete.
+   */
+  claimTranscription(entry: { sessionId: string; usedOn: DateKey; limit: number }): Promise<string | null>;
+  /** The spoken-production facts of one of the user's sessions, or null when it is not theirs. */
+  getSpeechSession(
+    sessionId: string,
+  ): Promise<{ language: Language; mode: "writing" | "spoken" | "speaking"; missionDate: DateKey; level: CefrLevel } | null>;
+  /** Records the length of a claimed transcription (its length only: no audio, no text). */
+  finishTranscription(id: string, seconds: number): Promise<void>;
 
   getMission(date: DateKey): Promise<Mission | null>;
   /** The domains the user asked for their missions from today on (« Demain, plutôt »), one per language and day. */
@@ -185,7 +198,7 @@ export interface DailyLinguaRepository {
    * Saves the text, ticks the writing step, then asks the language model for a review. A failed
    * or slow review comes back as `unavailable`: the step stays done.
    */
-  requestWritingFeedback(sessionId: string, body: string): Promise<WritingFeedbackResult>;
+  requestWritingFeedback(sessionId: string, body: string, options?: { fromSpeech?: boolean }): Promise<WritingFeedbackResult>;
   /** Adds an expression of the mission to the vocabulary. Idempotent. */
   saveExpression(sessionId: string, expressionId: string): Promise<void>;
 
@@ -341,6 +354,12 @@ export function createMockRepository(): DailyLinguaRepository {
     },
     savePreferences: readOnly,
     saveMusicStyles: readOnly,
+    setSpeechConsent: readOnly,
+    claimTranscription: readOnly,
+    finishTranscription: readOnly,
+    async getSpeechSession() {
+      return null;
+    },
     async getMission(date) {
       // The demo only has a mission for the current day.
       return date === today() ? missionSchema.parse(buildMockMission(date)) : null;

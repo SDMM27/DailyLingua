@@ -55,8 +55,8 @@ export async function prepareTodayMission(input: unknown): Promise<ActionResult<
 
 /** Finishes the written production of a session and asks for its review (see the repository). */
 export async function requestWritingFeedback(input: unknown): Promise<ActionResult<WritingFeedbackResult>> {
-  return runAction(requestWritingFeedbackInputSchema, input, (repo, { sessionId, body }) =>
-    repo.requestWritingFeedback(sessionId, body),
+  return runAction(requestWritingFeedbackInputSchema, input, (repo, { sessionId, body, fromSpeech }) =>
+    repo.requestWritingFeedback(sessionId, body, { fromSpeech: fromSpeech === true }),
   );
 }
 

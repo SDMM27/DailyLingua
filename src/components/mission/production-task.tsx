@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { MicIcon, PenIcon } from "@/components/icons";
 import type { Language } from "@/lib/schemas/common";
 import { MAX_PRODUCTION_LENGTH, type ProductionTask as ProductionTaskData } from "@/lib/schemas/mission";
@@ -10,7 +10,9 @@ import {
   type WritingFeedbackResult,
   type WritingReviewState,
 } from "@/lib/schemas/writing-feedback";
+import { PILL_BUTTON_CLASS } from "@/components/ui/listen-button";
 import { SpeakAloud } from "./speak-aloud";
+import { VoiceRecorder, canRecordVoice } from "./voice-recorder";
 import { WritingFeedbackCard } from "./writing-feedback-card";
 
 function countWords(text: string): number {
@@ -24,6 +26,18 @@ const SAVE_DELAY_MS = 800;
 const COUNTER_THRESHOLD = 0.8;
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
+
+/** Recorded speaking for a spoken task: given for a signed-in learner whose language can be transcribed. */
+export interface SpeechOptions {
+  sessionId: string;
+  /** Already agreed to send their voice for transcription. */
+  consent: boolean;
+  maxSeconds: number;
+  /** Saves the consent; resolves to whether it was saved. */
+  onConsent: () => Promise<boolean>;
+}
+
+const noSubscription = () => () => {};
 
 const STATUS_LABELS: Record<SaveStatus, string> = {
   idle: "",
@@ -45,13 +59,15 @@ export function ProductionTask({
   onSave,
   onRequestFeedback,
   initialReview,
+  speech,
 }: {
   language: Language;
   task: ProductionTaskData;
   initialText?: string;
   onSave?: (text: string) => Promise<boolean>;
-  onRequestFeedback?: (text: string) => Promise<WritingFeedbackResult | null>;
+  onRequestFeedback?: (text: string, options?: { fromSpeech: true }) => Promise<WritingFeedbackResult | null>;
   initialReview?: WritingReviewState;
+  speech?: SpeechOptions;
 }) {
   const [text, setText] = useState(initialText);
   const [status, setStatus] = useState<SaveStatus>("idle");
@@ -62,6 +78,14 @@ export function ProductionTask({
   const lastSaved = useRef(initialText);
   const latest = useRef({ text, onSave });
   const textareaId = useId();
+  // Known on the client only: the server renders the written version, the browser may add speaking.
+  const canRecord = useSyncExternalStore(noSubscription, canRecordVoice, () => false);
+  const speaking = Boolean(speech) && task.mode === "spoken" && canRecord;
+  const [way, setWay] = useState<"speak" | "write">("speak");
+  const [consent, setConsent] = useState(speech?.consent ?? false);
+  const [fromSpeech, setFromSpeech] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
+  const speakMode = speaking && way === "speak";
 
   useEffect(() => {
     latest.current = { text, onSave };
@@ -99,7 +123,7 @@ export function ProductionTask({
     const body = text;
     setLoading(true);
     setNotice(null);
-    const result = await onRequestFeedback(body);
+    const result = fromSpeech ? await onRequestFeedback(body, { fromSpeech: true }) : await onRequestFeedback(body);
     setLoading(false);
     if (!result) return;
     // The server saved the text it was sent.
@@ -116,6 +140,38 @@ export function ProductionTask({
         ? `Tu as utilisé les ${WRITING_FEEDBACK_LIMITS.attemptsPerSession} corrections de ce texte.`
         : "La correction n’est pas disponible pour l’instant. Ton texte est enregistré et l’étape est cochée.",
     );
+  }
+
+  async function giveConsent() {
+    if (!speech) return;
+    if (await speech.onConsent()) setConsent(true);
+    else setSpeechError("Ton accord n’a pas pu être enregistré. Réessaie dans un instant.");
+  }
+
+  async function transcribeRecording(audio: Blob) {
+    if (!speech) return;
+    setSpeechError(null);
+    const form = new FormData();
+    form.set("sessionId", speech.sessionId);
+    form.set("audio", audio, "speech");
+    try {
+      const response = await fetch("/api/transcribe", { method: "POST", body: form });
+      const body = (await response.json().catch(() => ({}))) as { text?: string; error?: string };
+      if (response.ok && body.text) {
+        setText(body.text);
+        setFromSpeech(true);
+        return;
+      }
+      setSpeechError(body.error ?? "La transcription n’a pas abouti. Réessaie, ou écris ton texte.");
+    } catch {
+      setSpeechError("La transcription n’a pas abouti. Réessaie, ou écris ton texte.");
+    }
+  }
+
+  function writeInstead() {
+    setWay("write");
+    setFromSpeech(false);
+    setSpeechError(null);
   }
 
   const attemptsLeft = review?.attemptsLeft ?? WRITING_FEEDBACK_LIMITS.attemptsPerSession;
@@ -154,8 +210,46 @@ export function ProductionTask({
 
       {task.mode !== "speaking" ? (
         <div className="mt-4">
-          <label htmlFor={textareaId} className="sr-only">
-            Ton texte
+          {speaking && (
+            <div className="mb-4 space-y-3">
+              {speakMode && !consent ? (
+                <div className="rounded-2xl border border-line px-4 py-3 text-[13px] leading-relaxed text-ink-soft">
+                  <p>
+                    Pour corriger ce que tu dis, ton enregistrement est envoyé à AssemblyAI, un service de
+                    transcription dont les serveurs sont dans l’Union européenne. Il est supprimé chez eux dès que
+                    le texte est lu ; Daily Lingua ne garde que le texte. Tu peux retirer ton accord dans les
+                    préférences.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={giveConsent} className={PILL_BUTTON_CLASS}>
+                      J’accepte
+                    </button>
+                    <button type="button" onClick={writeInstead} className={PILL_BUTTON_CLASS}>
+                      Écrire plutôt
+                    </button>
+                  </div>
+                </div>
+              ) : speakMode ? (
+                <>
+                  <VoiceRecorder maxSeconds={speech!.maxSeconds} onSend={transcribeRecording} />
+                  <button type="button" onClick={writeInstead} className="text-sm text-ink-soft underline underline-offset-4">
+                    Écrire plutôt
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setWay("speak")} className="text-sm text-ink-soft underline underline-offset-4">
+                  M’enregistrer plutôt
+                </button>
+              )}
+              {speechError && (
+                <p role="alert" className="text-sm text-danger">
+                  {speechError}
+                </p>
+              )}
+            </div>
+          )}
+          <label htmlFor={textareaId} className={fromSpeech ? "mb-1.5 block text-xs font-medium text-muted" : "sr-only"}>
+            {fromSpeech ? "Ce que tu as dit (transcription automatique)" : "Ton texte"}
           </label>
           <textarea
             id={textareaId}
@@ -164,7 +258,7 @@ export function ProductionTask({
             onChange={(e) => setText(e.target.value)}
             rows={6}
             maxLength={MAX_PRODUCTION_LENGTH}
-            readOnly={loading}
+            readOnly={loading || fromSpeech}
             placeholder="Écris ici…"
             className="w-full resize-y rounded-2xl border border-line bg-surface px-4 py-3 font-serif leading-relaxed placeholder:text-muted focus:border-ink-soft focus:outline-none"
           />

@@ -33,4 +33,5 @@ export const MOCK_PREFERENCES: Preferences = {
   timeZone: DEFAULT_TIME_ZONE,
   showStreak: true,
   musicStyles: [],
+  speechConsent: false,
 };

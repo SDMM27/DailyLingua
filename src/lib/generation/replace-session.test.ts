@@ -26,6 +26,7 @@ const preferences: Preferences = {
   timeZone: "Europe/Paris",
   showStreak: true,
   musicStyles: [],
+  speechConsent: false,
 };
 
 const content = (language: Language, n: number): CandidateContent => ({
