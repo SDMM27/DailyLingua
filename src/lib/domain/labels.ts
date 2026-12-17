@@ -1,6 +1,7 @@
 import type { SourceAccess } from "@/lib/schemas/content";
 import type { CefrLevel, ContentType } from "@/lib/schemas/common";
 import type { ActivityKind } from "@/lib/schemas/mission";
+import type { MusicStyle } from "@/lib/schemas/music";
 import type { PlacementConfidence } from "@/lib/schemas/placement";
 import type { DifficultyMode, LanguagePurpose, Topic } from "@/lib/schemas/preferences";
 import type { ReviewMode } from "@/lib/schemas/vocabulary";
@@ -76,3 +77,11 @@ export const WEEKDAY_NAMES = ["lundi", "mardi", "mercredi", "jeudi", "vendredi",
 export function topicLabel(topic: Topic): string {
   return topic.charAt(0).toLocaleUpperCase("fr") + topic.slice(1);
 }
+
+export const MUSIC_STYLE_LABELS: Record<MusicStyle, string> = {
+  pop: "Pop",
+  rock: "Rock",
+  rap: "Rap / hip-hop",
+  electro: "Électro",
+  acoustique: "Acoustique / folk",
+};

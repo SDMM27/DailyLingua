@@ -433,14 +433,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "content_types": (string)[],"created_at": string,"daily_minutes": number,"difficulty": string,"generation_time": string,"id": string,"show_streak": boolean,"time_zone": string,"topics": (string)[],"updated_at": string
+                    "content_types": (string)[],"created_at": string,"daily_minutes": number,"difficulty": string,"generation_time": string,"id": string,"music_styles": (string)[],"show_streak": boolean,"time_zone": string,"topics": (string)[],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id": string,"show_streak"?: boolean,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
+                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id": string,"music_styles"?: (string)[],"show_streak"?: boolean,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
                   }
                   Update: {
-                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id"?: string,"show_streak"?: boolean,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
+                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id"?: string,"music_styles"?: (string)[],"show_streak"?: boolean,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -735,6 +735,9 @@ isOneToOne: false
                            },
 "fail_mission_generation":
 { Args: { "p_error": string,"p_mission_id": string }; Returns: undefined
+                           },
+"is_valid_music_styles":
+{ Args: { "p_styles": (string)[] }; Returns: boolean
                            },
 "is_valid_weekdays":
 { Args: { "p_days": (number)[] }; Returns: boolean

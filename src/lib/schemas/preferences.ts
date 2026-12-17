@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { musicStyleSchema } from "./music";
 import { isValidTimeZone } from "@/lib/domain/dates";
 import { WEEKDAY_NAMES } from "@/lib/domain/labels";
 import { ALL_WEEKDAYS, minutesOnWeekday } from "@/lib/domain/schedule";
@@ -87,6 +88,8 @@ export const preferencesSchema = z
     timeZone: z.string().min(1).refine(isValidTimeZone, "Fuseau horaire inconnu"),
     /** Day streak shown on the home page; missing = shown, so data from before the field still parses. */
     showStreak: z.boolean().default(true),
+    /** Music styles of the « Pour aller plus loin » card, for every language; empty = every style. */
+    musicStyles: z.array(musicStyleSchema).default([]),
   })
   .superRefine((prefs, ctx) => {
     // A day may carry any number of languages, as long as they fit in 120 minutes together.

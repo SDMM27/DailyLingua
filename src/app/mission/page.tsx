@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
@@ -7,12 +8,15 @@ import { RestDayCard } from "@/components/mission/rest-day-card";
 import { MissionPreparing } from "@/components/mission/mission-preparing";
 import { MissionView } from "@/components/mission/mission-view";
 import { PathMission, loadPathRows } from "@/components/mission/path-mission";
+import { ContentItem } from "@/components/reading/content-item";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import { formatLongDate } from "@/lib/domain/dates";
+import { wantedLevels } from "@/lib/domain/levels";
 import { goalsForDate } from "@/lib/domain/schedule";
 import { dueToday } from "@/lib/domain/spaced-repetition";
 import { checkBudget } from "@/lib/domain/time-budget";
+import { recallTarget } from "@/lib/generation/plan-activities";
 import type { Language } from "@/lib/schemas/common";
 import type { Topic } from "@/lib/schemas/preferences";
 import type { VocabularyItem } from "@/lib/schemas/vocabulary";
@@ -20,6 +24,8 @@ import type { VocabularyItem } from "@/lib/schemas/vocabulary";
 export const metadata: Metadata = { title: "Mission du jour" };
 // Preparing the mission (server action called from this page) can wait for the language model.
 export const maxDuration = 120;
+/** Extra contents per language in « Pour aller plus loin ». */
+const FURTHER_CONTENTS = 3;
 
 export default async function MissionPage() {
   await connection();
@@ -86,12 +92,38 @@ export default async function MissionPage() {
   // The domains asked for today: a session whose content has none of them says so.
   const requestedTopics: Partial<Record<Language, Topic>> = {};
   for (const request of requests) if (request.date === today) requestedTopics[request.language] = request.topic;
-  // Words due today per language, for the quiz block (same rule as the review screen).
+  // Words due today per language: the quiz block, and the reviews left for « Pour aller plus loin ».
   const dueWords: Partial<Record<Language, VocabularyItem[]>> = {};
-  if (mission.sessions.some((s) => s.activities.some((a) => a.kind === "recall"))) {
-    const [items, lists] = await Promise.all([repo.listVocabulary(), repo.listVocabularyLists()]);
-    for (const item of dueToday(items, today, lists)) (dueWords[item.language] ??= []).push(item);
+  const [items, lists] = await Promise.all([repo.listVocabulary(), repo.listVocabularyLists()]);
+  for (const item of dueToday(items, today, lists)) (dueWords[item.language] ??= []).push(item);
+  const reviewsLeft: Partial<Record<Language, number>> = {};
+  for (const session of mission.sessions) {
+    const recall = session.activities.find((a) => a.kind === "recall");
+    const quizzed = recall ? recallTarget(recall.estimatedMinutes) : 0;
+    reviewsLeft[session.language] = Math.max(0, (dueWords[session.language]?.length ?? 0) - quizzed);
   }
+  // More contents at the learner's level (as on /lire), the mission's own ones left out.
+  const inMission = new Set(mission.sessions.map((s) => s.content.url));
+  const now = new Date();
+  const furtherContents: Partial<Record<Language, ReactNode>> = {};
+  await Promise.all(
+    mission.sessions.map(async (session) => {
+      const goal = preferences.goals.find((g) => g.language === session.language);
+      if (!goal) return;
+      const found = await repo.listContents([session.language], FURTHER_CONTENTS + inMission.size, {
+        levels: wantedLevels(goal.level, preferences.difficulty),
+      });
+      const picked = found.filter((c) => !inMission.has(c.url)).slice(0, FURTHER_CONTENTS);
+      if (picked.length === 0) return;
+      furtherContents[session.language] = (
+        <div>
+          {picked.map((item) => (
+            <ContentItem key={item.id} item={item} now={now} timeZone={preferences.timeZone} />
+          ))}
+        </div>
+      );
+    }),
+  );
   const header = (
     <>
       <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour">
@@ -124,6 +156,9 @@ export default async function MissionPage() {
       dueWords={dueWords}
       today={today}
       header={header}
+      furtherContents={furtherContents}
+      reviewsLeft={reviewsLeft}
+      musicStyles={preferences.musicStyles}
     />
   );
 }

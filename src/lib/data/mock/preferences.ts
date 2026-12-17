@@ -32,4 +32,5 @@ export const MOCK_PREFERENCES: Preferences = {
   generationTime: "07:00",
   timeZone: DEFAULT_TIME_ZONE,
   showStreak: true,
+  musicStyles: [],
 };

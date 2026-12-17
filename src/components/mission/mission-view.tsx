@@ -17,11 +17,13 @@ import { recallTarget } from "@/lib/generation/plan-activities";
 import type { DateKey, Language } from "@/lib/schemas/common";
 import type { ReviewGrade, ReviewMode, VocabularyItem } from "@/lib/schemas/vocabulary";
 import type { Topic } from "@/lib/schemas/preferences";
+import type { MusicStyle } from "@/lib/schemas/music";
 import { completedMinutes, missionMinutes, sessionMinutes } from "@/lib/domain/time-budget";
 import type { LanguageSession, Mission, MissionProgress } from "@/lib/schemas/mission";
 import type { WritingFeedbackResult, WritingReviewState } from "@/lib/schemas/writing-feedback";
 import { ContentCard } from "./content-card";
 import { ExpressionList } from "./expression-list";
+import { FurtherBlock } from "./further-block";
 import { MissionProgressRail } from "./mission-progress-rail";
 import { ProductionTask } from "./production-task";
 import { Quiz } from "./quiz";
@@ -50,6 +52,9 @@ export function MissionView({
   dueWords = {},
   today,
   header,
+  furtherContents,
+  reviewsLeft = {},
+  musicStyles = [],
 }: {
   mission: Mission;
   progress: MissionProgress;
@@ -63,6 +68,12 @@ export function MissionView({
   today?: DateKey;
   /** Title and banners, shown above the mission in the main column. */
   header?: ReactNode;
+  /** « Pour aller plus loin »: more contents per language, rendered by the page. Absent = no block. */
+  furtherContents?: Partial<Record<Language, ReactNode>>;
+  /** Words still due per language once the quiz is done. */
+  reviewsLeft?: Partial<Record<Language, number>>;
+  /** Music styles chosen by the learner. */
+  musicStyles?: MusicStyle[];
 }) {
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(progress.completedActivityIds));
   const [answers, setAnswers] = useState<Answers>(progress.answers);
@@ -217,6 +228,18 @@ export function MissionView({
               {total} minutes aujourd’hui · {savedExpressions.size} expressions mises de côté
             </p>
           </Card>
+        )}
+
+        {furtherContents && today && (
+          <FurtherBlock
+            finished={finished}
+            languages={mission.sessions.map((s) => s.language)}
+            contents={furtherContents}
+            reviewsLeft={reviewsLeft}
+            musicStyles={musicStyles}
+            today={today}
+            persist={persist}
+          />
         )}
       </div>
       </div>

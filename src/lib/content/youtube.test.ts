@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { youtubeEmbedUrl, youtubeVideoId, youtubeWatchUrl } from "./youtube";
+import { youtubeEmbedUrl, youtubePlaylistEmbedUrl, youtubeVideoId, youtubeWatchUrl } from "./youtube";
 
 describe("youtubeVideoId", () => {
   it("reads the id of a watch link on the YouTube hosts", () => {
@@ -41,5 +41,17 @@ describe("youtubeEmbedUrl", () => {
     expect(youtubeEmbedUrl("abcdEFGhi_1", "de")).toBe(
       "https://www.youtube-nocookie.com/embed/abcdEFGhi_1?autoplay=1&playsinline=1&rel=0&hl=fr&cc_lang_pref=de&cc_load_policy=1",
     );
+  });
+});
+
+describe("youtubePlaylistEmbedUrl", () => {
+  it("plays the first video, then the others in order", () => {
+    const url = youtubePlaylistEmbedUrl(["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"], "ru");
+    expect(url.startsWith("https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?")).toBe(true);
+    expect(url).toContain("playlist=bbbbbbbbbbb,ccccccccccc");
+    const params = new URL(url).searchParams;
+    expect(params.get("playlist")).toBe("bbbbbbbbbbb,ccccccccccc");
+    expect(params.get("cc_lang_pref")).toBe("ru");
+    expect(params.get("autoplay")).toBe("1");
   });
 });
