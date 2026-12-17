@@ -23,6 +23,10 @@ describe("pickOfficialVideo", () => {
     expect(pickOfficialVideo([result("accent00001", "Stromae")], "Stromaé")?.videoId).toBe("accent00001");
   });
 
+  it("accepts another spelling of the artist's name", () => {
+    expect(pickOfficialVideo([result("latin000000", "Zemfira")], "Земфира", ["Zemfira"])?.videoId).toBe("latin000000");
+  });
+
   it("returns null when no channel belongs to the artist", () => {
     expect(pickOfficialVideo([result("other000000", "Lyrics World"), result("other000001", "Karaoke")], "Mahmood")).toBeNull();
   });

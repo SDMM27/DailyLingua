@@ -20,21 +20,25 @@ const fold = (text: string) => text.normalize("NFD").replace(/\p{M}+/gu, "").toL
 const compact = (text: string) => fold(text).replace(/[\s._-]+/g, "");
 
 /**
- * The first result published by the artist: their own channel, YouTube's auto-generated
+ * The first result published by the artist (under their name or one of its other spellings, e.g.
+ * the Latin one): their own channel, YouTube's auto-generated
  * "<artist> - Topic" channel, or their VEVO channel. Null when none is theirs (fan uploads,
  * lyrics channels, compilations are never taken).
  */
 export function pickOfficialVideo(
   results: readonly SearchResult[],
   artist: string,
+  aliases: readonly string[] = [],
 ): { videoId: string; channel: string; channelId: string } | null {
-  const name = fold(artist);
-  const tight = compact(artist);
+  const names = [artist, ...aliases];
   const official = results.find(({ channelTitle }) => {
     const channel = fold(channelTitle);
-    if (channel === name || channel === `${name} - topic`) return true;
     const packed = compact(channelTitle);
-    return packed.endsWith("vevo") && packed.slice(0, -4) === tight;
+    return names.some((n) => {
+      const name = fold(n);
+      if (channel === name || channel === `${name} - topic`) return true;
+      return packed.endsWith("vevo") && packed.slice(0, -4) === compact(n);
+    });
   });
   return official ? { videoId: official.videoId, channel: official.channelTitle, channelId: official.channelId } : null;
 }

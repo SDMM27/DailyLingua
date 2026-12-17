@@ -29,7 +29,15 @@ if (!key) {
 }
 
 const candidates = z
-  .array(z.object({ style: musicStyleSchema, artist: z.string().min(1), title: z.string().min(1) }))
+  .array(
+    z.object({
+      style: musicStyleSchema,
+      artist: z.string().min(1),
+      title: z.string().min(1),
+      /** Other spellings of the artist's channel (Latin script, uppercase…). */
+      aliases: z.array(z.string().min(1)).optional(),
+    }),
+  )
   .parse(JSON.parse(readFileSync(`scripts/music-candidates/${language}.json`, "utf8")));
 const catalog: MusicTrack[] = musicTrackSchema.array().parse(JSON.parse(readFileSync(CATALOG_PATH, "utf8")));
 const known = (artist: string, title: string) =>
@@ -78,12 +86,14 @@ async function embeddable(videoId: string): Promise<boolean> {
 
 const rows: { style: string; chanson: string; résultat: string }[] = [];
 try {
-  for (const { style, artist, title } of candidates) {
+  for (const { style, artist, title, aliases } of candidates) {
     if (known(artist, title)) continue;
     const chanson = `${artist} – ${title}`;
-    const official = pickOfficialVideo(await search(artist, title), artist);
+    const results = await search(artist, title);
+    const official = pickOfficialVideo(results, artist, aliases);
     if (!official) {
-      rows.push({ style, chanson, résultat: "rejetée : aucune vidéo de l'artiste" });
+      const seen = [...new Set(results.map((r) => r.channelTitle))].slice(0, 3).join(" | ");
+      rows.push({ style, chanson, résultat: `rejetée : aucune vidéo de l'artiste (vu : ${seen})` });
       continue;
     }
     if (!(await channelTrusted(official.channelId, official.channel))) {
