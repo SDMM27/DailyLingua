@@ -18,4 +18,5 @@ export const ONBOARDING_DEFAULTS: Preferences = {
   generationTime: "07:00",
   timeZone: DEFAULT_TIME_ZONE,
   showStreak: true,
+  musicStyles: [],
 };

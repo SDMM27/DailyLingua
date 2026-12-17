@@ -51,6 +51,7 @@ import { grammarCardSchema, type GrammarCard, type RecordGrammarPracticeInput } 
 import { productionEntrySchema, type ProductionEntry } from "@/lib/schemas/production";
 import { placementSummarySchema, type PlacementRecord, type PlacementSummary } from "@/lib/schemas/placement";
 import { preferencesSchema, type Preferences, type Topic } from "@/lib/schemas/preferences";
+import type { MusicStyle } from "@/lib/schemas/music";
 import {
   vocabularyItemSchema,
   vocabularyListSchema,
@@ -118,6 +119,8 @@ export interface DailyLinguaRepository {
   /** Null until the user has chosen their languages (first run: see `requirePreferences`). */
   getPreferences(): Promise<Preferences | null>;
   savePreferences(preferences: Preferences): Promise<void>;
+  /** The music styles of the « Pour aller plus loin » card (one list for every language). */
+  saveMusicStyles(styles: MusicStyle[]): Promise<void>;
 
   getMission(date: DateKey): Promise<Mission | null>;
   /** The domains the user asked for their missions from today on (« Demain, plutôt »), one per language and day. */
@@ -337,6 +340,7 @@ export function createMockRepository(): DailyLinguaRepository {
       return preferencesSchema.parse(MOCK_PREFERENCES);
     },
     savePreferences: readOnly,
+    saveMusicStyles: readOnly,
     async getMission(date) {
       // The demo only has a mission for the current day.
       return date === today() ? missionSchema.parse(buildMockMission(date)) : null;

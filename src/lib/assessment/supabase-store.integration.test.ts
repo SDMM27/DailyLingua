@@ -44,6 +44,7 @@ const PREFERENCES: Preferences = {
   generationTime: "07:00",
   timeZone: "Europe/Paris",
   showStreak: true,
+  musicStyles: [],
 };
 
 const RESULTS = {
