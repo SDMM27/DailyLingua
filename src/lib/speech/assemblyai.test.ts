@@ -58,6 +58,18 @@ describe("transcribe", () => {
     expect(calls.at(-1)?.init?.method).toBe("DELETE");
   });
 
+  it("retries a failed deletion once", async () => {
+    const { fetch, calls } = fakeFetch([{ status: "completed", text: "да", audio_duration: 1 }]);
+    let deletes = 0;
+    const flaky = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "DELETE" && deletes++ === 0) return json({}, 500);
+      return fetch(url, init);
+    });
+    await transcribe(audio, "ru", { apiKey: "k", fetch: flaky, pollMs: 0 });
+    expect(deletes).toBe(2);
+    expect(calls.at(-1)?.init?.method).toBe("DELETE");
+  });
+
   it("throws when the upload is refused, without any transcript to delete", async () => {
     const fetch = vi.fn(async () => json({ error: "nope" }, 401));
     await expect(transcribe(audio, "ru", { apiKey: "k", fetch, pollMs: 0 })).rejects.toBeInstanceOf(SpeechUnavailableError);

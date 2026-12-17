@@ -125,6 +125,10 @@ export interface DailyLinguaRepository {
   setSpeechConsent(consent: boolean): Promise<void>;
   /** Transcriptions asked on `date` (the learner's day), failed ones included. */
   countTranscriptionsOn(date: DateKey): Promise<number>;
+  /** The spoken-production facts of one of the user's sessions, or null when it is not theirs. */
+  getSpeechSession(
+    sessionId: string,
+  ): Promise<{ language: Language; mode: "writing" | "spoken" | "speaking"; missionDate: DateKey; level: CefrLevel } | null>;
   /** Logs one transcription (its length only: no audio, no text). */
   logTranscription(entry: { sessionId: string; usedOn: DateKey; seconds: number }): Promise<void>;
 
@@ -352,6 +356,9 @@ export function createMockRepository(): DailyLinguaRepository {
       return 0;
     },
     logTranscription: readOnly,
+    async getSpeechSession() {
+      return null;
+    },
     async getMission(date) {
       // The demo only has a mission for the current day.
       return date === today() ? missionSchema.parse(buildMockMission(date)) : null;

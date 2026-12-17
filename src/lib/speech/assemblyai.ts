@@ -28,15 +28,39 @@ export interface TranscribeDeps {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function deleteWith(doFetch: typeof fetch, apiKey: string, id: string): Promise<boolean> {
+  try {
+    const response = await doFetch(`${HOST}/v2/transcript/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { authorization: apiKey },
+      signal: AbortSignal.timeout(10_000),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function transcribe(
   audio: Blob,
   language: Language,
   { apiKey, fetch: doFetch = fetch, pollMs = 1000, timeoutMs = 45_000 }: TranscribeDeps,
 ): Promise<{ text: string; seconds: number }> {
   const deadline = Date.now() + timeoutMs;
+  async function deleteTranscript(id: string) {
+    if (await deleteWith(doFetch, apiKey, id)) return;
+    if (await deleteWith(doFetch, apiKey, id)) return;
+    console.error(`AssemblyAI: transcript ${id} could not be deleted`);
+  }
   const headers = { authorization: apiKey };
+  // Every request is bounded, so a hung call can never hold the deletion back.
+  const requestTimeout = () => AbortSignal.timeout(Math.min(timeoutMs, 30_000));
   async function call(path: string, init: RequestInit): Promise<Record<string, unknown>> {
-    const response = await doFetch(`${HOST}${path}`, { ...init, headers: { ...headers, ...(init.headers as object) } });
+    const response = await doFetch(`${HOST}${path}`, {
+      ...init,
+      headers: { ...headers, ...(init.headers as object) },
+      signal: requestTimeout(),
+    });
     if (!response.ok) throw new SpeechUnavailableError(`AssemblyAI ${path}: HTTP ${response.status}`);
     return (await response.json()) as Record<string, unknown>;
   }
@@ -58,7 +82,8 @@ export async function transcribe(
         disfluencies: true,
       }),
     });
-    id = String(submitted.id);
+    if (typeof submitted.id !== "string" || submitted.id === "") throw new SpeechUnavailableError("AssemblyAI: no transcript id");
+    id = submitted.id;
     for (;;) {
       const t = await call(`/v2/transcript/${id}`, { method: "GET" });
       if (t.status === "completed") {
@@ -69,7 +94,9 @@ export async function transcribe(
       await sleep(pollMs);
     }
   } finally {
-    // Deleting the transcript also deletes the uploaded audio (AssemblyAI API reference).
-    if (id) await doFetch(`${HOST}/v2/transcript/${id}`, { method: "DELETE", headers }).catch(() => undefined);
+    // Deleting the transcript also deletes the uploaded audio (AssemblyAI API reference). Retried
+    // once; a failure is reported (status only). An upload whose transcript was never created is
+    // left to the account's data retention setting, set to its shortest value.
+    if (id) await deleteTranscript(id);
   }
 }

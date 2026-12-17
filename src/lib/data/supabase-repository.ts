@@ -30,7 +30,7 @@ import {
 } from "@/lib/schemas/alphabet";
 import { grammarCardSchema, type GrammarCard, type RecordGrammarPracticeInput } from "@/lib/schemas/grammar";
 import { languageInfo } from "@/lib/domain/languages";
-import { dateKeySchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
+import { cefrLevelSchema, dateKeySchema, languageSchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
 import {
   assessmentAnswersSchema,
   assessmentSchema,
@@ -817,6 +817,31 @@ export function createSupabaseRepository(
       .eq("used_on", date);
     if (error) throw new Error(`Supabase (transcriptions) : ${error.message}`);
     return count ?? 0;
+  }
+
+  async function getSpeechSession(sessionId: string) {
+    const { data: row, error } = await client
+      .from("mission_sessions")
+      .select("language, production, missions ( mission_date )")
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(`Supabase (session orale) : ${error.message}`);
+    if (!row?.missions) return null;
+    const language = languageSchema.parse(row.language);
+    const { data: goal } = await client
+      .from("user_languages")
+      .select("level, production_level")
+      .eq("user_id", userId)
+      .eq("language", language)
+      .maybeSingle();
+    const production = productionTaskSchema.parse(row.production);
+    return {
+      language,
+      mode: production.mode,
+      missionDate: row.missions.mission_date,
+      level: cefrLevelSchema.parse(goal?.production_level ?? goal?.level ?? "B1"),
+    };
   }
 
   async function logTranscription(entry: { sessionId: string; usedOn: DateKey; seconds: number }): Promise<void> {
@@ -1928,6 +1953,7 @@ export function createSupabaseRepository(
     setSpeechConsent,
     countTranscriptionsOn,
     logTranscription,
+    getSpeechSession,
     getMission,
     listMissionRequests,
     setMissionRequest,
