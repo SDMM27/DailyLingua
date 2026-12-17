@@ -809,14 +809,14 @@ export function createSupabaseRepository(
     if (error) throw new Error(`Supabase (accord oral) : ${error.message}`);
   }
 
-  async function countTranscriptionsOn(date: DateKey): Promise<number> {
-    const { count, error } = await client
-      .from("speech_transcriptions")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("used_on", date);
-    if (error) throw new Error(`Supabase (transcriptions) : ${error.message}`);
-    return count ?? 0;
+  async function claimTranscription(entry: { sessionId: string; usedOn: DateKey; limit: number }): Promise<string | null> {
+    const { data, error } = await client.rpc("claim_speech_transcription", {
+      p_session_id: entry.sessionId,
+      p_used_on: entry.usedOn,
+      p_limit: entry.limit,
+    });
+    if (error) throw new Error(`Supabase (quota oral) : ${error.message}`);
+    return data ?? null;
   }
 
   async function getSpeechSession(sessionId: string) {
@@ -844,10 +844,12 @@ export function createSupabaseRepository(
     };
   }
 
-  async function logTranscription(entry: { sessionId: string; usedOn: DateKey; seconds: number }): Promise<void> {
+  async function finishTranscription(id: string, seconds: number): Promise<void> {
     const { error } = await client
       .from("speech_transcriptions")
-      .insert({ user_id: userId, session_id: entry.sessionId, used_on: entry.usedOn, seconds: entry.seconds });
+      .update({ seconds: Math.max(0, Math.min(600, Math.round(seconds))) })
+      .eq("id", id)
+      .eq("user_id", userId);
     if (error) throw new Error(`Supabase (journal oral) : ${error.message}`);
   }
 
@@ -964,7 +966,11 @@ export function createSupabaseRepository(
    * Finishes the written production and asks for its review. The text is saved and the writing
    * step ticked first, so that a failed or slow review never leaves the task undone.
    */
-  async function requestWritingFeedback(sessionId: string, body: string): Promise<WritingFeedbackResult> {
+  async function requestWritingFeedback(
+    sessionId: string,
+    body: string,
+    { fromSpeech = false }: { fromSpeech?: boolean } = {},
+  ): Promise<WritingFeedbackResult> {
     await saveProduction(sessionId, body);
     const activities = unwrap(
       await client
@@ -981,7 +987,7 @@ export function createSupabaseRepository(
     let outcome: WritingFeedbackOutcome;
     const today = await getToday();
     try {
-      outcome = await options.reviewWriting({ userId, sessionId, body, today });
+      outcome = await options.reviewWriting({ userId, sessionId, body, today, fromSpeech });
     } catch (error) {
       console.error(error);
       return { status: "unavailable", attemptsLeft: 0 };
@@ -1951,8 +1957,8 @@ export function createSupabaseRepository(
     savePreferences,
     saveMusicStyles,
     setSpeechConsent,
-    countTranscriptionsOn,
-    logTranscription,
+    claimTranscription,
+    finishTranscription,
     getSpeechSession,
     getMission,
     listMissionRequests,

@@ -8,6 +8,7 @@ import {
   saveProduction,
   setActivityDone,
 } from "@/app/actions/mission";
+import { setSpeechConsent } from "@/app/actions/speech";
 import { reviewWord } from "@/app/actions/vocabulary";
 import { CheckIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
@@ -25,7 +26,7 @@ import { ContentCard } from "./content-card";
 import { ExpressionList } from "./expression-list";
 import { FurtherBlock } from "./further-block";
 import { MissionProgressRail } from "./mission-progress-rail";
-import { ProductionTask } from "./production-task";
+import { ProductionTask, type SpeechOptions } from "./production-task";
 import { Quiz } from "./quiz";
 import { RecallQuiz } from "./recall-quiz";
 
@@ -55,6 +56,7 @@ export function MissionView({
   furtherContents,
   reviewsLeft = {},
   musicStyles = [],
+  speech,
 }: {
   mission: Mission;
   progress: MissionProgress;
@@ -74,6 +76,8 @@ export function MissionView({
   reviewsLeft?: Partial<Record<Language, number>>;
   /** Music styles chosen by the learner. */
   musicStyles?: MusicStyle[];
+  /** Recorded speaking: the learner's consent and the longest recording per language. */
+  speech?: { consent: boolean; maxSeconds: Partial<Record<Language, number>> };
 }) {
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(progress.completedActivityIds));
   const [answers, setAnswers] = useState<Answers>(progress.answers);
@@ -137,8 +141,12 @@ export function MissionView({
   }
 
   /** Asks for the review; the server ticks the writing step whatever the outcome, so do the same here. */
-  async function handleRequestFeedback(session: LanguageSession, body: string): Promise<WritingFeedbackResult | null> {
-    const result = await requestWritingFeedback({ sessionId: session.id, body });
+  async function handleRequestFeedback(
+    session: LanguageSession,
+    body: string,
+    options?: { fromSpeech: true },
+  ): Promise<WritingFeedbackResult | null> {
+    const result = await requestWritingFeedback({ sessionId: session.id, body, ...options });
     if (!result.ok) {
       setError(`La correction n’a pas pu être demandée : ${result.error}`);
       return null;
@@ -203,11 +211,21 @@ export function MissionView({
             draft={progress.drafts[session.id] ?? ""}
             onSaveProduction={persist ? (body) => handleSaveProduction(session.id, body) : undefined}
             onRequestFeedback={
-              persist && canReviewWriting ? (body) => handleRequestFeedback(session, body) : undefined
+              persist && canReviewWriting ? (body, options) => handleRequestFeedback(session, body, options) : undefined
             }
             review={progress.writingReviews[session.id]}
             canReportNoAccess={persist}
             requestedTopic={requestedTopics[session.language]}
+            speech={
+              persist && speech?.maxSeconds[session.language]
+                ? {
+                    sessionId: session.id,
+                    consent: speech.consent,
+                    maxSeconds: speech.maxSeconds[session.language]!,
+                    onConsent: async () => (await setSpeechConsent(true)).ok,
+                  }
+                : undefined
+            }
             recall={
               today
                 ? {
@@ -262,6 +280,7 @@ function SessionSection({
   draft,
   onSaveProduction,
   onRequestFeedback,
+  speech,
   review,
   canReportNoAccess,
   requestedTopic,
@@ -276,7 +295,8 @@ function SessionSection({
   onSaveExpression: (expressionId: string) => void;
   draft: string;
   onSaveProduction?: (body: string) => Promise<boolean>;
-  onRequestFeedback?: (body: string) => Promise<WritingFeedbackResult | null>;
+  onRequestFeedback?: (body: string, options?: { fromSpeech: true }) => Promise<WritingFeedbackResult | null>;
+  speech?: SpeechOptions;
   review?: WritingReviewState;
   /** Offers « Je n’ai pas accès »; false in the demo, where nothing can be replaced. */
   canReportNoAccess: boolean;
@@ -386,6 +406,7 @@ function SessionSection({
           onSave={onSaveProduction}
           onRequestFeedback={onRequestFeedback}
           initialReview={review}
+          speech={speech}
         />
       </Card>
     </section>

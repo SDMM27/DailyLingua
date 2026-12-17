@@ -3,7 +3,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(11);
 
 insert into auth.users (instance_id, id, aud, role, email) values
   ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-4000-8000-0000000000f1', 'authenticated', 'authenticated', 'speech1@test.invalid'),
@@ -35,6 +35,13 @@ select throws_ok(
     values ('a0000000-0000-4000-8000-0000000000f1', '2026-12-18', 601)$$,
   '23514', null, 'more than 600 seconds is refused');
 select throws_ok($$delete from public.speech_transcriptions$$, '42501', null, 'rows cannot be deleted by the client');
+
+select isnt(public.claim_speech_transcription(null, '2026-12-19', 2), null, 'a slot is claimed under the cap');
+select isnt(public.claim_speech_transcription(null, '2026-12-19', 2), null, 'a second slot is claimed');
+select is(public.claim_speech_transcription(null, '2026-12-19', 2), null, 'no slot past the cap');
+select lives_ok(
+  $$update public.speech_transcriptions set seconds = 30 where used_on = '2026-12-19'$$,
+  'the owner sets the length of their transcriptions');
 
 select * from finish();
 rollback;

@@ -10,6 +10,15 @@ export const SPEECH_LIMITS = {
   maxSeconds: { A1: 60, A2: 60, B1: 120, B2: 180, C1: 180, C2: 180 } satisfies Record<CefrLevel, number>,
 } as const;
 
+/**
+ * Largest upload for a level: its longest recording at 128 kbit/s (16 kB/s, above what browsers
+ * record speech at) plus room for the container, within the overall limit. The size bounds the
+ * length the provider bills before anything is sent.
+ */
+export function maxSpeechBytes(level: CefrLevel): number {
+  return Math.min(SPEECH_LIMITS.maxBytes, SPEECH_LIMITS.maxSeconds[level] * 16_000 + 64_000);
+}
+
 /** Recording formats accepted: iOS Safari records MP4/AAC, Chrome and Firefox WebM or Ogg/Opus. */
 export const SPEECH_MIME_TYPES = ["audio/mp4", "audio/webm", "audio/ogg"] as const;
 

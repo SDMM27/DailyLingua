@@ -2,7 +2,7 @@ import "server-only";
 import type { DailyLinguaRepository } from "@/lib/data/repository";
 import { addDays } from "@/lib/domain/dates";
 import type { Language } from "@/lib/schemas/common";
-import { SPEECH_LIMITS, acceptedSpeechMime } from "@/lib/schemas/speech";
+import { SPEECH_LIMITS, acceptedSpeechMime, maxSpeechBytes } from "@/lib/schemas/speech";
 
 /** Everything the handler reads from its surroundings, replaceable in tests. */
 export interface TranscribeHandlerDeps {
@@ -50,18 +50,21 @@ export async function handleTranscribeRequest(request: Request, deps: Transcribe
   if (session.missionDate !== today && session.missionDate !== addDays(today, -1)) {
     return fail(400, "L’enregistrement n’est possible que le jour de la mission.");
   }
-  if ((await repo.countTranscriptionsOn(today)) >= SPEECH_LIMITS.perDay) {
+  // The size bounds the length billed by the provider, before anything is sent.
+  if (audio.size > maxSpeechBytes(session.level)) return fail(413, "Enregistrement trop long.");
+  // The slot is taken before the call: parallel requests cannot exceed the cap, failures count.
+  const claim = await repo.claimTranscription({ sessionId, usedOn: today, limit: SPEECH_LIMITS.perDay });
+  if (!claim) {
     return fail(429, `Tu as atteint les ${SPEECH_LIMITS.perDay} enregistrements du jour. Écris plutôt ton texte.`);
   }
 
   try {
     const { text, seconds } = await deps.transcribe(audio, session.language);
-    await repo.logTranscription({ sessionId, usedOn: today, seconds: Math.min(seconds, 600) });
+    await repo.finishTranscription(claim, seconds);
     if (!text) return fail(422, "Rien n’a été entendu. Réessaie plus près du micro.");
     return Response.json({ text });
   } catch (error) {
     console.error(error instanceof Error ? error.message : "transcription failed");
-    await repo.logTranscription({ sessionId, usedOn: today, seconds: 0 }).catch(() => undefined);
     return fail(503, "La transcription n’a pas abouti. Réessaie, ou écris ton texte.");
   }
 }

@@ -748,6 +748,9 @@ isOneToOne: false
 "fail_mission_generation":
 { Args: { "p_error": string,"p_mission_id": string }; Returns: undefined
                            },
+"claim_speech_transcription":
+{ Args: { "p_limit": number,"p_session_id": string | null,"p_used_on": string }; Returns: string | null
+                           },
 "is_valid_music_styles":
 { Args: { "p_styles": (string)[] }; Returns: boolean
                            },

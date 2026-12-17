@@ -11,8 +11,8 @@ function makeDeps(overrides: Partial<Record<string, unknown>> = {}) {
     getToday: vi.fn(async () => "2026-12-18"),
     getPreferences: vi.fn(async () => ({ speechConsent: true })),
     getSpeechSession: vi.fn(async () => ({ language: "ru", mode: "spoken", missionDate: "2026-12-18", level: "B2" })),
-    countTranscriptionsOn: vi.fn(async () => 0),
-    logTranscription: vi.fn(async () => undefined),
+    claimTranscription: vi.fn(async (): Promise<string | null> => "t1"),
+    finishTranscription: vi.fn(async () => undefined),
     ...overrides,
   };
   const transcribe = vi.fn(async () => ({ text: "Я хотеть пить", seconds: 12 }));
@@ -43,7 +43,8 @@ describe("handleTranscribeRequest", () => {
     expect(status).toBe(200);
     expect(body.text).toBe("Я хотеть пить");
     expect(ctx.transcribe).toHaveBeenCalledWith(expect.any(Blob), "ru");
-    expect(ctx.repo.logTranscription).toHaveBeenCalledWith({ sessionId: SESSION, usedOn: "2026-12-18", seconds: 12 });
+    expect(ctx.repo.claimTranscription).toHaveBeenCalledWith({ sessionId: SESSION, usedOn: "2026-12-18", limit: 6 });
+    expect(ctx.repo.finishTranscription).toHaveBeenCalledWith("t1", 12);
   });
 
   it("accepts the MP4 recordings of iOS Safari", async () => {
@@ -56,7 +57,7 @@ describe("handleTranscribeRequest", () => {
     ["someone else's or unknown session", { getSpeechSession: vi.fn(async () => null) }, 404],
     ["a written session", { getSpeechSession: vi.fn(async () => ({ language: "ru", mode: "writing", missionDate: "2026-12-18", level: "B2" })) }, 400],
     ["an old session", { getSpeechSession: vi.fn(async () => ({ language: "ru", mode: "spoken", missionDate: "2026-12-16", level: "B2" })) }, 400],
-    ["the daily cap reached", { countTranscriptionsOn: vi.fn(async () => 6) }, 429],
+    ["the daily cap reached", { claimTranscription: vi.fn(async () => null) }, 429],
   ])("refuses %s without calling the provider", async (_, overrides, expected) => {
     const c = makeDeps(overrides);
     expect((await call(c.deps)).status).toBe(expected);
@@ -75,12 +76,20 @@ describe("handleTranscribeRequest", () => {
     expect(ctx.transcribe).not.toHaveBeenCalled();
   });
 
-  it("counts a provider failure and answers 503", async () => {
+  it("counts a provider failure (the slot stays taken) and answers 503", async () => {
     ctx.transcribe.mockRejectedValueOnce(new Error("down"));
     const { status, body } = await call(ctx.deps);
     expect(status).toBe(503);
     expect(body.error).toBeTruthy();
-    expect(ctx.repo.logTranscription).toHaveBeenCalledWith({ sessionId: SESSION, usedOn: "2026-12-18", seconds: 0 });
+    expect(ctx.repo.claimTranscription).toHaveBeenCalledOnce();
+    expect(ctx.repo.finishTranscription).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file larger than the level's longest recording", async () => {
+    const c = makeDeps({ getSpeechSession: vi.fn(async () => ({ language: "ru", mode: "spoken", missionDate: "2026-12-18", level: "A1" })) });
+    expect((await call(c.deps, request("audio/mp4", 1_100_000))).status).toBe(413);
+    expect((await call(c.deps, request("audio/mp4", 900_000))).status).toBe(200);
+    expect(c.repo.claimTranscription).toHaveBeenCalledOnce();
   });
 
   it("answers 503 without a key, before any call", async () => {
