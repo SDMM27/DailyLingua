@@ -129,7 +129,7 @@ export function FurtherBlock({
               <LanguageTag language={language} />
               {contents[language]}
               {left > 0 && (
-                <Link href="/vocabulaire" className="block text-sm font-medium underline underline-offset-4">
+                <Link href="/vocabulaire" className="flex min-h-11 items-center text-sm font-medium underline underline-offset-4">
                   {left} mot{left > 1 ? "s" : ""} encore à revoir
                 </Link>
               )}
