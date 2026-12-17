@@ -85,7 +85,7 @@ Points ouverts pour le constructeur :
 - Accord explicite au premier enregistrement ; politique de confidentialité mise à jour (sous-traitant, finalité, durée).
 - Plafond par jour (nombre d'enregistrements et durée), pour maîtriser le coût.
 - Repli : sans micro, sans accord, quota atteint ou service indisponible → « écrire puis dire » actuel.
-- Choix du fournisseur de transcription : à l'implémentation, sur le prix et la qualité en russe et dans les autres langues (estimations du 2026-10-21 dans `docs/plans/product-features.md`, section E, à revérifier).
+- Fournisseur de transcription (décidé le 2026-12-17, à la demande de l'utilisateur qui a délégué le choix) : **AssemblyAI**, point d'accès européen (`api.eu.assemblyai.com`, données gardées dans l'UE), transcription supprimée par l'API juste après lecture. Raisons : le moins cher (≈ 0,0025 $/min), données en Europe, suppression à la demande, modèle acoustique moins enclin qu'un modèle de langage à « corriger » les fautes de l'apprenant. Risque restant : qu'il normalise quand même certaines fautes ; à vérifier sur la voix de l'utilisateur avant la fusion. Clé `ASSEMBLYAI_API_KEY`, créée par l'utilisateur.
 - Ce lot touche aux données personnelles et ajoute un fournisseur : revue Sensible et validation de l'utilisateur avant la fusion. Prototype d'enregistrement à tester sur l'iPhone de l'utilisateur avant de construire le reste.
 
 ## 5. Contraintes

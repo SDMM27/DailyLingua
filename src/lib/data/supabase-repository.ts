@@ -30,7 +30,7 @@ import {
 } from "@/lib/schemas/alphabet";
 import { grammarCardSchema, type GrammarCard, type RecordGrammarPracticeInput } from "@/lib/schemas/grammar";
 import { languageInfo } from "@/lib/domain/languages";
-import { dateKeySchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
+import { cefrLevelSchema, dateKeySchema, languageSchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
 import {
   assessmentAnswersSchema,
   assessmentSchema,
@@ -346,6 +346,7 @@ export async function fetchPreferences(client: Client, userId: string): Promise<
     timeZone: p.time_zone,
     showStreak: p.show_streak,
     musicStyles: p.music_styles ?? [],
+    speechConsent: p.speech_consent_at != null,
   });
 }
 
@@ -800,6 +801,58 @@ export function createSupabaseRepository(
     if (error) throw new Error(`Supabase (styles de musique) : ${error.message}`);
   }
 
+  async function setSpeechConsent(consent: boolean): Promise<void> {
+    const { error } = await client
+      .from("profiles")
+      .update({ speech_consent_at: consent ? new Date().toISOString() : null })
+      .eq("id", userId);
+    if (error) throw new Error(`Supabase (accord oral) : ${error.message}`);
+  }
+
+  async function claimTranscription(entry: { sessionId: string; usedOn: DateKey; limit: number }): Promise<string | null> {
+    const { data, error } = await client.rpc("claim_speech_transcription", {
+      p_session_id: entry.sessionId,
+      p_used_on: entry.usedOn,
+      p_limit: entry.limit,
+    });
+    if (error) throw new Error(`Supabase (quota oral) : ${error.message}`);
+    return data ?? null;
+  }
+
+  async function getSpeechSession(sessionId: string) {
+    const { data: row, error } = await client
+      .from("mission_sessions")
+      .select("language, production, missions ( mission_date )")
+      .eq("id", sessionId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(`Supabase (session orale) : ${error.message}`);
+    if (!row?.missions) return null;
+    const language = languageSchema.parse(row.language);
+    const { data: goal } = await client
+      .from("user_languages")
+      .select("level, production_level")
+      .eq("user_id", userId)
+      .eq("language", language)
+      .maybeSingle();
+    const production = productionTaskSchema.parse(row.production);
+    return {
+      language,
+      mode: production.mode,
+      missionDate: row.missions.mission_date,
+      level: cefrLevelSchema.parse(goal?.production_level ?? goal?.level ?? "B1"),
+    };
+  }
+
+  async function finishTranscription(id: string, seconds: number): Promise<void> {
+    const { error } = await client
+      .from("speech_transcriptions")
+      .update({ seconds: Math.max(0, Math.min(600, Math.round(seconds))) })
+      .eq("id", id)
+      .eq("user_id", userId);
+    if (error) throw new Error(`Supabase (journal oral) : ${error.message}`);
+  }
+
   async function savePreferences(preferences: Preferences): Promise<void> {
     const { error } = await client.rpc("save_preferences", {
       p_daily_minutes: busiestDayMinutes(preferences.goals),
@@ -913,7 +966,11 @@ export function createSupabaseRepository(
    * Finishes the written production and asks for its review. The text is saved and the writing
    * step ticked first, so that a failed or slow review never leaves the task undone.
    */
-  async function requestWritingFeedback(sessionId: string, body: string): Promise<WritingFeedbackResult> {
+  async function requestWritingFeedback(
+    sessionId: string,
+    body: string,
+    { fromSpeech = false }: { fromSpeech?: boolean } = {},
+  ): Promise<WritingFeedbackResult> {
     await saveProduction(sessionId, body);
     const activities = unwrap(
       await client
@@ -930,7 +987,7 @@ export function createSupabaseRepository(
     let outcome: WritingFeedbackOutcome;
     const today = await getToday();
     try {
-      outcome = await options.reviewWriting({ userId, sessionId, body, today });
+      outcome = await options.reviewWriting({ userId, sessionId, body, today, fromSpeech });
     } catch (error) {
       console.error(error);
       return { status: "unavailable", attemptsLeft: 0 };
@@ -1899,6 +1956,10 @@ export function createSupabaseRepository(
     getPreferences,
     savePreferences,
     saveMusicStyles,
+    setSpeechConsent,
+    claimTranscription,
+    finishTranscription,
+    getSpeechSession,
     getMission,
     listMissionRequests,
     setMissionRequest,

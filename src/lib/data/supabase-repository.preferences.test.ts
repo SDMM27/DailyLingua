@@ -33,3 +33,31 @@ describe("music styles", () => {
     expect(eq).toHaveBeenCalledWith("id", "user-1");
   });
 });
+
+describe("speech", () => {
+  it("stores consent as a date and withdraws it as null", async () => {
+    const eq = vi.fn(async () => ({ error: null }));
+    const update = vi.fn(() => ({ eq }));
+    const repo = createSupabaseRepository({ from: vi.fn(() => ({ update })) } as never, "user-1");
+    await repo.setSpeechConsent(true);
+    await repo.setSpeechConsent(false);
+    const [[given], [withdrawn]] = update.mock.calls as unknown as [[{ speech_consent_at: string | null }], [{ speech_consent_at: string | null }]];
+    expect(typeof given.speech_consent_at).toBe("string");
+    expect(withdrawn.speech_consent_at).toBeNull();
+    expect(eq).toHaveBeenCalledWith("id", "user-1");
+  });
+
+  it("claims a slot through the atomic RPC and records the length on the user's row", async () => {
+    const rpc = vi.fn(async () => ({ data: "t1", error: null }));
+    const eqUser = vi.fn(async () => ({ error: null }));
+    const eqId = vi.fn(() => ({ eq: eqUser }));
+    const update = vi.fn(() => ({ eq: eqId }));
+    const repo = createSupabaseRepository({ rpc, from: vi.fn(() => ({ update })) } as never, "user-1");
+    expect(await repo.claimTranscription({ sessionId: "s1", usedOn: "2026-12-18", limit: 6 })).toBe("t1");
+    expect(rpc).toHaveBeenCalledWith("claim_speech_transcription", { p_session_id: "s1", p_used_on: "2026-12-18", p_limit: 6 });
+    await repo.finishTranscription("t1", 41.6);
+    expect(update).toHaveBeenCalledWith({ seconds: 42 });
+    expect(eqId).toHaveBeenCalledWith("id", "t1");
+    expect(eqUser).toHaveBeenCalledWith("user_id", "user-1");
+  });
+});

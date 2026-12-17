@@ -9,7 +9,7 @@ describe("SECURITY_HEADERS", () => {
     expect(byKey["X-Content-Type-Options"]).toBe("nosniff");
     expect(byKey["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
     expect(byKey["X-Frame-Options"]).toBe("DENY");
-    expect(byKey["Permissions-Policy"]).toBe("camera=(), microphone=(), geolocation=(), browsing-topics=()");
+    expect(byKey["Permissions-Policy"]).toBe("camera=(), microphone=(self), geolocation=(), browsing-topics=()");
     expect(byKey["Content-Security-Policy"]).toBe(CONTENT_SECURITY_POLICY);
   });
 

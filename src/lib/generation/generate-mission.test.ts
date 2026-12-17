@@ -29,6 +29,7 @@ const preferences: Preferences = {
   timeZone: "Europe/Paris",
   showStreak: true,
   musicStyles: [],
+  speechConsent: false,
 };
 
 function content(language: Language, n: number, overrides: Partial<CandidateContent> = {}): CandidateContent {

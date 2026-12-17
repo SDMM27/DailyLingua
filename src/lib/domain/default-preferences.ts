@@ -19,4 +19,5 @@ export const ONBOARDING_DEFAULTS: Preferences = {
   timeZone: DEFAULT_TIME_ZONE,
   showStreak: true,
   musicStyles: [],
+  speechConsent: false,
 };

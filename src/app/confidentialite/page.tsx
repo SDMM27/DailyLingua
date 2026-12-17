@@ -105,6 +105,15 @@ export default function PrivacyPage() {
             entraîner ses modèles.
           </li>
           <li>
+            <strong>AssemblyAI</strong> : transcription de tes enregistrements pour la production orale, seulement si tu
+            as donné ton accord (retirable dans les préférences). L’enregistrement est envoyé à son service européen
+            (api.eu.assemblyai.com, données traitées dans l’Union européenne), avec la langue étudiée ; l’enregistrement
+            et la transcription y sont supprimés dès que le texte est lu (si la transcription échoue avant d’avoir
+            commencé, l’enregistrement y est effacé au bout de la durée de conservation la plus courte du service). Daily Lingua ne garde jamais le son : seul le
+            texte transcrit est enregistré, comme ta production, puis envoyé à la correction comme un texte écrit.
+            L’application note aussi, pour limiter le nombre d’enregistrements par jour, le jour et la durée de chacun.
+          </li>
+          <li>
             <strong>Google (YouTube)</strong> : le lecteur vidéo n’est chargé que lorsque tu touches « lecture »
             (ou « Écouter », pour l’épreuve de compréhension orale du bilan, quand elle porte sur un extrait de
             vidéo), depuis youtube-nocookie.com. À partir de là, Google reçoit ton adresse IP et les données de lecture, selon
