@@ -26,6 +26,7 @@ import {
   totalMinutes,
   type MinutesPreset,
 } from "@/lib/domain/time-budget";
+import { SpeechConsentToggle } from "./speech-consent-toggle";
 import { CEFR_LEVELS, CONTENT_TYPES, type CefrLevel, type Language } from "@/lib/schemas/common";
 import {
   DIFFICULTY_MODES,
@@ -464,6 +465,12 @@ export function PreferencesForm({
           )}
         </p>
       </Section>
+
+      {!onboarding && persist && (
+        <Section title="Production orale">
+          <SpeechConsentToggle initial={prefs.speechConsent} />
+        </Section>
+      )}
 
       {!onboarding && (
         <Section title="Série de jours">
