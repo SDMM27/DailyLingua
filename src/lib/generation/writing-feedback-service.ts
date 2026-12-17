@@ -44,6 +44,8 @@ export interface RequestWritingFeedbackInput {
   body: string;
   /** The user's today, in their time zone. */
   today: DateKey;
+  /** The body is the transcript of the learner's recording. */
+  fromSpeech?: boolean;
 }
 
 const MAX = WRITING_FEEDBACK_LIMITS.attemptsPerSession;
@@ -69,7 +71,7 @@ export async function requestWritingFeedback(
   input: RequestWritingFeedbackInput,
   deps: { store: WritingFeedbackStore; reviewer: WritingReviewer; log?: (message: string) => void },
 ): Promise<WritingFeedbackOutcome> {
-  const { userId, sessionId, body, today } = input;
+  const { userId, sessionId, body, today, fromSpeech = false } = input;
   const { store, reviewer, log } = deps;
 
   const session = await store.loadSession(userId, sessionId);
@@ -93,7 +95,7 @@ export async function requestWritingFeedback(
 
   let review: WritingReview;
   try {
-    review = await reviewer.review({ ...session.request, mode: session.mode, text: body });
+    review = await reviewer.review({ ...session.request, mode: session.mode, text: body, ...(fromSpeech && { fromSpeech }) });
   } catch (error) {
     // Only the reason and our own message: never the raw error (see GenerationError).
     const reason = error instanceof GenerationError ? `${error.reason}: ${error.message}` : "unexpected error";

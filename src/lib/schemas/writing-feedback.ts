@@ -157,6 +157,8 @@ export const requestWritingFeedbackInputSchema = z.object({
     .string()
     .max(L.maxChars, `Ton texte est trop long pour une correction (${L.maxChars} caractères maximum).`)
     .refine((value) => meaningfulLength(value) >= L.minChars, "Écris un peu plus avant de demander une correction."),
+  /** The body is the transcript of the learner's recording (spoken production). */
+  fromSpeech: z.boolean().optional(),
 });
 
 /** What the learner gets back. `unavailable`: the model failed or timed out (the task stays done). */
