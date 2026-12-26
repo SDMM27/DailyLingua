@@ -6,7 +6,7 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 export const metadata: Metadata = { title: "Politique de confidentialité" };
 
 /** Update this date whenever the policy changes. */
-const LAST_UPDATED = "26 octobre 2026";
+const LAST_UPDATED = "26 décembre 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -58,6 +58,10 @@ export default function PrivacyPage() {
           <li>Les textes que tu écris pour les productions écrites, leurs corrections et les cartes d’erreurs à revoir.</li>
           <li>Ton vocabulaire, tes listes de mots et tes révisions.</li>
           <li>Les retours que tu envoies depuis l’app.</li>
+          <li>
+            Si tu actives les rappels : leurs heures, le jour du dernier envoi et, pour chaque appareil, l’adresse et
+            les clés de notification créées par ton navigateur. L’adresse et les clés sont effacées quand tu désactives les notifications sur cet appareil.
+          </li>
         </ul>
         <p>
           Il n’y a ni publicité, ni traceur, ni outil de mesure d’audience, et tes données ne sont jamais revendues.
@@ -124,6 +128,11 @@ export default function PrivacyPage() {
             touches « Écouter ici », directement depuis le serveur de l’éditeur ou de son hébergeur de podcast. Il
             reçoit alors ton adresse IP et les données de lecture, selon ses propres règles ; rien ne lui est envoyé
             avant, et l’application ne copie jamais le fichier audio.
+          </li>
+          <li>
+            <strong>Le service de notifications de ton navigateur</strong> (Apple, Google, Mozilla ou Microsoft) : si tu
+            actives les rappels, il achemine les notifications jusqu’à ton appareil. Leur contenu (au plus, le nom d’une langue
+            que tu étudies) est chiffré.
           </li>
           <li>
             <strong>Le service d’envoi d’e-mails</strong> configuré dans Supabase, pour les messages de confirmation et

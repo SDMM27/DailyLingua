@@ -207,14 +207,16 @@ npm run mission:generate -- --email demo@dailylingua.test --date 2026-10-14 --te
 
 ## Tâches planifiées (phase 6)
 
-- **Principe** : deux routes `GET`, appelées par un workflow GitHub Actions (`.github/workflows/scheduled-jobs.yml`) avec l’en-tête `Authorization: Bearer <CRON_SECRET>`. Sans `CRON_SECRET` (au moins 32 caractères), elles répondent 503 ; avec un mauvais secret, 401. Elles ne sont pas soumises à la connexion (exclues du `proxy.ts`). En mode démo (sans Supabase), elles ne font rien.
+- **Principe** : trois routes `GET`, appelées par un workflow GitHub Actions (`.github/workflows/scheduled-jobs.yml`), ou par la base Supabase pour le rappel, avec l’en-tête `Authorization: Bearer <CRON_SECRET>`. Sans `CRON_SECRET` (au moins 32 caractères), elles répondent 503 ; avec un mauvais secret, 401. Elles ne sont pas soumises à la connexion (exclues du `proxy.ts`). En mode démo (sans Supabase), elles ne font rien.
 - **Horaires** (UTC) :
 
 | Route | Planning | Rôle |
 | --- | --- | --- |
 | `/api/cron/ingest` | toutes les 6 h, à la minute 37 | Relève de tous les flux + vérification de liens |
 | `/api/cron/missions` | toutes les heures, à la minute 7 | Prépare les missions des utilisateurs dont l’heure de génération est passée |
+| `/api/cron/reminders` | toutes les heures, à la minute 0, par la base (`pg_cron`), pas par GitHub | Envoie les rappels |
 
+- **Rappels** : notifications Web Push, activées par appareil dans Préférences → « Rappels » (sur iPhone : app ajoutée à l’écran d’accueil, iOS 16.4 ou plus). Deux rappels indépendants, chacun à son heure (heures entières) : « Ma session du jour » (une notification par jour, 18 h par défaut) et « Chaque langue pas encore faite » (une notification par langue restante, désactivé par défaut). Envoi dans les 3 heures qui suivent l’heure choisie, jamais un jour de repos ni quand tout est fait ; une langue du parcours débutant compte comme faite dès qu’une unité ou l’alphabet a été travaillé dans la journée. Les utilisateurs sont marqués avant l’envoi (`claim_due_reminders`) : jamais de doublon. Aucune clé à créer : les clés de notification sont générées au premier affichage des préférences, et l’adresse de production et `CRON_SECRET` sont transmis à la base (`push_config`, lisible par le seul rôle service) à chaque activation d’un appareil. Après un changement de `CRON_SECRET` ou de domaine, réactiver le rappel sur un appareil. C’est la base qui appelle la route (`pg_cron` + `pg_net`) : les plannings GitHub sont trop irréguliers (écarts de plusieurs heures constatés en novembre 2026). Suivi : `cron_runs`, `cron.job_run_details` et `net._http_response`.
 - **Qui reçoit une mission** : les utilisateurs dont l’heure de génération (réglages) est passée dans leur fuseau, qui ont au moins une langue, sans mission prête ce jour-là, avec des tentatives restantes (3 par jour), et **actifs** : compte créé il y a moins de 14 jours ou mission commencée dans les 14 derniers jours. Les autres ont toujours leur mission à l’ouverture de l’app (phase 5) : on ne paie pas le modèle pour des comptes abandonnés.
 - **Pourquoi GitHub Actions** : Vercel Cron, sur l’offre Hobby, ne tourne qu’une fois par jour ; GitHub Actions permet un passage horaire, donc une mission prête à l’heure choisie par chacun (à l’heure près). Le travail reste fait par Vercel (limite de 300 s par appel). Coût : environ 840 minutes d’Actions par mois (chaque appel compte pour une minute), sous les 2 000 minutes gratuites d’un dépôt privé. Inutile de rendre le dépôt public (et dans un dépôt public, GitHub désactive les plannings après 60 jours sans activité).
 - **Retards** : GitHub démarre parfois les plannings avec retard, ou en saute un aux heures chargées. Sans conséquence : un passage manqué est rattrapé au suivant, ou à l’ouverture de l’app.
@@ -232,6 +234,7 @@ Exemples en local :
 ```bash
 npm run cron:run -- ingest
 npm run cron:run -- missions
+npm run cron:run -- reminders
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/missions
 ```
 
