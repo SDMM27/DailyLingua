@@ -2,34 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { disableReminder, enableReminder, setReminderHours } from "@/app/actions/reminder";
+import { setReminderHours } from "@/app/actions/reminder";
+import { GENERIC_ERROR, readDevice, turnOffDevice, turnOnDevice, type Device } from "@/components/reminders/device";
 import { REMINDER_HOURS, type ReminderHours, type ReminderSettings as Settings } from "@/lib/schemas/push";
-
-type Device = "checking" | "unsupported" | "needs-install" | "off" | "on";
-
-const GENERIC_ERROR = "Une erreur est survenue. Réessaie dans un instant.";
-const BLOCKED =
-  "Les notifications sont bloquées pour Daily Lingua. Autorise-les dans les réglages de ton téléphone ou de ton navigateur, puis réessaie.";
-
-function toBytes(base64Url: string): Uint8Array<ArrayBuffer> {
-  const raw = atob(base64Url.replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-}
-
-async function currentSubscription(): Promise<PushSubscription | null> {
-  const registration = await navigator.serviceWorker.getRegistration("/");
-  return (await registration?.pushManager.getSubscription()) ?? null;
-}
-
-async function readDevice(endpoints: string[]): Promise<Device> {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    // iOS only offers notifications to an app opened from the home screen.
-    return /iPhone|iPod|iPad/.test(navigator.userAgent) ? "needs-install" : "unsupported";
-  }
-  if (Notification.permission !== "granted") return "off";
-  const subscription = await currentSubscription();
-  return subscription && endpoints.includes(subscription.endpoint) ? "on" : "off";
-}
 
 /**
  * Reminders: on or off for this device, then which ones and at what hour, shared by all the user's
@@ -52,38 +27,10 @@ export function ReminderSettings({ initial, publicKey }: { initial: Settings; pu
     };
   }, [endpoints]);
 
-  /** Returns an error message, or null when it worked. */
-  async function turnOn(): Promise<string | null> {
-    // First, while the tap still counts as a user gesture (Safari requires one).
-    if ((await Notification.requestPermission()) !== "granted") return BLOCKED;
-    await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
-    const { pushManager } = await navigator.serviceWorker.ready;
-    // A subscription left from before may be tied to another key, which `subscribe` refuses.
-    await (await pushManager.getSubscription())?.unsubscribe();
-    const subscription = await pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: toBytes(publicKey),
-    });
-    const { endpoint, keys } = subscription.toJSON();
-    const result = await enableReminder({ endpoint, keys });
-    if (result.ok) return null;
-    await subscription.unsubscribe();
-    return result.error;
-  }
-
-  async function turnOff(): Promise<string | null> {
-    const subscription = await currentSubscription();
-    if (!subscription) return null;
-    const result = await disableReminder(subscription.endpoint);
-    if (!result.ok) return result.error;
-    await subscription.unsubscribe();
-    return null;
-  }
-
   function toggleDevice(on: boolean) {
     setError(null);
     startTransition(async () => {
-      const failure = await (on ? turnOn() : turnOff()).catch(() => GENERIC_ERROR);
+      const failure = await (on ? turnOnDevice(publicKey) : turnOffDevice()).catch(() => GENERIC_ERROR);
       setError(failure);
       if (!failure) setDevice(on ? "on" : "off");
     });
