@@ -93,6 +93,36 @@ describe("rankCandidates", () => {
   });
 });
 
+describe("rankCandidates, domains", () => {
+  const interests: RankOptions["interests"] = ["société", "sport", "cinéma"];
+
+  it("puts the learner's domains before fresher contents outside them", () => {
+    const list = [
+      candidate("news", { topics: ["économie"] }),
+      candidate("unknown"),
+      candidate("sport", { topics: ["sport"], publishedAt: "2026-10-09T08:00:00Z" }),
+    ];
+    expect(ids(rankCandidates(list, base))[0]).not.toBe("sport");
+    expect(ids(rankCandidates(list, { ...base, interests }))).toEqual(["sport", "unknown", "news"]);
+  });
+
+  it("holds back politics the learner did not choose, even mixed with a chosen domain", () => {
+    const list = [candidate("a", { topics: ["société", "politique"] }), candidate("b", { topics: ["cinéma"] })];
+    expect(ids(rankCandidates(list, { ...base, interests }))).toEqual(["b", "a"]);
+    expect(ids(rankCandidates(list, { ...base, interests: [...interests, "politique"] }))).toEqual(["a", "b"]);
+  });
+
+  it("puts the domain of the day forward", () => {
+    const list = [candidate("a", { topics: ["société"] }), candidate("b", { topics: ["cinéma"] })];
+    expect(ids(rankCandidates(list, { ...base, interests, featuredTopic: "cinéma" }))).toEqual(["b", "a"]);
+  });
+
+  it("keeps the level first at equal freshness", () => {
+    const list = [candidate("a", { topics: ["sport"], difficulty: "C1" }), candidate("b", { topics: ["économie"] })];
+    expect(ids(rankCandidates(list, { ...base, interests }))).toEqual(["b", "a"]);
+  });
+});
+
 describe("rankCandidates, vocabulary at A1–A2", () => {
   // Hand-written Italian list: the first forms are the most frequent.
   const ranks = buildRanks("it", ["il", "la", "di", "e", "un", "è", "in", "che", "casa", "grande", "pane", "mangio", "oggi", "bello"]);
@@ -162,6 +192,16 @@ describe("diversePicks", () => {
       candidate("a4", { sourceName: "Il Post" }),
     ];
     expect(ids(diversePicks(ranked))).toEqual(["a1", "a3", "a2"]);
+  });
+
+  it("varies the main domains", () => {
+    const ranked = [
+      candidate("s1", { topics: ["société"] }),
+      candidate("s2", { topics: ["société"] }),
+      candidate("c1", { topics: ["cinéma"] }),
+      candidate("sp1", { topics: ["sport"] }),
+    ];
+    expect(ids(diversePicks(ranked))).toEqual(["s1", "c1", "sp1"]);
   });
 
   it("returns what there is when fewer candidates are left", () => {

@@ -155,7 +155,7 @@ export async function replaceMissionSession(input: ReplaceSessionInput): Promise
     const requests = await loadMissionRequests(store, userId, old.missionDate, log);
     // Same inputs as in generateMission: the language's days and its position in the full list.
     const position = preferences.goals.indexOf(goal);
-    const options = { goal, preferences, declaredSourceIds, minutes: old.minutes, excludeIds, now: startedAt, frequency: frequencies.get(goal.language), topic: requests[goal.language] };
+    const options = { date: old.missionDate, goal, preferences, declaredSourceIds, minutes: old.minutes, excludeIds, now: startedAt, frequency: frequencies.get(goal.language), topic: requests[goal.language] };
     const pool = await loadUsablePool(store, options);
     if (!pool) {
       await release();

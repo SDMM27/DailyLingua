@@ -3,6 +3,7 @@ import { coverageTarget, frequentWords, lexicalCoverage, type FrequencyRanks } f
 import { loadFrequencyRanks } from "@/lib/frequency";
 import { wantedLevels } from "@/lib/domain/levels";
 import { goalsForDate } from "@/lib/domain/schedule";
+import { topicOfTheDay } from "@/lib/domain/topic-mix";
 import { splitBudget, totalMinutes } from "@/lib/domain/time-budget";
 import type { CefrLevel, ContentType, DateKey, Language } from "@/lib/schemas/common";
 import {
@@ -36,6 +37,8 @@ import { validateGeneratedMission, type ValidatedSession } from "./validate";
 /** Contents already used in the last N days are not proposed again. */
 const REUSE_WINDOW_DAYS = 30;
 const CANDIDATE_POOL = 30;
+/** Newest contents read for each of the learner's domains, besides the newest of all. */
+const TOPIC_POOL = 10;
 const MAX_REASON_LENGTH = 300;
 /** At A1–A2 the prompt lists the words of each teaser among this many most frequent forms, and at most this many. */
 const FREQUENT_WORDS_TOP = 2000;
@@ -136,6 +139,8 @@ export async function loadFrequencies(
 }
 
 interface PoolOptions {
+  /** Day of the mission: decides which of the learner's domains is put forward. */
+  date: DateKey;
   goal: Preferences["goals"][number];
   preferences: Preferences;
   declaredSourceIds: readonly string[];
@@ -158,6 +163,8 @@ function rankOptions(o: PoolOptions) {
     excludeIds: o.excludeIds,
     now: o.now,
     frequency: o.frequency ? { language: o.goal.language, ranks: o.frequency } : undefined,
+    interests: o.topic ? [o.topic, ...o.goal.topics] : o.goal.topics,
+    featuredTopic: o.topic ?? topicOfTheDay(o.goal.topics, o.date),
   };
 }
 
@@ -193,12 +200,15 @@ export async function loadUsablePool(store: Pick<MissionStore, "listCandidates">
     if (!inTopic(topical)) topical = await store.listCandidates(o.goal.language, base);
     if (inTopic(topical)) return topical;
   }
-  // Preferred content types first; any type when none is left (all used, or none published).
-  let pool = await store.listCandidates(o.goal.language, {
-    contentTypes: o.goal.contentTypes,
-    declaredSourceIds: o.declaredSourceIds,
-    limit: CANDIDATE_POOL,
-  });
+  // Preferred content types first; any type when none is left (all used, or none published). The newest
+  // contents are mostly daily news, so each of the learner's domains is also read on its own: a sport or
+  // cinema content is a candidate even when thirty news items came after it.
+  const preferred = { contentTypes: o.goal.contentTypes, declaredSourceIds: o.declaredSourceIds };
+  const lists = await Promise.all([
+    store.listCandidates(o.goal.language, { ...preferred, limit: CANDIDATE_POOL }),
+    ...o.goal.topics.map((topic) => store.listCandidates(o.goal.language, { ...preferred, topics: [topic], limit: TOPIC_POOL })),
+  ]);
+  let pool = [...new Map(lists.flat().map((c) => [c.id, c])).values()];
   if (!usable(pool)) pool = await store.listCandidates(o.goal.language, { declaredSourceIds: o.declaredSourceIds, limit: CANDIDATE_POOL });
   return usable(pool) ? pool : null;
 }
@@ -375,6 +385,7 @@ async function loadDayPools(input: DayInput, preferences: Preferences, todays: P
   const poolOptions = new Map<Language, PoolOptions>();
   for (const [i, goal] of todays.entries()) {
     const options: PoolOptions = {
+      date,
       goal,
       preferences,
       frequency: frequencies.get(goal.language),
@@ -390,7 +401,7 @@ async function loadDayPools(input: DayInput, preferences: Preferences, todays: P
       poolOptions.set(goal.language, options);
     }
   }
-  return { excludeIds, declaredSourceIds, frequencies, pools, poolOptions };
+  return { frequencies, pools, poolOptions };
 }
 
 /** How many contents the learner chooses from, per language. */
@@ -458,7 +469,7 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
 
   try {
     const startedAt = now();
-    const { excludeIds, declaredSourceIds, frequencies, pools } = await loadDayPools(input, preferences, todays, startedAt);
+    const { frequencies, pools, poolOptions } = await loadDayPools(input, preferences, todays, startedAt);
 
     const goals = todays.filter((g) => pools.has(g.language));
     if (goals.length === 0) {
@@ -473,13 +484,8 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
       date,
       sessions: goals.map((goal, index) =>
         buildSessionRequest({
-          goal,
-          preferences,
-          declaredSourceIds,
-          frequency: frequencies.get(goal.language),
+          ...poolOptions.get(goal.language)!, // set with its pool
           minutes: shares[index].minutes,
-          excludeIds,
-          now: startedAt,
           pool: pools.get(goal.language) ?? [],
           productionMode: chooseProductionMode(date, goal.days, preferences.goals.indexOf(goal)),
           chosenId: input.choices?.[goal.language],

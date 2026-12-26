@@ -3,12 +3,19 @@ import { targetLevel } from "@/lib/domain/levels";
 import { coveragePenalty, coverageTarget, lexicalCoverage, type FrequencyRanks } from "@/lib/domain/frequency";
 import type { CandidateContent } from "@/lib/schemas/generation";
 import { CEFR_LEVELS, type CefrLevel, type ContentType, type Language } from "@/lib/schemas/common";
-import type { DifficultyMode } from "@/lib/schemas/preferences";
+import { isUnwantedPolitics } from "@/lib/domain/topic-mix";
+import type { DifficultyMode, Topic } from "@/lib/schemas/preferences";
 
 const MS_PER_DAY = 86_400_000;
 const MAX_AGE_DAYS = 14;
 /** Points off a source made for learners (explained in French or English, or for children), at A1–A2. */
 const LEARNER_SOURCE_BONUS = 3;
+/** Points for a content outside the learner's domains, or about politics they did not choose. */
+const OFF_INTEREST_PENALTY = 9;
+/** Points for a content whose domains are not known (not classified yet, or none fits). */
+const UNKNOWN_TOPIC_PENALTY = 5;
+/** Points off a content of the day's domain. */
+const FEATURED_TOPIC_BONUS = 5;
 
 // Lives in the domain (the topic choice needs it too); re-exported for the callers of this module.
 export { targetLevel };
@@ -28,6 +35,10 @@ export interface RankOptions {
    * the score. Absent, or at B1 and above, nothing changes.
    */
   frequency?: { language: Language; ranks: FrequencyRanks };
+  /** The learner's domains for this language. Absent or empty: the domains do not count. */
+  interests?: readonly Topic[];
+  /** The domain put forward today (asked for, or the day's turn), one of `interests`. */
+  featuredTopic?: Topic;
   /** Traits of a source from its key; default: the catalogue. */
   traitsOf?: (sourceKey: string | null | undefined) => SourceTraits;
 }
@@ -41,6 +52,8 @@ function isLearnerSource({ instructionLanguage, audience }: SourceTraits): boole
  * Orders candidates best first. Pure and deterministic, so the same inputs always give the same
  * request. Score (lower is better): level fit weighs most, then type preference, then whether the
  * content fits in the time, then freshness (capped, so an old but well-fitting content still wins).
+ * The learner's domains count for almost one CEFR level, so that daily news outside them does not win
+ * on freshness alone; the domain put forward today gets a bonus.
  * At A1–A2 two more terms, both under one CEFR level (10 points) so the level keeps priority: up to
  * 6 points when the words of the title and teaser are less frequent than the target, and a bonus
  * for sources made for learners.
@@ -68,8 +81,18 @@ export function rankCandidates(candidates: CandidateContent[], options: RankOpti
     return coveragePenalty(coverage, target) - (isLearnerSource(traitsOf(candidate.sourceKey)) ? LEARNER_SOURCE_BONUS : 0);
   }
 
+  /** Domain term of the score. */
+  function interestFit({ topics }: CandidateContent): number {
+    const interests = options.interests ?? [];
+    if (interests.length === 0) return 0;
+    if (topics.length === 0) return UNKNOWN_TOPIC_PENALTY;
+    if (isUnwantedPolitics(topics, interests) || !topics.some((t) => interests.includes(t))) return OFF_INTEREST_PENALTY;
+    return options.featuredTopic && topics.includes(options.featuredTopic) ? -FEATURED_TOPIC_BONUS : 0;
+  }
+
   function score(candidate: CandidateContent): number {
     return (
+      interestFit(candidate) +
       learnerFit(candidate) +
       10 * Math.abs(CEFR_LEVELS.indexOf(candidate.difficulty) - wanted) +
       (types.has(candidate.type) ? 0 : 6) +
@@ -95,8 +118,8 @@ export type ContentOption = Pick<CandidateContent, "id" | "type" | "title" | "so
 
 /**
  * Picks `size` contents among ranked candidates (best first) so that the choice is a real one: the
- * best stays first (it is the recommended one), then each next pick prefers a type not yet offered,
- * then a source not yet offered, and keeps the ranking order otherwise. Pure and deterministic.
+ * best stays first (it is the recommended one), then each next pick prefers a main domain or a type not
+ * yet offered, then a source not yet offered, and keeps the ranking order otherwise. Pure and deterministic.
  */
 export function diversePicks(ranked: readonly CandidateContent[], size = 3): CandidateContent[] {
   const picks: CandidateContent[] = [];
@@ -104,7 +127,9 @@ export function diversePicks(ranked: readonly CandidateContent[], size = 3): Can
   while (picks.length < size && rest.length > 0) {
     const types = new Set(picks.map((c) => c.type));
     const sources = new Set(picks.map((c) => c.sourceName));
-    const novelty = (c: CandidateContent) => (types.has(c.type) ? 0 : 2) + (sources.has(c.sourceName) ? 0 : 1);
+    const topics = new Set(picks.map((c) => c.topics[0]));
+    const novelty = (c: CandidateContent) =>
+      (c.topics.length > 0 && !topics.has(c.topics[0]) ? 2 : 0) + (types.has(c.type) ? 0 : 2) + (sources.has(c.sourceName) ? 0 : 1);
     let best = 0;
     for (let i = 1; i < rest.length; i++) if (novelty(rest[i]) > novelty(rest[best])) best = i;
     picks.push(...rest.splice(best, 1));

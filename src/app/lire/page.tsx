@@ -7,6 +7,7 @@ import { Card, DemoNotice, PageHeader } from "@/components/ui/primitives";
 import { getRepository, requirePreferences } from "@/lib/data/repository";
 import { languageInfo } from "@/lib/domain/languages";
 import { wantedLevels } from "@/lib/domain/levels";
+import { balanceTopics } from "@/lib/domain/topic-mix";
 import { topicLabel } from "@/lib/domain/labels";
 import type { CefrLevel, ContentType, Language } from "@/lib/schemas/common";
 import { TOPICS, topicSchema, type Topic } from "@/lib/schemas/preferences";
@@ -16,6 +17,8 @@ export const metadata: Metadata = { title: "Lire, regarder, écouter" };
 /** Items per language when every language is shown, and when one is selected. */
 const PER_LANGUAGE_ALL = 8;
 const PER_LANGUAGE_ONE = 30;
+/** Without a theme filter, this many times more items are read, to vary the themes shown. */
+const MIX_FACTOR = 4;
 
 /** Type filter: the query value, its chip label and the content type it keeps. Interviews only show under « Tout ». */
 const TYPE_FILTERS = [
@@ -76,15 +79,16 @@ export default async function ReadingPage({
     ...(selectedType && { types: [selectedType.type] }),
     ...(selectedTheme && { topics: [selectedTheme] }),
   };
-  const items = allLevels
-    ? await repository.listContents(selected ? [selected] : languages, perLanguage, options)
-    : (
-        await Promise.all(
-          levelsByLanguage.map(({ language, levels }) =>
-            repository.listContents([language], perLanguage, { ...options, levels }),
-          ),
-        )
-      ).flat();
+  const items = (
+    await Promise.all(
+      shown.map(async ({ language, topics }) => {
+        const levels = allLevels ? undefined : levelsByLanguage.find((l) => l.language === language)?.levels;
+        const limit = selectedTheme ? perLanguage : perLanguage * MIX_FACTOR;
+        const found = await repository.listContents([language], limit, { ...options, levels });
+        return selectedTheme ? found : balanceTopics(found, perLanguage, topics);
+      }),
+    )
+  ).flat();
   // Newest first across languages; undated items last.
   items.sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
   const now = new Date();
