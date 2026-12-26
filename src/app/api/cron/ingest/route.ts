@@ -7,7 +7,7 @@ import { runIngestJob } from "@/lib/jobs";
 
 export const maxDuration = 300;
 
-/** RSS / Atom ingestion, every 6 hours (see .github/workflows/scheduled-jobs.yml). */
+/** RSS / Atom ingestion, once a day by Vercel Cron (see vercel.json), which sends CRON_SECRET itself. */
 export async function GET(request: Request) {
   return handleCronRequest(request, "ingest", async (admin) => {
     const store = createSupabaseContentStore(admin);
@@ -19,10 +19,10 @@ export async function GET(request: Request) {
         ? {
             store,
             classifier: createClaudeTopicClassifier({ apiKeys: topicsConfig.apiKeys, model: topicsConfig.model }),
-            // About 1,200 contents arrive a day (4 runs): 400 a run keeps up. 20 batches, 4 at a time,
-            // take about 20 s, well inside maxDuration after the feeds; a backlog goes through
-            // `npm run content:topics -- --backfill`.
-            limit: 400,
+            // At most about 1,200 contents arrive a day: one run keeps up and works through a backlog,
+            // newest first. 60 batches, 4 at a time, take about a minute, inside maxDuration after the
+            // feeds; a large backlog goes through `npm run content:topics -- --backfill`.
+            limit: 1200,
             concurrency: 4,
           }
         : undefined,

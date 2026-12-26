@@ -4,7 +4,7 @@ Une mission linguistique quotidienne construite à partir de contenus authentiqu
 
 Pensée d’abord pour le téléphone : web app installable sur l’écran d’accueil (PWA), avec une app native envisagée plus tard pour l’App Store et le Play Store.
 
-> **État actuel : phase 7.** La version déployée sur Vercel est branchée sur Supabase (compte obligatoire). Sans variables Supabase (en local par exemple), l’app est la **démo** sur données fictives, rien n’est enregistré. Avec Supabase configuré, il faut un compte : connexion e-mail + mot de passe, écran d’accueil pour choisir ses langues (19 disponibles), puis vocabulaire, révisions espacées, suivi de mission, historique et préférences sont enregistrés par utilisateur (RLS). L’onglet **Lire** liste les dernières parutions de 40 sources authentiques (flux RSS / Atom) dans les langues de l’utilisateur. À la première ouverture du jour, la **mission est préparée** à partir de ces contenus : choix d’un contenu par langue, exercices rédigés par Claude (ou par un modèle de secours sans IA). Deux tâches planifiées (GitHub Actions) relèvent les flux toutes les 6 heures et préparent chaque heure la mission des utilisateurs actifs dont l’heure de génération est passée. Chaque pull request passe une CI (typecheck, lint, tests unitaires, d’intégration, pgTAP et parcours de bout en bout sur iPhone simulé) et chaque déploiement en production est vérifié automatiquement.
+> **État actuel : phase 7.** La version déployée sur Vercel est branchée sur Supabase (compte obligatoire). Sans variables Supabase (en local par exemple), l’app est la **démo** sur données fictives, rien n’est enregistré. Avec Supabase configuré, il faut un compte : connexion e-mail + mot de passe, écran d’accueil pour choisir ses langues (19 disponibles), puis vocabulaire, révisions espacées, suivi de mission, historique et préférences sont enregistrés par utilisateur (RLS). L’onglet **Lire** liste les dernières parutions de 40 sources authentiques (flux RSS / Atom) dans les langues de l’utilisateur. À la première ouverture du jour, la **mission est préparée** à partir de ces contenus : choix d’un contenu par langue, exercices rédigés par Claude (ou par un modèle de secours sans IA). Deux tâches planifiées (Vercel Cron et GitHub Actions) relèvent les flux une fois par jour et préparent chaque heure la mission des utilisateurs actifs dont l’heure de génération est passée. Chaque pull request passe une CI (typecheck, lint, tests unitaires, d’intégration, pgTAP et parcours de bout en bout sur iPhone simulé) et chaque déploiement en production est vérifié automatiquement.
 
 ## Démarrer
 
@@ -145,7 +145,7 @@ npm run content:check     # vérifie le catalogue (réseau, pas de base)
 npm run content:ingest    # remplit la base locale (Supabase lancé, .env.local avec la clé service)
 ```
 
-La relève automatique est faite toutes les 6 heures par la tâche planifiée de la phase 6, qui appelle la même fonction `ingest()`.
+La relève automatique est faite une fois par jour par la tâche planifiée de la phase 6 (Vercel Cron), qui appelle la même fonction `ingest()`.
 
 Chaque contenu reçoit 0 à 3 domaines (les `TOPICS`) : ceux que la source porte dans le catalogue (`defaultTopics`) ou, à défaut, ceux que Claude Haiku lit dans le titre et l’accroche, par lots de 20, après chaque relève (`CONTENT_TOPICS=off` le coupe ; `npm run content:topics -- --backfill` rattrape les contenus déjà en base ; `npm run content:coverage -- --topics` affiche la matrice domaine × niveau).
 
@@ -207,12 +207,12 @@ npm run mission:generate -- --email demo@dailylingua.test --date 2026-10-14 --te
 
 ## Tâches planifiées (phase 6)
 
-- **Principe** : trois routes `GET`, appelées par un workflow GitHub Actions (`.github/workflows/scheduled-jobs.yml`), ou par la base Supabase pour le rappel, avec l’en-tête `Authorization: Bearer <CRON_SECRET>`. Sans `CRON_SECRET` (au moins 32 caractères), elles répondent 503 ; avec un mauvais secret, 401. Elles ne sont pas soumises à la connexion (exclues du `proxy.ts`). En mode démo (sans Supabase), elles ne font rien.
+- **Principe** : trois routes `GET`, appelées par un workflow GitHub Actions (`.github/workflows/scheduled-jobs.yml`), par Vercel Cron pour la relève des flux, ou par la base Supabase pour le rappel, avec l’en-tête `Authorization: Bearer <CRON_SECRET>`. Sans `CRON_SECRET` (au moins 32 caractères), elles répondent 503 ; avec un mauvais secret, 401. Elles ne sont pas soumises à la connexion (exclues du `proxy.ts`). En mode démo (sans Supabase), elles ne font rien.
 - **Horaires** (UTC) :
 
 | Route | Planning | Rôle |
 | --- | --- | --- |
-| `/api/cron/ingest` | toutes les 6 h, à la minute 37 | Relève de tous les flux + vérification de liens |
+| `/api/cron/ingest` | une fois par jour, entre 3 h et 4 h, par Vercel Cron (`vercel.json`) | Relève de tous les flux + vérification de liens |
 | `/api/cron/missions` | toutes les heures, à la minute 7 | Prépare les missions des utilisateurs dont l’heure de génération est passée |
 | `/api/cron/reminders` | toutes les heures, à la minute 0, par la base (`pg_cron`), pas par GitHub | Envoie les rappels |
 

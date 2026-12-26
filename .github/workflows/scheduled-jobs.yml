@@ -10,7 +10,7 @@ name: Tâches planifiées
 on:
   schedule:
     - cron: "7 * * * *" # missions, every hour (off the top of the hour, when GitHub is busiest)
-    - cron: "37 */6 * * *" # ingestion, every 6 hours
+    # The ingestion runs once a day from Vercel Cron (vercel.json); it can still be started by hand here.
   workflow_dispatch:
     inputs:
       job:
@@ -26,9 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 7
     env:
-      JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job || (github.event.schedule == '37 */6 * * *' && 'ingest' || 'missions') }}
+      JOB: ${{ inputs.job || 'missions' }}
     concurrency:
-      group: scheduled-job-${{ github.event_name == 'workflow_dispatch' && inputs.job || (github.event.schedule == '37 */6 * * *' && 'ingest' || 'missions') }}
+      group: scheduled-job-${{ inputs.job || 'missions' }}
       cancel-in-progress: false
     steps:
       - name: Appel de la route
