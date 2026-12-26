@@ -2,21 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRightIcon, CheckIcon, HistoryIcon, InfoIcon, PenIcon, PhoneIcon } from "@/components/icons";
 import { PreferencesForm } from "@/components/preferences/preferences-form";
+import { ReminderSettings } from "@/components/preferences/reminder-settings";
 import { SourceAccessList } from "@/components/preferences/source-access-list";
 import { Card, Eyebrow, PageHeader, SectionTitle } from "@/components/ui/primitives";
 import { signOut } from "@/app/actions/auth";
 import { DeleteAccount } from "@/components/auth/delete-account";
 import { getRepository, requirePreferences } from "@/lib/data/repository";
+import { getPushConfig } from "@/lib/push/server";
 
 export const metadata: Metadata = { title: "Préférences" };
 
 export default async function PreferencesPage() {
   const repo = await getRepository();
   const preferences = await requirePreferences();
-  const [email, languages, paidSources] = await Promise.all([
+  const push = repo.isDemo ? null : await getPushConfig();
+  const [email, languages, paidSources, reminder] = await Promise.all([
     repo.getAccountEmail(),
     repo.listAvailableLanguages(),
     repo.listPaidSources(),
+    push ? repo.getReminder() : null,
   ]);
   return (
     <>
@@ -55,6 +59,12 @@ export default async function PreferencesPage() {
         <span className="flex-1 font-semibold">Installer sur l’écran d’accueil</span>
         <ArrowRightIcon width={16} height={16} className="text-muted" />
       </Link>
+      {push && reminder && (
+        <Card className="mb-6">
+          <SectionTitle>Rappels</SectionTitle>
+          <ReminderSettings initial={reminder} publicKey={push.publicKey} />
+        </Card>
+      )}
       <PreferencesForm initial={preferences} languages={languages} persist={!repo.isDemo} />
       {paidSources.length > 0 && (
         <Card className="mt-6">

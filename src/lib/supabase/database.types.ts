@@ -433,17 +433,51 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "content_types": (string)[],"created_at": string,"daily_minutes": number,"difficulty": string,"generation_time": string,"id": string,"music_styles": (string)[],"show_streak": boolean,"speech_consent_at": string | null,"time_zone": string,"topics": (string)[],"updated_at": string
+                    "content_types": (string)[],"created_at": string,"daily_minutes": number,"difficulty": string,"generation_time": string,"id": string,"language_reminder_sent_on": string | null,"language_reminder_time": string | null,"music_styles": (string)[],"reminder_sent_on": string | null,"reminder_time": string | null,"show_streak": boolean,"speech_consent_at": string | null,"time_zone": string,"topics": (string)[],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id": string,"music_styles"?: (string)[],"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
+                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id": string,"language_reminder_sent_on"?: string | null,"language_reminder_time"?: string | null,"music_styles"?: (string)[],"reminder_sent_on"?: string | null,"reminder_time"?: string | null,"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
                   }
                   Update: {
-                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id"?: string,"music_styles"?: (string)[],"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
+                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id"?: string,"language_reminder_sent_on"?: string | null,"language_reminder_time"?: string | null,"music_styles"?: (string)[],"reminder_sent_on"?: string | null,"reminder_time"?: string | null,"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"push_config": {
+                  Row: {
+                    "app_url": string | null,"cron_secret": string | null,"id": boolean,"private_key": string,"public_key": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "app_url"?: string | null,"cron_secret"?: string | null,"id"?: boolean,"private_key": string,"public_key": string
+                  }
+                  Update: {
+                    "app_url"?: string | null,"cron_secret"?: string | null,"id"?: boolean,"private_key"?: string,"public_key"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"endpoint": string,"id": string,"p256dh": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"endpoint": string,"id"?: string,"p256dh": string,"user_id": string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"id"?: string,"p256dh"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_subscriptions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"quiz_answers": {
                   Row: {
@@ -725,6 +759,11 @@ isOneToOne: false
 "claim_assessment_grading":
 { Args: { "p_assessment_id": string,"p_user_id": string }; Returns: number | null
                            },
+"claim_due_reminders":
+{ Args: { "p_limit"?: number,"p_now"?: string,"p_window"?: string }; Returns: {
+              "auth": string,"endpoint": string,"language": string | null,"p256dh": string
+            }[]
+                           },
 "claim_mission_generation":
 { Args: { "p_budget_minutes": number,"p_max_attempts"?: number,"p_mission_date": string,"p_stale_after"?: string,"p_user_id": string }; Returns: {
               "claimed": boolean,"mission_id": string,"status": string
@@ -797,6 +836,9 @@ isOneToOne: false
                            },
 "save_preferences":
 { Args: { "p_content_types": (string)[] | null,"p_daily_minutes": number,"p_difficulty": string,"p_generation_time": string,"p_goals": Json,"p_show_streak"?: boolean,"p_time_zone": string,"p_topics": (string)[] | null }; Returns: undefined
+                           },
+"save_push_subscription":
+{ Args: { "p_auth": string,"p_endpoint": string,"p_p256dh": string }; Returns: undefined
                            },
 "set_mission_request":
 { Args: { "p_language": string,"p_mission_date": string,"p_topic": string | null }; Returns: undefined

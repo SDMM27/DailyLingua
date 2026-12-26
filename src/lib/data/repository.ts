@@ -18,6 +18,7 @@ import {
 import { addDays, toDateKey } from "@/lib/domain/dates";
 import type { ProgressFacts } from "@/lib/domain/progress";
 import type { GuestTrialStatus } from "@/lib/domain/guest-trial";
+import type { PushSubscriptionInput, ReminderHours, ReminderSettings } from "@/lib/schemas/push";
 import { dateKeySchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
 import type { MissionRequest } from "@/lib/schemas/mission-request";
 import type { Assessment, AssessmentAnswers, AssessmentGradingResult } from "@/lib/schemas/assessment";
@@ -123,6 +124,12 @@ export interface DailyLinguaRepository {
   saveMusicStyles(styles: MusicStyle[]): Promise<void>;
   /** Consent to send the voice for transcription (recorded speaking); false withdraws it. */
   setSpeechConsent(consent: boolean): Promise<void>;
+  /** The reminders: their local hours and the devices that receive them. Null in the demo. */
+  getReminder(): Promise<ReminderSettings | null>;
+  setReminderHours(hours: ReminderHours): Promise<void>;
+  /** Adds this device to the reminders (it changes owner if another account used it). */
+  savePushSubscription(subscription: PushSubscriptionInput): Promise<void>;
+  deletePushSubscription(endpoint: string): Promise<void>;
   /**
    * Reserves one transcription of the day atomically (failed ones count too); null when the
    * learner already used `limit` on `usedOn`. Returns the log entry to complete.
@@ -355,6 +362,12 @@ export function createMockRepository(): DailyLinguaRepository {
     savePreferences: readOnly,
     saveMusicStyles: readOnly,
     setSpeechConsent: readOnly,
+    async getReminder() {
+      return null;
+    },
+    setReminderHours: readOnly,
+    savePushSubscription: readOnly,
+    deletePushSubscription: readOnly,
     claimTranscription: readOnly,
     finishTranscription: readOnly,
     async getSpeechSession() {

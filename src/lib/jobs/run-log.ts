@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 
-export type CronJob = "ingest" | "missions";
+export type CronJob = "ingest" | "missions" | "reminders";
 
 export interface CronRunResult {
   status: "ok" | "partial" | "error";
