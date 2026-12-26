@@ -207,14 +207,16 @@ npm run mission:generate -- --email demo@dailylingua.test --date 2026-10-14 --te
 
 ## Tâches planifiées (phase 6)
 
-- **Principe** : deux routes `GET`, appelées par un workflow GitHub Actions (`.github/workflows/scheduled-jobs.yml`) avec l’en-tête `Authorization: Bearer <CRON_SECRET>`. Sans `CRON_SECRET` (au moins 32 caractères), elles répondent 503 ; avec un mauvais secret, 401. Elles ne sont pas soumises à la connexion (exclues du `proxy.ts`). En mode démo (sans Supabase), elles ne font rien.
+- **Principe** : trois routes `GET`, appelées par un workflow GitHub Actions (`.github/workflows/scheduled-jobs.yml`), ou par la base Supabase pour le rappel, avec l’en-tête `Authorization: Bearer <CRON_SECRET>`. Sans `CRON_SECRET` (au moins 32 caractères), elles répondent 503 ; avec un mauvais secret, 401. Elles ne sont pas soumises à la connexion (exclues du `proxy.ts`). En mode démo (sans Supabase), elles ne font rien.
 - **Horaires** (UTC) :
 
 | Route | Planning | Rôle |
 | --- | --- | --- |
 | `/api/cron/ingest` | toutes les 6 h, à la minute 37 | Relève de tous les flux + vérification de liens |
 | `/api/cron/missions` | toutes les heures, à la minute 7 | Prépare les missions des utilisateurs dont l’heure de génération est passée |
+| `/api/cron/reminders` | toutes les heures, à la minute 0, par la base (`pg_cron`), pas par GitHub | Envoie le rappel quotidien |
 
+- **Rappel quotidien** : notification Web Push, activée par appareil dans Préférences → « Rappel quotidien » (sur iPhone : app ajoutée à l’écran d’accueil, iOS 16.4 ou plus). Une par jour au plus, à partir de l’heure choisie (18 h par défaut, heures entières) et dans les 3 heures qui suivent, si la mission du jour n’est pas finie et si ce n’est pas un jour de repos. L’activation envoie aussitôt une notification de confirmation. Les utilisateurs sont marqués avant l’envoi (`claim_due_reminders`) : jamais de doublon. Un appareil qui n’accepte plus les messages (404 / 410) est retiré. Mise en service : `npx web-push generate-vapid-keys`, puis `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY` dans Vercel (Production) ; sans ces clés, le réglage n’est pas affiché. Puis, dans l’éditeur SQL de Supabase : `select vault.create_secret('https://<domaine>', 'app_url');` et `select vault.create_secret('<CRON_SECRET>', 'cron_secret');` ; sans ces deux secrets, l’appel horaire (`20261226000200_reminder_schedule.sql`) ne fait rien. Les plannings GitHub sont trop irréguliers pour un rappel (écarts de plusieurs heures constatés en novembre 2026). Suivi : `cron_runs`, `cron.job_run_details` et `net._http_response`.
 - **Qui reçoit une mission** : les utilisateurs dont l’heure de génération (réglages) est passée dans leur fuseau, qui ont au moins une langue, sans mission prête ce jour-là, avec des tentatives restantes (3 par jour), et **actifs** : compte créé il y a moins de 14 jours ou mission commencée dans les 14 derniers jours. Les autres ont toujours leur mission à l’ouverture de l’app (phase 5) : on ne paie pas le modèle pour des comptes abandonnés.
 - **Pourquoi GitHub Actions** : Vercel Cron, sur l’offre Hobby, ne tourne qu’une fois par jour ; GitHub Actions permet un passage horaire, donc une mission prête à l’heure choisie par chacun (à l’heure près). Le travail reste fait par Vercel (limite de 300 s par appel). Coût : environ 840 minutes d’Actions par mois (chaque appel compte pour une minute), sous les 2 000 minutes gratuites d’un dépôt privé. Inutile de rendre le dépôt public (et dans un dépôt public, GitHub désactive les plannings après 60 jours sans activité).
 - **Retards** : GitHub démarre parfois les plannings avec retard, ou en saute un aux heures chargées. Sans conséquence : un passage manqué est rattrapé au suivant, ou à l’ouverture de l’app.
@@ -232,6 +234,7 @@ Exemples en local :
 ```bash
 npm run cron:run -- ingest
 npm run cron:run -- missions
+npm run cron:run -- reminders
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/missions
 ```
 
@@ -271,7 +274,7 @@ Un nouveau commit annule le run en cours sur la même branche. Compter environ 1
 
 ### Check-list de mise en production
 
-1. Variables Vercel (Production) : les trois variables Supabase, `ANTHROPIC_API_KEY` (et, en option, `ANTHROPIC_API_KEY_FALLBACK`), `CRON_SECRET` ; `CONTENT_LICENSE_POLICY=commercial` avant toute vente.
+1. Variables Vercel (Production) : les trois variables Supabase, `ANTHROPIC_API_KEY` (et, en option, `ANTHROPIC_API_KEY_FALLBACK`), `CRON_SECRET`, `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY` (rappel quotidien) ; `CONTENT_LICENSE_POLICY=commercial` avant toute vente.
 2. Migrations : `npx supabase db push --linked` après chaque nouvelle migration, **avant** de fusionner le code qui en dépend.
 3. Supabase Auth : *Site URL* et *Redirect URLs* (`https://<domaine>/auth/confirm`), modèles d’e-mail de `supabase/templates/`, confirmation d’e-mail activée, mot de passe d’au moins 8 caractères, SMTP réel (voir « Déploiement sur un vrai projet Supabase »).
 4. Secrets GitHub : `APP_URL`, `CRON_SECRET`.

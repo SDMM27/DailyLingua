@@ -60,6 +60,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Not the build assets, nor the generated icons and manifest (they must load before sign-in).
-  matcher: ["/((?!_next/static|_next/image|icon|apple-icon|manifest.webmanifest|favicon.ico).*)"],
+  // Not the build assets, nor the generated icons and manifest (they must load before sign-in), nor the
+  // service worker (browsers refuse a redirected script when they update it).
+  matcher: ["/((?!_next/static|_next/image|icon|apple-icon|manifest.webmanifest|sw.js|favicon.ico).*)"],
 };

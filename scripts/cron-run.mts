@@ -4,6 +4,7 @@
  *
  *   npm run cron:run -- ingest      fetches the feeds
  *   npm run cron:run -- missions    generates the missions of the users who are due
+ *   npm run cron:run -- reminders   sends the daily reminders that are due (needs the VAPID keys)
  *
  * Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (read from .env.local), and
  * ANTHROPIC_API_KEY for missions unless MISSION_GENERATOR=template.
@@ -15,10 +16,13 @@ import { createSupabaseContentStore } from "@/lib/content/supabase-store";
 import { createMissionPreparer } from "@/lib/generation/preparer";
 import { createSupabaseDueUsers, runDailyMissions } from "@/lib/jobs/daily-missions";
 import { runIngestJob } from "@/lib/jobs/ingest-job";
+import { createSupabaseReminderStore, runReminders } from "@/lib/jobs/reminders";
 import { createSupabaseCronRunLog, runLoggedJob, type CronJob, type CronRunResult } from "@/lib/jobs/run-log";
+import { readPushConfig } from "@/lib/push/config";
+import { createPushSender } from "@/lib/push/send";
 import type { Database } from "@/lib/supabase/database.types";
 
-const JOBS: CronJob[] = ["ingest", "missions"];
+const JOBS: CronJob[] = ["ingest", "missions", "reminders"];
 // Same budget as the route: 60 s under its maxDuration of 300 s.
 const MISSIONS_DEADLINE_MS = 240_000;
 
@@ -46,6 +50,14 @@ const task = async (): Promise<CronRunResult> => {
     });
     ingestReport = result.report;
     return { status: result.status, stats: result.stats };
+  }
+  if (job === "reminders") {
+    const config = readPushConfig();
+    return runReminders({
+      ...createSupabaseReminderStore(client),
+      send: config && createPushSender(config),
+      deadlineMs: 30_000,
+    });
   }
   const { status, ...stats } = await runDailyMissions({
     listDueUsers: createSupabaseDueUsers(client),

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { findVisibleAlphabetGroup, readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy";
 import { buildPinyinCheck } from "@/lib/domain/pinyin";
 import { findVisiblePinyinGroup, visiblePinyinCourse } from "@/lib/pinyin";
+import type { PushSubscriptionInput, ReminderSettings } from "@/lib/schemas/push";
 import { PINYIN_PRACTICE_LENGTH } from "@/lib/schemas/pinyin";
 import { buildAlphabetCheck, gradeAlphabetCheck, type AlphabetCheckResult, type AlphabetPracticeResult } from "@/lib/domain/alphabet";
 import { addDays, toDateKey } from "@/lib/domain/dates";
@@ -807,6 +808,39 @@ export function createSupabaseRepository(
       .update({ speech_consent_at: consent ? new Date().toISOString() : null })
       .eq("id", userId);
     if (error) throw new Error(`Supabase (accord oral) : ${error.message}`);
+  }
+
+  async function getReminder(): Promise<ReminderSettings> {
+    const [profile, devices] = await Promise.all([
+      client.from("profiles").select("reminder_time").eq("id", userId).single(),
+      client.from("push_subscriptions").select("endpoint").eq("user_id", userId),
+    ]);
+    return {
+      hour: Number(unwrap(profile, "rappel").reminder_time.slice(0, 2)),
+      endpoints: unwrap(devices, "appareils").map((row) => row.endpoint),
+    };
+  }
+
+  async function setReminderHour(hour: number): Promise<void> {
+    const { error } = await client
+      .from("profiles")
+      .update({ reminder_time: `${String(hour).padStart(2, "0")}:00` })
+      .eq("id", userId);
+    if (error) throw new Error(`Supabase (heure du rappel) : ${error.message}`);
+  }
+
+  async function savePushSubscription({ endpoint, keys }: PushSubscriptionInput): Promise<void> {
+    const { error } = await client.rpc("save_push_subscription", {
+      p_endpoint: endpoint,
+      p_p256dh: keys.p256dh,
+      p_auth: keys.auth,
+    });
+    if (error) throw new Error(`Supabase (ajout de l’appareil) : ${error.message}`);
+  }
+
+  async function deletePushSubscription(endpoint: string): Promise<void> {
+    const { error } = await client.from("push_subscriptions").delete().eq("user_id", userId).eq("endpoint", endpoint);
+    if (error) throw new Error(`Supabase (retrait de l’appareil) : ${error.message}`);
   }
 
   async function claimTranscription(entry: { sessionId: string; usedOn: DateKey; limit: number }): Promise<string | null> {
@@ -1957,6 +1991,10 @@ export function createSupabaseRepository(
     savePreferences,
     saveMusicStyles,
     setSpeechConsent,
+    getReminder,
+    setReminderHour,
+    savePushSubscription,
+    deletePushSubscription,
     claimTranscription,
     finishTranscription,
     getSpeechSession,
