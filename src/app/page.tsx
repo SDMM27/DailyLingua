@@ -9,6 +9,7 @@ import { InstallBanner } from "@/components/install/install-banner";
 import { MissionSummaryCard } from "@/components/dashboard/mission-summary-card";
 import { MissionProgressRail } from "@/components/mission/mission-progress-rail";
 import { RestDayCard } from "@/components/mission/rest-day-card";
+import { ReminderBanner } from "@/components/reminders/reminder-banner";
 import { ReviewPreview } from "@/components/dashboard/review-preview";
 import { WeekCard } from "@/components/dashboard/week-card";
 import { PathMission, loadPathRows } from "@/components/mission/path-mission";
@@ -16,6 +17,7 @@ import { languageStyle } from "@/components/ui/language-style";
 import { ArrowRightIcon, CheckIcon, HistoryIcon, PenIcon, SlidersIcon } from "@/components/icons";
 import { Card, DemoNotice, Eyebrow } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
+import { getPushConfig } from "@/lib/push/server";
 import { addDays, dayPart, diffInDays, formatLongDate, toDateKey } from "@/lib/domain/dates";
 import { languageInfo } from "@/lib/domain/languages";
 import { alphabetLanguages } from "@/lib/alphabets";
@@ -40,6 +42,9 @@ export default async function DashboardPage() {
   const repo = await getRepository();
   const preferences = await requirePreferences();
   const today = await getToday();
+  // Reminders are an extra: when they cannot be read, the page goes without the proposal.
+  const push = repo.isDemo ? null : await getPushConfig();
+  const reminder = push && (await repo.getReminder().catch(() => null));
   const greetingPart = dayPart(new Date(), preferences.timeZone);
   const [mission, history, studyDates, vocabulary, vocabularyLists, correctionCards, grammarCards, alphabetCards, placements, guestTrial] = await Promise.all([
     repo.getMission(today),
@@ -178,6 +183,7 @@ export default async function DashboardPage() {
       </header>
 
       <InstallBanner />
+      {push && reminder && <ReminderBanner publicKey={push.publicKey} endpoints={reminder.endpoints} />}
 
       {repo.isDemo && (
         <DemoNotice>
