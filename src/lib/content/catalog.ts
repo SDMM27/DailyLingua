@@ -113,6 +113,13 @@ import type { SourceDefinition, SourceLicense } from "@/lib/schemas/content";
  * learners' and children's channels, Wikipedia, Global Voices, The Conversation, TED and every
  * channel that covers many subjects have none: Claude Haiku reads their titles and teasers
  * (src/lib/generation/content-topics.ts). When in doubt, no default.
+ *
+ * Sport, cinema, food and culture (2026-12-26). Most sources are general news, so these domains were
+ * nearly empty: section feeds of publishers already in the catalogue (DW, BBC, NPR, Agência Brasil,
+ * ANSA, NOS), Sports.ru and two sport channels (MARCA, TRT Spor). Not covered yet: sv, pl, cs, ro, el,
+ * ko, uk, zh, ja, id for sport.
+ * Left out: the topic feeds of the BBC's other language services (they answer with the general news),
+ * DW's English sport feed (hardly updated) and its Chinese culture feed (politics, mixed scripts).
  */
 
 const VERIFIED_ON = "2026-10-13";
@@ -121,6 +128,7 @@ const YOUTUBE_VERIFIED_ON = "2026-10-20";
 const PHASE_F_SOURCES_VERIFIED_ON = "2026-10-20";
 /** Second reading of the phase F licences (terms pages, plus a scan of every feed for no-AI notices). */
 const LICENSES_REREAD_ON = "2026-10-21";
+const SPORTS_RU_VERIFIED_ON = "2026-12-26";
 
 // Licences ------------------------------------------------------------------------------------
 
@@ -266,6 +274,20 @@ function independentPodcastLicense(termsUrl: string, owner: string): SourceLicen
     LICENSES_REREAD_ON,
   );
 }
+
+const ANSA_LICENSE = allRightsReserved(
+  "https://www.ansa.it/sito/static/disclaimer.html",
+  "Disclaimer: content for personal information only, any other use needs ANSA's written consent.",
+);
+const NOS_LICENSE = allRightsReserved(
+  "https://over.nos.nl/wp-content/uploads/2025/10/NOS-Algemene-Voorwaarden-2025.pdf",
+  "Algemene voorwaarden 2025: copyright NOS, reuse other than personal non-commercial needs written consent.",
+);
+const AGENCIA_BRASIL_LICENSE = allRightsReserved(
+  "https://www.ebc.com.br/sobre/publicidade-legal-e-licenciamento",
+  "Long published under CC BY 3.0 BR, but the footer now reads « Todos os direitos reservados pela EBC » " +
+    "and the licensing page sends to licenciamento@ebc.com.br: treated as all rights reserved until confirmed.",
+);
 
 // Helpers for multi-edition publishers -----------------------------------------------------
 
@@ -415,6 +437,51 @@ function dwEdition(language: Language, code: string, name: string): SourceDefini
   };
 }
 
+/** A section (sport, culture) of a DW language edition; `page` is the channel link of its feed. */
+function dwSection(
+  language: Language,
+  section: "sport" | "culture",
+  feed: string,
+  page: string,
+  name: string,
+): SourceDefinition {
+  return {
+    key: `dw-${language}-${section}`,
+    name,
+    language,
+    homepageUrl: `https://www.dw.com/${page}`,
+    feedUrl: `https://rss.dw.com/xml/${feed}`,
+    contentType: "article",
+    difficulty: "B2",
+    defaultMinutes: 5,
+    hosts: ["dw.com"],
+    // The culture sections also cover society and food: the classifier reads them.
+    ...(section === "sport" ? { defaultTopics: ["sport" as const] } : {}),
+    license: DW_SOURCES_LICENSE,
+  };
+}
+
+/** A section of Agência Brasil. */
+function agenciaBrasilSection(
+  section: string,
+  name: string,
+  defaultTopics: SourceDefinition["defaultTopics"],
+): SourceDefinition {
+  return {
+    key: `agencia-brasil-${section}`,
+    name,
+    language: "pt",
+    homepageUrl: `https://agenciabrasil.ebc.com.br/${section}`,
+    feedUrl: `https://agenciabrasil.ebc.com.br/rss/${section}/feed.xml`,
+    contentType: "article",
+    difficulty: "B1",
+    defaultMinutes: 4,
+    hosts: ["agenciabrasil.ebc.com.br"],
+    defaultTopics,
+    license: AGENCIA_BRASIL_LICENSE,
+  };
+}
+
 /** A « News in Levels » site: each story is published at three levels, labelled in the title. */
 function inLevels(language: Language, domain: string, name: string, levelWord: RegExp): SourceDefinition {
   const level = (n: number) => new RegExp(`${levelWord.source}\\s*${n}\\b`, "i");
@@ -546,10 +613,7 @@ export const SOURCE_CATALOG: SourceDefinition[] = [
     difficulty: "B1",
     defaultMinutes: 3,
     hosts: ["ansa.it"],
-    license: allRightsReserved(
-      "https://www.ansa.it/sito/static/disclaimer.html",
-      "Disclaimer: content for personal information only, any other use needs ANSA's written consent.",
-    ),
+    license: ANSA_LICENSE,
   },
 
   // Spanish
@@ -621,11 +685,7 @@ export const SOURCE_CATALOG: SourceDefinition[] = [
     difficulty: "B1",
     defaultMinutes: 4,
     hosts: ["agenciabrasil.ebc.com.br"],
-    license: allRightsReserved(
-      "https://www.ebc.com.br/sobre/publicidade-legal-e-licenciamento",
-      "Long published under CC BY 3.0 BR, but the footer now reads « Todos os direitos reservados pela EBC » " +
-        "and the licensing page sends to licenciamento@ebc.com.br: treated as all rights reserved until confirmed.",
-    ),
+    license: AGENCIA_BRASIL_LICENSE,
   },
 
   // Dutch
@@ -640,10 +700,7 @@ export const SOURCE_CATALOG: SourceDefinition[] = [
     difficulty: "B1",
     defaultMinutes: 4,
     hosts: ["nos.nl"],
-    license: allRightsReserved(
-      "https://over.nos.nl/wp-content/uploads/2025/10/NOS-Algemene-Voorwaarden-2025.pdf",
-      "Algemene voorwaarden 2025: copyright NOS, reuse other than personal non-commercial needs written consent.",
-    ),
+    license: NOS_LICENSE,
   },
 
   // Swedish
@@ -1131,6 +1188,135 @@ export const SOURCE_CATALOG: SourceDefinition[] = [
     hosts: ["radiosvoboda.org"],
     license: RFE_RL_LICENSE,
   },
+
+  // Sections: sport, cinema, food and culture
+  dwSection("de", "sport", "rss-de-sport", "s-12284", "DW Sport"),
+  dwSection("de", "culture", "rss-de-cul", "german/", "DW Kultur & Leben"),
+  dwSection("ar", "sport", "rss-ar-sports", "s-8403", "DW عالم الرياضة"),
+  dwSection("ar", "culture", "rss-ar-cul", "s-13074", "DW شؤون ثقافية"),
+  dwSection("ru", "culture", "rss-ru-cul", "russian/", "DW Культура"),
+  dwSection("pl", "culture", "rss-pol-cul", "polish/", "DW Kultura"),
+  dwSection("ro", "culture", "rss-rom-cul", "romanian/", "DW Cultură"),
+  dwSection("el", "culture", "rss-gre-cul", "greek/", "DW Πολιτισμός"),
+  dwSection("uk", "culture", "rss-ukr-cul", "ukrainian/", "DW Культура (українською)"),
+  {
+    key: "bbc-sport",
+    name: "BBC Sport",
+    language: "en",
+    homepageUrl: "https://www.bbc.co.uk/sport",
+    feedUrl: "https://feeds.bbci.co.uk/sport/rss.xml",
+    contentType: "article",
+    difficulty: "B2",
+    defaultMinutes: 4,
+    hosts: ["bbc.com", "bbc.co.uk"],
+    defaultTopics: ["sport"],
+    license: BBC_LICENSE,
+  },
+  {
+    key: "bbc-entertainment",
+    name: "BBC News — Entertainment & Arts",
+    language: "en",
+    homepageUrl: "https://www.bbc.co.uk/news/entertainment_and_arts",
+    feedUrl: "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
+    contentType: "article",
+    difficulty: "B2",
+    defaultMinutes: 4,
+    hosts: ["bbc.com", "bbc.co.uk"],
+    license: BBC_LICENSE,
+  },
+  {
+    key: "npr-movies",
+    name: "NPR Movies",
+    language: "en",
+    homepageUrl: "https://www.npr.org/sections/movies/",
+    feedUrl: "https://feeds.npr.org/1045/rss.xml",
+    contentType: "article",
+    difficulty: "B2",
+    defaultMinutes: 5,
+    hosts: ["npr.org"],
+    defaultTopics: ["cinéma"],
+    license: NPR_LICENSE,
+  },
+  {
+    key: "npr-food",
+    name: "NPR Food",
+    language: "en",
+    homepageUrl: "https://www.npr.org/sections/food/",
+    feedUrl: "https://feeds.npr.org/1053/rss.xml",
+    contentType: "article",
+    difficulty: "B2",
+    defaultMinutes: 5,
+    hosts: ["npr.org"],
+    defaultTopics: ["gastronomie"],
+    license: NPR_LICENSE,
+  },
+  agenciaBrasilSection("esportes", "Agência Brasil — Esportes", ["sport"]),
+  agenciaBrasilSection("cultura", "Agência Brasil — Cultura", ["culture"]),
+  {
+    key: "sports-ru",
+    name: "Sports.ru",
+    language: "ru",
+    homepageUrl: "https://www.sports.ru/",
+    feedUrl: "https://www.sports.ru/rss/topnews.xml",
+    contentType: "article",
+    difficulty: "B2",
+    defaultMinutes: 3,
+    hosts: ["sports.ru"],
+    defaultTopics: ["sport"],
+    license: allRightsReserved(
+      "https://www.sports.ru/docs/agreement/",
+      "Main news feed linked from the site's <head>. User agreement read: 4.4 forbids publishing or otherwise " +
+        "using the content, 4.5 allows downloads for personal use, 4.6 asks for written permission for " +
+        "commercial use; no AI clause found. We only link and show the feed's teaser.",
+      "Sports.ru",
+      SPORTS_RU_VERIFIED_ON,
+    ),
+  },
+  {
+    key: "ansa-sport",
+    name: "ANSA Sport",
+    language: "it",
+    homepageUrl: "https://www.ansa.it/sito/notizie/sport/sport.shtml",
+    feedUrl: "https://www.ansa.it/sito/notizie/sport/sport_rss.xml",
+    contentType: "article",
+    difficulty: "B1",
+    defaultMinutes: 3,
+    hosts: ["ansa.it"],
+    defaultTopics: ["sport"],
+    license: ANSA_LICENSE,
+  },
+  {
+    // No default domain: other agency items slip into this feed.
+    key: "ansa-cinema",
+    name: "ANSA Cinema",
+    language: "it",
+    homepageUrl: "https://www.ansa.it/sito/notizie/cultura/cinema/cinema.shtml",
+    feedUrl: "https://www.ansa.it/sito/notizie/cultura/cinema/cinema_rss.xml",
+    contentType: "article",
+    difficulty: "B1",
+    defaultMinutes: 3,
+    hosts: ["ansa.it"],
+    license: ANSA_LICENSE,
+  },
+  {
+    key: "nos-sport",
+    name: "NOS Sport",
+    language: "nl",
+    homepageUrl: "https://nos.nl/sport",
+    feedUrl: "https://feeds.nos.nl/nossportalgemeen",
+    contentType: "article",
+    difficulty: "B1",
+    defaultMinutes: 4,
+    hosts: ["nos.nl"],
+    defaultTopics: ["sport"],
+    license: NOS_LICENSE,
+  },
+  // Its live streams (« EN DIRECTO ») are hours long.
+  youtube("es", "marca", "MARCA", "UCop57Z1sYHrtCyxCpE2z2Bg", "B2", 5, {
+    titleFilter: /^(?!.*EN DIRECTO)/i,
+    defaultTopics: ["sport"],
+  }),
+  youtube("tr", "trt-spor", "TRT Spor", "UCfYNqluOf8EbQkL44otydMw", "B2", 10, { defaultTopics: ["sport"] }),
 
   // Phase F (suite): podcasts played in the app, learners' shows first, then public radio
   // German

@@ -13,6 +13,7 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import { formatLongDate } from "@/lib/domain/dates";
 import { wantedLevels } from "@/lib/domain/levels";
+import { balanceTopics } from "@/lib/domain/topic-mix";
 import { goalsForDate } from "@/lib/domain/schedule";
 import { dueToday } from "@/lib/domain/spaced-repetition";
 import { checkBudget } from "@/lib/domain/time-budget";
@@ -27,6 +28,8 @@ export const metadata: Metadata = { title: "Mission du jour" };
 export const maxDuration = 120;
 /** Extra contents per language in « Pour aller plus loin ». */
 const FURTHER_CONTENTS = 3;
+/** Contents read to choose them from. */
+const FURTHER_POOL = 30;
 
 export default async function MissionPage() {
   await connection();
@@ -111,10 +114,14 @@ export default async function MissionPage() {
     mission.sessions.map(async (session) => {
       const goal = preferences.goals.find((g) => g.language === session.language);
       if (!goal) return;
-      const found = await repo.listContents([session.language], FURTHER_CONTENTS + inMission.size, {
-        levels: wantedLevels(goal.level, preferences.difficulty),
-      });
-      const picked = found.filter((c) => !inMission.has(c.url)).slice(0, FURTHER_CONTENTS);
+      const levels = wantedLevels(goal.level, preferences.difficulty);
+      // The learner's domains first, then anything; more than needed, to vary the domains.
+      const [inTopics, newest] = await Promise.all([
+        repo.listContents([session.language], FURTHER_POOL, { levels, topics: goal.topics }),
+        repo.listContents([session.language], FURTHER_POOL, { levels }),
+      ]);
+      const found = [...new Map([...inTopics, ...newest].map((c) => [c.url, c])).values()];
+      const picked = balanceTopics(found.filter((c) => !inMission.has(c.url)), FURTHER_CONTENTS, goal.topics);
       if (picked.length === 0) return;
       furtherContents[session.language] = (
         <div>

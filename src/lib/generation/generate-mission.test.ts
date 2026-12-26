@@ -51,7 +51,7 @@ function content(language: Language, n: number, overrides: Partial<CandidateCont
 interface Calls {
   completed: { missionId: string; sessions: PlannedSession[]; meta: GenerationMeta }[];
   failed: { missionId: string; error: string }[];
-  candidateQueries: { language: Language; contentTypes?: ContentType[] }[];
+  candidateQueries: { language: Language; contentTypes?: ContentType[]; topics?: Topic[] }[];
   usedSince: string[];
   /** Budget (minutes) of each `claim`. */
   claims: number[];
@@ -80,7 +80,7 @@ function memoryStore(
       return options.prefs === undefined ? preferences : options.prefs;
     },
     async listCandidates(language, { contentTypes, topics, declaredSourceIds }) {
-      calls.candidateQueries.push({ language, contentTypes });
+      calls.candidateQueries.push({ language, contentTypes, topics });
       return (pools[language] ?? [])
         .filter((c) => !topics || c.topics.some((t) => topics.includes(t)))
         .filter((c) =>
@@ -255,6 +255,19 @@ describe("generateMission", () => {
     });
   });
 
+  it("proposes the learner's domains even when political news fills the newest contents", async () => {
+    const news = Array.from({ length: 30 }, (_, i) => content("it", i, { topics: ["politique"] }));
+    const light = content("it", 99, { topics: ["sport"], publishedAt: "2026-10-08T08:00:00Z" });
+    const prefs: Preferences = { ...preferences, goals: [{ ...preferences.goals[0], topics: ["sport", "cinéma"] }] };
+    const { store } = memoryStore({ prefs });
+    // A store that applies the limit, newest first, as the database does.
+    store.listCandidates = async (_language, { topics, limit }) =>
+      [...news, light].filter((c) => !topics || c.topics.some((t) => topics.includes(t))).slice(0, limit);
+    const generator = aiGenerator();
+    await run(store, generator);
+    expect(generator.requests[0].sessions[0].candidates[0].id).toBe("it-99");
+  });
+
   it("writes the sessions in preference order, filling each share", async () => {
     const { store, calls } = memoryStore();
     const generator = aiGenerator();
@@ -310,7 +323,10 @@ describe("generateMission", () => {
     ]);
     expect(calls.candidateQueries).toEqual([
       { language: "it", contentTypes: ["article"] },
+      { language: "it", contentTypes: ["article"], topics: ["économie"] },
       { language: "es", contentTypes: ["podcast"] },
+      { language: "es", contentTypes: ["podcast"], topics: ["cinéma"] },
+      { language: "es", contentTypes: ["podcast"], topics: ["gastronomie"] },
     ]);
   });
 
@@ -511,12 +527,14 @@ describe("generateMission", () => {
     await run(store, aiGenerator());
     expect(calls.candidateQueries.filter((q) => q.language === "it")).toEqual([
       { language: "it", contentTypes: ["article"] },
+      { language: "it", contentTypes: ["article"], topics: ["société"] },
     ]);
 
     const empty = memoryStore({ pools: {} });
     await run(empty.store, aiGenerator());
-    expect(empty.calls.candidateQueries.slice(0, 2)).toEqual([
+    expect(empty.calls.candidateQueries.slice(0, 3)).toEqual([
       { language: "it", contentTypes: ["article"] },
+      { language: "it", contentTypes: ["article"], topics: ["société"] },
       { language: "it", contentTypes: undefined },
     ]);
   });
@@ -574,6 +592,7 @@ describe("vocabulary frequency", () => {
     buildSessionRequest({
       goal: { ...preferences.goals[1], level },
       preferences,
+      date: "2026-10-13",
       declaredSourceIds: [],
       minutes: 10,
       excludeIds: new Set(),
@@ -640,6 +659,7 @@ describe("buildSessionRequest production level", () => {
     buildSessionRequest({
       goal,
       preferences,
+      date: "2026-10-13",
       declaredSourceIds: [],
       minutes: 10,
       excludeIds: new Set(),
