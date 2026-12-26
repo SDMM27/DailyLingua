@@ -1,18 +1,17 @@
 import { handleCronRequest } from "../run-job";
 import { createSupabaseReminderStore, runReminders } from "@/lib/jobs";
-import { readPushConfig } from "@/lib/push/config";
+import { loadPushConfig } from "@/lib/push/config";
 import { createPushSender } from "@/lib/push/send";
 
 export const maxDuration = 60;
 
-/** Sends the daily reminders, every hour (called by the database: see 20261226000200_reminder_schedule.sql). */
+/** Sends the reminders that are due. Called every hour by the database (pg_cron, see 20261226000100_daily_reminder.sql). */
 export async function GET(request: Request) {
-  return handleCronRequest(request, "reminders", async (admin) => {
-    const config = readPushConfig();
-    return runReminders({
+  return handleCronRequest(request, "reminders", async (admin) =>
+    runReminders({
       ...createSupabaseReminderStore(admin),
-      send: config && createPushSender(config),
+      send: createPushSender(await loadPushConfig(admin)),
       deadlineMs: 30_000,
-    });
-  });
+    }),
+  );
 }

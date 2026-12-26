@@ -1,4 +1,6 @@
 import { sendNotification } from "web-push";
+import { languageInfo } from "@/lib/domain/languages";
+import type { Language } from "@/lib/schemas/common";
 import { isPushEndpoint, type PushSubscriptionInput } from "@/lib/schemas/push";
 import type { PushConfig } from "./config";
 
@@ -8,22 +10,35 @@ export interface PushMessage {
   body: string;
   /** Path opened by a tap. */
   url: string;
+  /** A new notification replaces the previous one with the same tag. */
+  tag: string;
 }
 
 /** "gone": the browser no longer accepts messages, its subscription must be deleted. */
 export type PushOutcome = "sent" | "gone" | "failed";
 export type PushSender = (subscription: PushSubscriptionInput, message: PushMessage) => Promise<PushOutcome>;
 
-export const REMINDER_MESSAGE: PushMessage = {
-  title: "Ta mission du jour t’attend",
+export const DAILY_MESSAGE: PushMessage = {
+  title: "Ta session du jour t’attend",
   body: "Elle n’est pas encore finie. On s’y met ?",
   url: "/mission",
+  tag: "daily",
 };
 
+export function languageMessage(language: Language): PushMessage {
+  return {
+    title: `${languageInfo(language).nameFr} : pas encore fait aujourd’hui`,
+    body: "Il te reste cette langue à travailler.",
+    url: "/mission",
+    tag: `language-${language}`,
+  };
+}
+
 export const CONFIRMATION_MESSAGE: PushMessage = {
-  title: "Rappel activé",
-  body: "C’est ici que tu verras ton rappel quotidien.",
+  title: "Notifications activées",
+  body: "Tes rappels arriveront ici.",
   url: "/preferences",
+  tag: "confirmation",
 };
 
 /** A reminder that could not be delivered within 4 hours (phone off) is dropped. */

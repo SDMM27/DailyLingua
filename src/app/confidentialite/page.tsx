@@ -59,8 +59,8 @@ export default function PrivacyPage() {
           <li>Ton vocabulaire, tes listes de mots et tes révisions.</li>
           <li>Les retours que tu envoies depuis l’app.</li>
           <li>
-            Si tu actives le rappel quotidien : son heure, le jour du dernier envoi et, pour chaque appareil, l’adresse et
-            les clés de notification créées par ton navigateur. Elles sont effacées quand tu désactives le rappel sur cet appareil.
+            Si tu actives les rappels : leurs heures, le jour du dernier envoi et, pour chaque appareil, l’adresse et
+            les clés de notification créées par ton navigateur. L’adresse et les clés sont effacées quand tu désactives les notifications sur cet appareil.
           </li>
         </ul>
         <p>
@@ -131,8 +131,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Le service de notifications de ton navigateur</strong> (Apple, Google, Mozilla ou Microsoft) : si tu
-            actives le rappel quotidien, il achemine la notification jusqu’à ton appareil. Son contenu est chiffré et ne
-            comporte aucune donnée personnelle.
+            actives les rappels, il achemine les notifications jusqu’à ton appareil. Leur contenu (au plus, le nom d’une langue
+            que tu étudies) est chiffré.
           </li>
           <li>
             <strong>Le service d’envoi d’e-mails</strong> configuré dans Supabase, pour les messages de confirmation et

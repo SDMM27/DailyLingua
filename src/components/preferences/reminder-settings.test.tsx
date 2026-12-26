@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReminderSettings } from "./reminder-settings";
 
-const actions = vi.hoisted(() => ({ enableReminder: vi.fn(), disableReminder: vi.fn(), setReminderHour: vi.fn() }));
+const actions = vi.hoisted(() => ({ enableReminder: vi.fn(), disableReminder: vi.fn(), setReminderHours: vi.fn() }));
 vi.mock("@/app/actions/reminder", () => actions);
 
 const ENDPOINT = "https://web.push.apple.com/abc";
@@ -29,9 +29,9 @@ function installPush(permission: string) {
 }
 
 async function show(endpoints: string[] = []) {
-  await act(async () => render(<ReminderSettings initial={{ hour: 18, endpoints }} publicKey="AAAA" />));
+  await act(async () => render(<ReminderSettings initial={{ daily: 18, byLanguage: null, endpoints }} publicKey="AAAA" />));
 }
-const box = () => screen.getByRole("checkbox") as HTMLInputElement;
+const box = () => screen.getByLabelText("Recevoir des notifications sur cet appareil") as HTMLInputElement;
 
 beforeEach(() => {
   subscribed = false;
@@ -46,14 +46,18 @@ afterEach(() => {
 });
 
 describe("ReminderSettings", () => {
-  it("turns on with the chosen hour", async () => {
+  it("turns on, then offers the two reminders", async () => {
     installPush("default");
     await show();
-    fireEvent.change(screen.getByLabelText("Heure du rappel"), { target: { value: "20" } });
-    expect(actions.setReminderHour).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Ma session du jour")).toBeNull();
     await act(async () => fireEvent.click(box()));
-    expect(actions.enableReminder).toHaveBeenCalledWith({ subscription: { endpoint: ENDPOINT, keys }, hour: 20 });
+    expect(actions.enableReminder).toHaveBeenCalledWith({ endpoint: ENDPOINT, keys });
     expect(box().checked).toBe(true);
+    expect((screen.getByLabelText("Ma session du jour") as HTMLInputElement).checked).toBe(true);
+    await act(async () => fireEvent.click(screen.getByLabelText("Chaque langue pas encore faite")));
+    expect(actions.setReminderHours).toHaveBeenLastCalledWith({ daily: 18, byLanguage: 20 });
+    await act(async () => fireEvent.click(screen.getByLabelText("Ma session du jour")));
+    expect(actions.setReminderHours).toHaveBeenLastCalledWith({ daily: null, byLanguage: 20 });
   });
 
   it("explains a refused permission and stays off", async () => {
@@ -81,8 +85,8 @@ describe("ReminderSettings", () => {
     subscribed = true;
     await show([ENDPOINT]);
     expect(box().checked).toBe(true);
-    await act(async () => fireEvent.change(screen.getByLabelText("Heure du rappel"), { target: { value: "7" } }));
-    expect(actions.setReminderHour).toHaveBeenCalledWith(7);
+    await act(async () => fireEvent.change(screen.getByLabelText("Heure : Ma session du jour"), { target: { value: "7" } }));
+    expect(actions.setReminderHours).toHaveBeenCalledWith({ daily: 7, byLanguage: null });
     await act(async () => fireEvent.click(box()));
     expect(actions.disableReminder).toHaveBeenCalledWith(ENDPOINT);
     expect(box().checked).toBe(false);

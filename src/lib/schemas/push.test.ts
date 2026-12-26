@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPushEndpoint, reminderHourSchema } from "./push";
+import { isPushEndpoint, reminderHoursSchema } from "./push";
 
 describe("isPushEndpoint", () => {
   it.each([
@@ -21,9 +21,10 @@ describe("isPushEndpoint", () => {
   ])("refuses %s", (url) => expect(isPushEndpoint(url)).toBe(false));
 });
 
-describe("reminderHourSchema", () => {
-  it("accepts whole hours of the day only", () => {
-    expect([6, 18, 22].every((h) => reminderHourSchema.safeParse(h).success)).toBe(true);
-    expect([5, 23, 18.5, "18"].some((h) => reminderHourSchema.safeParse(h).success)).toBe(false);
+describe("reminderHoursSchema", () => {
+  const accepts = (daily: unknown) => reminderHoursSchema.safeParse({ daily, byLanguage: null }).success;
+  it("accepts whole hours of the day, or null for off", () => {
+    expect([6, 18, 22, null].every(accepts)).toBe(true);
+    expect([5, 23, 18.5, "18", undefined].some(accepts)).toBe(false);
   });
 });

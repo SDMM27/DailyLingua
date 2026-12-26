@@ -433,14 +433,28 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "content_types": (string)[],"created_at": string,"daily_minutes": number,"difficulty": string,"generation_time": string,"id": string,"music_styles": (string)[],"reminder_sent_on": string | null,"reminder_time": string,"show_streak": boolean,"speech_consent_at": string | null,"time_zone": string,"topics": (string)[],"updated_at": string
+                    "content_types": (string)[],"created_at": string,"daily_minutes": number,"difficulty": string,"generation_time": string,"id": string,"language_reminder_sent_on": string | null,"language_reminder_time": string | null,"music_styles": (string)[],"reminder_sent_on": string | null,"reminder_time": string | null,"show_streak": boolean,"speech_consent_at": string | null,"time_zone": string,"topics": (string)[],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id": string,"music_styles"?: (string)[],"reminder_sent_on"?: string | null,"reminder_time"?: string,"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
+                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id": string,"language_reminder_sent_on"?: string | null,"language_reminder_time"?: string | null,"music_styles"?: (string)[],"reminder_sent_on"?: string | null,"reminder_time"?: string | null,"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
                   }
                   Update: {
-                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id"?: string,"music_styles"?: (string)[],"reminder_sent_on"?: string | null,"reminder_time"?: string,"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
+                    "content_types"?: (string)[],"created_at"?: string,"daily_minutes"?: number,"difficulty"?: string,"generation_time"?: string,"id"?: string,"language_reminder_sent_on"?: string | null,"language_reminder_time"?: string | null,"music_styles"?: (string)[],"reminder_sent_on"?: string | null,"reminder_time"?: string | null,"show_streak"?: boolean,"speech_consent_at"?: string | null,"time_zone"?: string,"topics"?: (string)[],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"push_config": {
+                  Row: {
+                    "app_url": string | null,"cron_secret": string | null,"id": boolean,"private_key": string,"public_key": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "app_url"?: string | null,"cron_secret"?: string | null,"id"?: boolean,"private_key": string,"public_key": string
+                  }
+                  Update: {
+                    "app_url"?: string | null,"cron_secret"?: string | null,"id"?: boolean,"private_key"?: string,"public_key"?: string
                   }
                   Relationships: [
                     
@@ -747,7 +761,7 @@ isOneToOne: false
                            },
 "claim_due_reminders":
 { Args: { "p_limit"?: number,"p_now"?: string,"p_window"?: string }; Returns: {
-              "auth": string,"endpoint": string,"p256dh": string
+              "auth": string,"endpoint": string,"language": string | null,"p256dh": string
             }[]
                            },
 "claim_mission_generation":

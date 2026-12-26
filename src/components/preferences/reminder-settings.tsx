@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { disableReminder, enableReminder, setReminderHour } from "@/app/actions/reminder";
-import { REMINDER_HOURS, type ReminderSettings as Settings } from "@/lib/schemas/push";
+import { disableReminder, enableReminder, setReminderHours } from "@/app/actions/reminder";
+import { REMINDER_HOURS, type ReminderHours, type ReminderSettings as Settings } from "@/lib/schemas/push";
 
 type Device = "checking" | "unsupported" | "needs-install" | "off" | "on";
 
@@ -31,10 +31,13 @@ async function readDevice(endpoints: string[]): Promise<Device> {
   return subscription && endpoints.includes(subscription.endpoint) ? "on" : "off";
 }
 
-/** Daily reminder: on or off for this device, at an hour shared by all the user's devices. Saved at once. */
+/**
+ * Reminders: on or off for this device, then which ones and at what hour, shared by all the user's
+ * devices. Every change is saved at once.
+ */
 export function ReminderSettings({ initial, publicKey }: { initial: Settings; publicKey: string }) {
   const [device, setDevice] = useState<Device>("checking");
-  const [hour, setHour] = useState(initial.hour);
+  const [hours, setHours] = useState<ReminderHours>({ daily: initial.daily, byLanguage: initial.byLanguage });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -62,7 +65,7 @@ export function ReminderSettings({ initial, publicKey }: { initial: Settings; pu
       applicationServerKey: toBytes(publicKey),
     });
     const { endpoint, keys } = subscription.toJSON();
-    const result = await enableReminder({ subscription: { endpoint, keys }, hour });
+    const result = await enableReminder({ endpoint, keys });
     if (result.ok) return null;
     await subscription.unsubscribe();
     return result.error;
@@ -77,7 +80,7 @@ export function ReminderSettings({ initial, publicKey }: { initial: Settings; pu
     return null;
   }
 
-  function toggle(on: boolean) {
+  function toggleDevice(on: boolean) {
     setError(null);
     startTransition(async () => {
       const failure = await (on ? turnOn() : turnOff()).catch(() => GENERIC_ERROR);
@@ -86,16 +89,14 @@ export function ReminderSettings({ initial, publicKey }: { initial: Settings; pu
     });
   }
 
-  function changeHour(next: number) {
-    const previous = hour;
-    setHour(next);
+  function changeHours(next: ReminderHours) {
+    const previous = hours;
+    setHours(next);
     setError(null);
-    // Off: the hour is sent with the activation.
-    if (device !== "on") return;
     startTransition(async () => {
-      const result = await setReminderHour(next).catch(() => ({ ok: false as const, error: GENERIC_ERROR }));
+      const result = await setReminderHours(next).catch(() => ({ ok: false as const, error: GENERIC_ERROR }));
       if (result.ok) return;
-      setHour(previous);
+      setHours(previous);
       setError(result.error);
     });
   }
@@ -118,35 +119,108 @@ export function ReminderSettings({ initial, publicKey }: { initial: Settings; pu
 
   return (
     <div className="space-y-4">
-      <div className="flex min-h-11 items-start gap-3 text-sm">
-        <input
-          id="reminder"
-          type="checkbox"
-          checked={device === "on"}
-          disabled={pending || device === "checking"}
-          onChange={(e) => toggle(e.target.checked)}
-          aria-describedby="reminder-hint"
-          className="mt-0.5 size-5 shrink-0 accent-[var(--ink)]"
-        />
-        <div>
-          <label htmlFor="reminder" className="block">
-            M’envoyer une notification sur cet appareil
-          </label>
-          <p id="reminder-hint" className="text-xs text-muted">
-            Une par jour au plus, seulement si ta mission n’est pas finie, et jamais un jour de repos.
-          </p>
+      <Checkbox
+        id="reminder-device"
+        label="Recevoir des notifications sur cet appareil"
+        hint="Jamais un jour de repos, ni quand tout est fait."
+        checked={device === "on"}
+        disabled={pending || device === "checking"}
+        onChange={toggleDevice}
+      />
+      {device === "on" && (
+        <div className="space-y-4 border-t border-line pt-4">
+          <ReminderRow
+            id="reminder-daily"
+            label="Ma session du jour"
+            hint="Une notification par jour, tant qu’il te reste quelque chose à faire."
+            hour={hours.daily}
+            defaultHour={18}
+            disabled={pending}
+            onChange={(daily) => changeHours({ ...hours, daily })}
+          />
+          <ReminderRow
+            id="reminder-language"
+            label="Chaque langue pas encore faite"
+            hint="Une notification par langue du jour qu’il te reste à travailler."
+            hour={hours.byLanguage}
+            defaultHour={20}
+            disabled={pending}
+            onChange={(byLanguage) => changeHours({ ...hours, byLanguage })}
+          />
         </div>
-      </div>
-      <div className="flex items-center justify-between gap-4">
-        <label htmlFor="reminder-hour" className="text-sm text-ink-soft">
-          Heure du rappel
+      )}
+      {error && (
+        <p role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Checkbox({
+  id,
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex min-h-11 flex-1 items-start gap-3 text-sm">
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-describedby={`${id}-hint`}
+        className="mt-0.5 size-5 shrink-0 accent-[var(--ink)]"
+      />
+      <div>
+        <label htmlFor={id} className="block">
+          {label}
         </label>
+        <p id={`${id}-hint`} className="text-xs text-muted">
+          {hint}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** One kind of reminder: null = off, otherwise its hour. */
+function ReminderRow({
+  hour,
+  defaultHour,
+  onChange,
+  ...checkbox
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  hour: number | null;
+  defaultHour: number;
+  disabled: boolean;
+  onChange: (hour: number | null) => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <Checkbox {...checkbox} checked={hour !== null} onChange={(on) => onChange(on ? defaultHour : null)} />
+      {hour !== null && (
         <select
-          id="reminder-hour"
+          aria-label={`Heure : ${checkbox.label}`}
           value={hour}
-          disabled={pending}
-          onChange={(e) => changeHour(Number(e.target.value))}
-          className="rounded-xl border border-line bg-surface px-3 py-2 text-base font-semibold focus:border-ink-soft focus:outline-none"
+          disabled={checkbox.disabled}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="shrink-0 rounded-xl border border-line bg-surface px-3 py-2 text-base font-semibold focus:border-ink-soft focus:outline-none"
         >
           {REMINDER_HOURS.map((h) => (
             <option key={h} value={h}>
@@ -154,11 +228,6 @@ export function ReminderSettings({ initial, publicKey }: { initial: Settings; pu
             </option>
           ))}
         </select>
-      </div>
-      {error && (
-        <p role="alert" className="text-xs text-danger">
-          {error}
-        </p>
       )}
     </div>
   );

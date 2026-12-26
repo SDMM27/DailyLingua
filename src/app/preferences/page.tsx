@@ -8,14 +8,14 @@ import { Card, Eyebrow, PageHeader, SectionTitle } from "@/components/ui/primiti
 import { signOut } from "@/app/actions/auth";
 import { DeleteAccount } from "@/components/auth/delete-account";
 import { getRepository, requirePreferences } from "@/lib/data/repository";
-import { readPushConfig } from "@/lib/push/config";
+import { getPushConfig } from "@/lib/push/server";
 
 export const metadata: Metadata = { title: "Préférences" };
 
 export default async function PreferencesPage() {
   const repo = await getRepository();
   const preferences = await requirePreferences();
-  const push = readPushConfig();
+  const push = repo.isDemo ? null : await getPushConfig();
   const [email, languages, paidSources, reminder] = await Promise.all([
     repo.getAccountEmail(),
     repo.listAvailableLanguages(),
@@ -61,7 +61,7 @@ export default async function PreferencesPage() {
       </Link>
       {push && reminder && (
         <Card className="mb-6">
-          <SectionTitle>Rappel quotidien</SectionTitle>
+          <SectionTitle>Rappels</SectionTitle>
           <ReminderSettings initial={reminder} publicKey={push.publicKey} />
         </Card>
       )}

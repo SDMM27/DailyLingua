@@ -3,7 +3,7 @@ import { z } from "zod";
 import { findVisibleAlphabetGroup, readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy";
 import { buildPinyinCheck } from "@/lib/domain/pinyin";
 import { findVisiblePinyinGroup, visiblePinyinCourse } from "@/lib/pinyin";
-import type { PushSubscriptionInput, ReminderSettings } from "@/lib/schemas/push";
+import type { PushSubscriptionInput, ReminderHours, ReminderSettings } from "@/lib/schemas/push";
 import { PINYIN_PRACTICE_LENGTH } from "@/lib/schemas/pinyin";
 import { buildAlphabetCheck, gradeAlphabetCheck, type AlphabetCheckResult, type AlphabetPracticeResult } from "@/lib/domain/alphabet";
 import { addDays, toDateKey } from "@/lib/domain/dates";
@@ -812,21 +812,25 @@ export function createSupabaseRepository(
 
   async function getReminder(): Promise<ReminderSettings> {
     const [profile, devices] = await Promise.all([
-      client.from("profiles").select("reminder_time").eq("id", userId).single(),
+      client.from("profiles").select("reminder_time, language_reminder_time").eq("id", userId).single(),
       client.from("push_subscriptions").select("endpoint").eq("user_id", userId),
     ]);
+    const times = unwrap(profile, "rappels");
+    const hour = (time: string | null) => (time === null ? null : Number(time.slice(0, 2)));
     return {
-      hour: Number(unwrap(profile, "rappel").reminder_time.slice(0, 2)),
+      daily: hour(times.reminder_time),
+      byLanguage: hour(times.language_reminder_time),
       endpoints: unwrap(devices, "appareils").map((row) => row.endpoint),
     };
   }
 
-  async function setReminderHour(hour: number): Promise<void> {
+  async function setReminderHours({ daily, byLanguage }: ReminderHours): Promise<void> {
+    const time = (hour: number | null) => (hour === null ? null : `${String(hour).padStart(2, "0")}:00`);
     const { error } = await client
       .from("profiles")
-      .update({ reminder_time: `${String(hour).padStart(2, "0")}:00` })
+      .update({ reminder_time: time(daily), language_reminder_time: time(byLanguage) })
       .eq("id", userId);
-    if (error) throw new Error(`Supabase (heure du rappel) : ${error.message}`);
+    if (error) throw new Error(`Supabase (heures des rappels) : ${error.message}`);
   }
 
   async function savePushSubscription({ endpoint, keys }: PushSubscriptionInput): Promise<void> {
@@ -1992,7 +1996,7 @@ export function createSupabaseRepository(
     saveMusicStyles,
     setSpeechConsent,
     getReminder,
-    setReminderHour,
+    setReminderHours,
     savePushSubscription,
     deletePushSubscription,
     claimTranscription,

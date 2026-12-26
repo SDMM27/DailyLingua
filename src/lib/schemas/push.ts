@@ -35,18 +35,21 @@ export const pushSubscriptionSchema = z.object({
 });
 export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
 
-/** Whole hours only: the job that sends the reminders runs once an hour. */
+/** Whole hours only: the database triggers the reminders once an hour. */
 export const REMINDER_HOURS = Array.from({ length: 17 }, (_, i) => i + 6);
 
-export const reminderHourSchema = z.number().int().min(REMINDER_HOURS[0]).max(REMINDER_HOURS[REMINDER_HOURS.length - 1]);
+const reminderHourSchema = z.number().int().min(REMINDER_HOURS[0]).max(REMINDER_HOURS[REMINDER_HOURS.length - 1]);
 
-export const enableReminderInputSchema = z.object({
-  subscription: pushSubscriptionSchema,
-  hour: reminderHourSchema,
+/** Local hour of each kind of reminder, null = off. */
+export const reminderHoursSchema = z.object({
+  /** One notification for the day's session. */
+  daily: reminderHourSchema.nullable(),
+  /** One notification for each language not done yet. */
+  byLanguage: reminderHourSchema.nullable(),
 });
+export type ReminderHours = z.infer<typeof reminderHoursSchema>;
 
-export interface ReminderSettings {
-  hour: number;
+export interface ReminderSettings extends ReminderHours {
   /** Endpoints of the user's devices, to tell whether the current one is among them. */
   endpoints: string[];
 }

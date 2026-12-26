@@ -1,4 +1,4 @@
-// Service worker of the daily reminder: shows the notification and opens the app on a tap.
+// Service worker of the reminders: shows the notification and opens the app on a tap.
 // No `fetch` handler on purpose: nothing is cached, the app always comes from the network.
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -16,7 +16,7 @@ self.addEventListener("push", (event) => {
       body: message.body || "Ta mission du jour t’attend.",
       icon: "/icon/192",
       lang: "fr",
-      tag: "daily-reminder", // a new reminder replaces the previous one
+      tag: message.tag || "daily", // replaces the previous notification with the same tag
       data: { url: message.url || "/mission" },
     }),
   );
