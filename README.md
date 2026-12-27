@@ -147,7 +147,7 @@ npm run content:ingest    # remplit la base locale (Supabase lancé, .env.local 
 
 La relève automatique est faite une fois par jour par la tâche planifiée de la phase 6 (Vercel Cron), qui appelle la même fonction `ingest()`.
 
-Chaque contenu reçoit 0 à 3 domaines (les `TOPICS`) : ceux que la source porte dans le catalogue (`defaultTopics`) ou, à défaut, ceux que Claude Haiku lit dans le titre et l’accroche, par lots de 20, après chaque relève (`CONTENT_TOPICS=off` le coupe ; `npm run content:topics -- --backfill` rattrape les contenus déjà en base ; `npm run content:coverage -- --topics` affiche la matrice domaine × niveau).
+Chaque contenu reçoit 0 à 3 domaines (les `TOPICS`) : ceux que la source porte dans le catalogue (`defaultTopics`) ou, à défaut, ceux que Claude Haiku lit dans le titre et l’accroche, par lots de 20, après chaque relève, pour les seules langues apprises par au moins un utilisateur (`CONTENT_TOPICS=off` le coupe ; `npm run content:topics -- --backfill` rattrape les contenus déjà en base ; `npm run content:coverage -- --topics` affiche la matrice domaine × niveau).
 
 ### Schéma
 

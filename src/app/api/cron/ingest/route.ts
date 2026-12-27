@@ -19,11 +19,13 @@ export async function GET(request: Request) {
         ? {
             store,
             classifier: createClaudeTopicClassifier({ apiKeys: topicsConfig.apiKeys, model: topicsConfig.model }),
-            // At most about 1,200 contents arrive a day: one run keeps up and works through a backlog,
-            // newest first. 60 batches, 4 at a time, take about a minute, inside maxDuration after the
-            // feeds; a large backlog goes through `npm run content:topics -- --backfill`.
-            limit: 1200,
+            // At most about 1,200 contents arrive a day, all languages together: one run keeps up and works
+            // through a backlog, newest first. 1,000 is also the API row limit (max_rows). 50 batches, 4 at
+            // a time, take about a minute, inside maxDuration after the feeds; a large backlog goes through
+            // `npm run content:topics -- --backfill`.
+            limit: 1000,
             concurrency: 4,
+            learnedOnly: true,
           }
         : undefined,
     });

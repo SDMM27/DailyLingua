@@ -92,6 +92,7 @@ function topicStore(count: number): ContentTopicStore & { saved: Map<string, str
     listUnclassifiedContents: vi.fn(async (limit: number) =>
       Array.from({ length: Math.min(count, limit) }, (_, i) => ({ id: `t${i}`, language: "it" as const, title: `T${i}`, summary: `S${i}` })),
     ),
+    listLearnedLanguages: vi.fn(async () => ["it" as const]),
     setContentTopics: vi.fn(async (updates) => {
       for (const { id, topics } of updates) saved.set(id, topics);
     }),
