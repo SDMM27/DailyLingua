@@ -71,6 +71,7 @@ export function ListenButton({ text, language }: { text: string; language: Langu
     current.current = null;
     synthesis()?.cancel();
     setPlaying(false);
+    setFailed(false);
   }, []);
 
   // A different text, or leaving the screen, must not leave a voice talking.
@@ -93,31 +94,42 @@ export function ListenButton({ text, language }: { text: string; language: Langu
     const finish = (hasFailed: boolean) => {
       // Ignore the end of an utterance that was stopped and replaced.
       if (current.current !== utterance) return;
-      stop();
+      // No `cancel()` here: another button may already be speaking.
+      clearTimeout(startTimer.current);
+      current.current = null;
+      setPlaying(false);
       setFailed(hasFailed);
     };
     utterance.onstart = () => {
-      if (current.current === utterance) clearTimeout(startTimer.current);
+      if (current.current !== utterance) return;
+      clearTimeout(startTimer.current);
+      setPlaying(true);
+      setFailed(false);
     };
     utterance.onend = () => finish(false);
-    utterance.onerror = () => finish(true);
+    // Cut by another voice of the page: not a failure.
+    utterance.onerror = (event) => finish(event.error !== "canceled" && event.error !== "interrupted");
     current.current = utterance;
     setFailed(false);
     setPlaying(true);
-    startTimer.current = setTimeout(() => finish(true), START_TIMEOUT_MS);
+    // The utterance stays current: a voice that starts late takes the message back.
+    startTimer.current = setTimeout(() => {
+      setPlaying(false);
+      setFailed(true);
+    }, START_TIMEOUT_MS);
     speakNow(synth, utterance);
   }
 
   return (
-    <>
+    <span className="inline-flex flex-col items-center">
       <button type="button" onClick={toggle} className={PILL_BUTTON_CLASS}>
         {playing ? "Arrêter" : "Écouter"}
       </button>
       {failed && (
-        <p role="status" className="mt-2 text-sm text-ink-soft">
+        <span role="status" className="mt-2 max-w-48 text-center text-sm text-ink-soft">
           La lecture n’a pas démarré. Réessaie.
-        </p>
+        </span>
       )}
-    </>
+    </span>
   );
 }

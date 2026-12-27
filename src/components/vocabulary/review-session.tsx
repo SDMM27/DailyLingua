@@ -91,7 +91,7 @@ export function ReviewSession({
           value={choice}
           onChange={(event) => {
             setChoice(event.target.value as ModeChoice);
-            // Choosing a mode again gives listening another try.
+            // Changing the mode gives listening another try.
             setMuted(false);
           }}
           className="min-h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-3 text-base text-ink"
@@ -112,7 +112,11 @@ export function ReviewSession({
         today={today}
         fixed={choice === "mixed" ? undefined : choice}
         muted={muted}
-        onMuted={() => setMuted(true)}
+        onMuted={() => {
+          setMuted(true);
+          // So that « Écouter » can be picked again: a select says nothing when its value is re-picked.
+          if (choice === "listen") setChoice("mixed");
+        }}
         onGrade={(grade, mode) => {
           onReviewed(item, grade, mode);
           setIndex((i) => i + 1);
@@ -214,7 +218,7 @@ export function ReviewCard({
           )
         )}
 
-        {switched && !result && !revealed && (
+        {switched && muted && !result && !revealed && (
           <p role="status" className="mt-4 text-sm text-ink-soft">
             Plus d’écoute pour cette session. Vérifie le volume et le mode silencieux de ton téléphone.
           </p>
