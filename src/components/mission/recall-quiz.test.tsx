@@ -36,7 +36,10 @@ async function answer(user: ReturnType<typeof userEvent.setup>, text: string) {
   await user.click(screen.getByRole("button", { name: "Continuer" }));
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("RecallQuiz", () => {
   it("asks for the word, typed, with no option to pick", () => {
@@ -69,6 +72,31 @@ describe("RecallQuiz", () => {
     await answer(user, "дом");
     expect(onReviewed).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Quiz terminé : 2 mots revus")).toBeTruthy();
+  });
+
+  it("stops asking by ear once the learner hears nothing", async () => {
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ lang: "ru-RU", localService: true }],
+      cancel: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    const words = Array.from({ length: 12 }, (_, i) => word(`m${i}`, "дом", "la maison"));
+    const { user, onReviewed } = setup({ words, target: 12 });
+    // The mode is drawn per word: go on until a word is asked by ear.
+    while (!screen.queryByRole("button", { name: "Je n’entends rien" })) await answer(user, "дом");
+    const before = onReviewed.mock.calls.length;
+    expect(before).toBeLessThan(11);
+    await user.type(screen.getByRole("textbox", { name: "Ta réponse" }), "до");
+    await user.click(screen.getByRole("button", { name: "Je n’entends rien" }));
+    expect(screen.getByText("la maison")).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Ta réponse" }) as HTMLInputElement).value).toBe("");
+    expect(onReviewed).toHaveBeenCalledTimes(before);
+    while (screen.queryByRole("textbox", { name: "Ta réponse" })) {
+      expect(screen.queryByRole("button", { name: "Écouter" })).toBeNull();
+      await answer(user, "дом");
+    }
+    expect(onReviewed).toHaveBeenCalledTimes(12);
   });
 
   it("completes at once when nothing is due", () => {
