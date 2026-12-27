@@ -28,8 +28,10 @@ export interface TopicClassifier {
 
 /** The part of the content store used to give contents their domains (`contents.topics`). */
 export interface ContentTopicStore {
-  /** Contents with `topics` null on an active source, link not broken, newest first. */
-  listUnclassifiedContents(limit: number): Promise<UnclassifiedContent[]>;
+  /** Contents with `topics` null on an active source, link not broken, newest first; `languages` keeps only those. */
+  listUnclassifiedContents(limit: number, languages?: Language[]): Promise<UnclassifiedContent[]>;
+  /** Languages at least one user learns. */
+  listLearnedLanguages(): Promise<Language[]>;
   /** Sets the domains of each content (`[]`: classified, none fits). */
   setContentTopics(updates: { id: string; topics: Topic[] }[]): Promise<void>;
   /** Gives `topics` to the contents of a source that have none yet; returns how many were updated. */
@@ -46,7 +48,8 @@ export interface ClassifyPendingResult {
 /**
  * Classifies up to `limit` unclassified contents, `concurrency` batches at a time. A failing batch is counted and
  * skipped and logged, never thrown: the ingestion must not fail because the model is down. An item the
- * model did not answer stays unclassified.
+ * model did not answer stays unclassified. `learnedOnly` leaves out the languages nobody learns, not to
+ * pay the model for them; they are classified once someone picks the language.
  */
 export async function classifyPendingContents(
   store: ContentTopicStore,
@@ -54,10 +57,13 @@ export async function classifyPendingContents(
   {
     limit = 200,
     concurrency = 1,
+    learnedOnly = false,
     log = () => {},
-  }: { limit?: number; concurrency?: number; log?: (message: string) => void } = {},
+  }: { limit?: number; concurrency?: number; learnedOnly?: boolean; log?: (message: string) => void } = {},
 ): Promise<ClassifyPendingResult> {
-  const pending = await store.listUnclassifiedContents(limit);
+  const pending = learnedOnly
+    ? await store.listUnclassifiedContents(limit, await store.listLearnedLanguages())
+    : await store.listUnclassifiedContents(limit);
   const batches: UnclassifiedContent[][] = [];
   for (let from = 0; from < pending.length; from += TOPIC_BATCH_SIZE) batches.push(pending.slice(from, from + TOPIC_BATCH_SIZE));
   let classified = 0;

@@ -17,6 +17,7 @@ function fakeStore(pending: UnclassifiedContent[]) {
   const saved = new Map<string, Topic[]>();
   const store: ContentTopicStore = {
     listUnclassifiedContents: vi.fn(async (limit: number) => pending.slice(0, limit)),
+    listLearnedLanguages: vi.fn(async () => ["it" as const, "ru" as const]),
     setContentTopics: vi.fn(async (updates) => {
       for (const { id, topics } of updates) saved.set(id, topics);
     }),
@@ -45,6 +46,12 @@ describe("classifyPendingContents", () => {
     expect(store.listUnclassifiedContents).toHaveBeenNthCalledWith(1, 200);
     expect(store.listUnclassifiedContents).toHaveBeenNthCalledWith(2, 40);
     expect(classifier.classify).not.toHaveBeenCalled();
+  });
+
+  it("asks only for the learned languages with `learnedOnly`", async () => {
+    const { store } = fakeStore([]);
+    await classifyPendingContents(store, { classify: vi.fn(async () => []) }, { limit: 40, learnedOnly: true });
+    expect(store.listUnclassifiedContents).toHaveBeenCalledWith(40, ["it", "ru"]);
   });
 
   it("skips and counts a failing batch, and goes on with the next ones", async () => {

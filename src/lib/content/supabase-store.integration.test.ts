@@ -197,6 +197,12 @@ describe.skipIf(!stackIsUp)("content ingestion on Supabase (local database)", ()
     expect((await mine()).map((c) => c.id)).toEqual([a.id, b.id]);
     expect((await mine())[0]).toMatchObject({ language: "it", title: "Articolo di prova a", summary: "Una breve presentazione." });
 
+    const inLanguages = async (languages: ("it" | "ru")[]) =>
+      (await store().listUnclassifiedContents(5000, languages)).filter((c) => c.id === a.id || c.id === b.id).map((c) => c.id);
+    expect(await inLanguages(["it"])).toEqual([a.id, b.id]);
+    expect(await inLanguages(["ru"])).toEqual([]);
+    expect(await inLanguages([])).toEqual([]);
+
     await store().setContentTopics([
       { id: a.id, topics: ["société", "sciences"] },
       { id: b.id, topics: [] },
@@ -209,6 +215,12 @@ describe.skipIf(!stackIsUp)("content ingestion on Supabase (local database)", ()
     // A broken link is not worth classifying.
     await admin.from("contents").update({ topics: null, url_status: "broken" }).eq("id", b.id);
     expect((await mine()).map((c) => c.id)).toEqual([a.id].filter(() => false));
+  });
+
+  it("lists the languages at least one user learns", async () => {
+    const { data, error } = await admin.from("user_languages").select("language");
+    expect(error).toBeNull();
+    expect((await store().listLearnedLanguages()).sort()).toEqual([...new Set(data!.map((r) => r.language))].sort());
   });
 
   it("refuses domains outside the list or more than three per content", async () => {
