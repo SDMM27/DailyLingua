@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ParsedSourceDefinition } from "@/lib/schemas/content";
 import type { Database } from "@/lib/supabase/database.types";
-import type { Language } from "@/lib/domain/languages";
+import { LANGUAGE_CODES, type Language } from "@/lib/domain/languages";
 import type { Topic } from "@/lib/schemas/preferences";
 import type { ContentStore } from "./ingest";
 import type { ContentTopicStore } from "./topics";
@@ -124,15 +124,28 @@ export function createSupabaseContentStore(client: Client): ContentStore & Conte
       if (error) fail("statut du lien", error);
     },
 
-    async listUnclassifiedContents(limit) {
-      const { data, error } = await client
+    async listLearnedLanguages() {
+      // One lookup per language: reading every user's rows would hit the API row limit.
+      const learned = await Promise.all(
+        LANGUAGE_CODES.map(async (language) => {
+          const { data, error } = await client.from("user_languages").select("language").eq("language", language).limit(1);
+          if (error) fail("langues apprises", error);
+          return data.length > 0;
+        }),
+      );
+      return LANGUAGE_CODES.filter((_, index) => learned[index]);
+    },
+
+    async listUnclassifiedContents(limit, languages) {
+      if (languages?.length === 0) return [];
+      let query = client
         .from("contents")
         .select("id, language, title, summary, sources!inner ( active )")
         .is("topics", null)
         .neq("url_status", "broken")
-        .eq("sources.active", true)
-        .order("fetched_at", { ascending: false })
-        .limit(limit);
+        .eq("sources.active", true);
+      if (languages) query = query.in("language", languages);
+      const { data, error } = await query.order("fetched_at", { ascending: false }).limit(limit);
       if (error) fail("contenus à classer", error);
       return data.map((row) => ({
         id: row.id,

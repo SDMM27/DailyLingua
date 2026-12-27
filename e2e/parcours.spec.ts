@@ -97,8 +97,12 @@ test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ p
   await expect(page.getByText(/mots de l’unité sont entrés dans/)).toBeVisible();
 
   // Progress is stored: the home page no longer offers the (only) unit, and the words are in « Mes mots ».
+  // Saving the test refreshes the page data: a full page load during that request makes WebKit log
+  // « Load failed ». Wait for it to end, so that `errors` only holds real ones.
+  await page.waitForLoadState("networkidle");
   await page.goto("/");
   await expect(page.getByRole("link", { name: /le parcours/ })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
   await page.goto("/vocabulaire");
   await expect(page.getByText("piacere", { exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
