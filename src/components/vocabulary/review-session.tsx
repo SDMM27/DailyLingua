@@ -51,6 +51,7 @@ export function ReviewSession({
 }) {
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<ModeChoice>("mixed");
+  const [muted, setMuted] = useState(false);
 
   if (queue.length === 0) {
     return (
@@ -88,7 +89,11 @@ export function ReviewSession({
         <span className="shrink-0">Mode</span>
         <select
           value={choice}
-          onChange={(event) => setChoice(event.target.value as ModeChoice)}
+          onChange={(event) => {
+            setChoice(event.target.value as ModeChoice);
+            // Choosing a mode again gives listening another try.
+            setMuted(false);
+          }}
           className="min-h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-3 text-base text-ink"
         >
           <option value="mixed">Mélangé</option>
@@ -106,6 +111,8 @@ export function ReviewSession({
         listName={listName}
         today={today}
         fixed={choice === "mixed" ? undefined : choice}
+        muted={muted}
+        onMuted={() => setMuted(true)}
         onGrade={(grade, mode) => {
           onReviewed(item, grade, mode);
           setIndex((i) => i + 1);
@@ -117,7 +124,8 @@ export function ReviewSession({
 
 /**
  * One word to recall. `typedOnly` (the mission's quiz) asks for the word itself, typed: never a
- * card to flip, never a translation into French.
+ * card to flip, never a translation into French. `muted`: the learner said they hear nothing, so
+ * no word is asked by ear for the rest of the session.
  */
 export function ReviewCard({
   item,
@@ -125,6 +133,8 @@ export function ReviewCard({
   today,
   fixed,
   typedOnly = false,
+  muted,
+  onMuted,
   onGrade,
 }: {
   item: VocabularyItem;
@@ -132,14 +142,18 @@ export function ReviewCard({
   today: DateKey;
   fixed?: ReviewMode;
   typedOnly?: boolean;
+  muted: boolean;
+  onMuted: () => void;
   onGrade: (grade: ReviewGrade, mode: ReviewMode) => void;
 }) {
-  const canListen = useHasLocalVoice(item.language);
+  const hasVoice = useHasLocalVoice(item.language);
+  const canListen = hasVoice && !muted;
   // Voices load asynchronously: once the learner starts answering, the mode no longer changes.
   const [frozen, setFrozen] = useState<ReviewMode | null>(null);
   const mode = frozen ?? chooseReviewMode(item, today, { canListen, fixed, typedOnly });
   const [revealed, setRevealed] = useState(false);
   const [answer, setAnswer] = useState("");
+  const [switched, setSwitched] = useState(false);
   const [result, setResult] = useState<TypedCheck | null>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
 
@@ -149,6 +163,13 @@ export function ReviewCard({
 
   const freeze = () => setFrozen(mode);
   const cloze = mode === "cloze" ? clozeSentence(item) : null;
+
+  const skipListening = () => {
+    setFrozen(null);
+    setAnswer("");
+    setSwitched(true);
+    onMuted();
+  };
 
   const check = (event: FormEvent) => {
     event.preventDefault();
@@ -172,6 +193,15 @@ export function ReviewCard({
         ) : mode === "listen" ? (
           <div className="mt-4">
             <ListenButton text={item.term} language={item.language} />
+            {!result && (
+              <button
+                type="button"
+                onClick={skipListening}
+                className="mx-auto mt-2 block min-h-11 px-3 text-sm text-ink-soft underline underline-offset-4"
+              >
+                Je n’entends rien
+              </button>
+            )}
           </div>
         ) : (
           cloze && (
@@ -182,6 +212,12 @@ export function ReviewCard({
               <p className="mt-2 text-sm text-ink-soft">Indice : {item.translation}</p>
             </>
           )
+        )}
+
+        {switched && !result && !revealed && (
+          <p role="status" className="mt-4 text-sm text-ink-soft">
+            Plus d’écoute pour cette session. Vérifie le volume et le mode silencieux de ton téléphone.
+          </p>
         )}
 
         {mode === "flip" && revealed && (

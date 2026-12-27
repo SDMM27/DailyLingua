@@ -33,16 +33,28 @@ export function useHasLocalVoice(language: Language): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
 
+/** How long the voice may take to start before the learner is told that nothing is being said. */
+const START_TIMEOUT_MS = 3000;
+
+/**
+ * Speaks on a clean queue: iOS can leave the synthesizer paused or stuck on an earlier utterance
+ * (app sent to the background, phone locked), and everything spoken afterwards stays silent.
+ */
+function speakNow(synth: SpeechSynthesis, utterance: SpeechSynthesisUtterance): void {
+  synth.cancel();
+  synth.resume();
+  synth.speak(utterance);
+}
+
 /** Says `text` once with the device's own voice, cutting what was being said; false without a voice. */
 export function speakLocally(text: string, language: Language): boolean {
   const synth = synthesis();
   const voice = synth ? localVoice(synth, language) : null;
   if (!synth || !voice) return false;
-  synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;
-  synth.speak(utterance);
+  speakNow(synth, utterance);
   return true;
 }
 
@@ -50,9 +62,12 @@ export function speakLocally(text: string, language: Language): boolean {
 export function ListenButton({ text, language }: { text: string; language: Language }) {
   const available = useHasLocalVoice(language);
   const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
   const current = useRef<SpeechSynthesisUtterance | null>(null);
+  const startTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const stop = useCallback(() => {
+    clearTimeout(startTimer.current);
     current.current = null;
     synthesis()?.cancel();
     setPlaying(false);
@@ -75,20 +90,34 @@ export function ListenButton({ text, language }: { text: string; language: Langu
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
-    const done = () => {
+    const finish = (hasFailed: boolean) => {
       // Ignore the end of an utterance that was stopped and replaced.
-      if (current.current === utterance) stop();
+      if (current.current !== utterance) return;
+      stop();
+      setFailed(hasFailed);
     };
-    utterance.onend = done;
-    utterance.onerror = done;
+    utterance.onstart = () => {
+      if (current.current === utterance) clearTimeout(startTimer.current);
+    };
+    utterance.onend = () => finish(false);
+    utterance.onerror = () => finish(true);
     current.current = utterance;
+    setFailed(false);
     setPlaying(true);
-    synth.speak(utterance);
+    startTimer.current = setTimeout(() => finish(true), START_TIMEOUT_MS);
+    speakNow(synth, utterance);
   }
 
   return (
-    <button type="button" onClick={toggle} className={PILL_BUTTON_CLASS}>
-      {playing ? "Arrêter" : "Écouter"}
-    </button>
+    <>
+      <button type="button" onClick={toggle} className={PILL_BUTTON_CLASS}>
+        {playing ? "Arrêter" : "Écouter"}
+      </button>
+      {failed && (
+        <p role="status" className="mt-2 text-sm text-ink-soft">
+          La lecture n’a pas démarré. Réessaie.
+        </p>
+      )}
+    </>
   );
 }

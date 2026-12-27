@@ -38,6 +38,7 @@ function installSpeech(voices: FakeVoice[]) {
     getVoices: vi.fn(() => [...voices]),
     speak: vi.fn(),
     cancel: vi.fn(),
+    resume: vi.fn(),
     addEventListener: vi.fn((_type: string, cb: () => void) => listeners.add(cb)),
     removeEventListener: vi.fn((_type: string, cb: () => void) => listeners.delete(cb)),
   };
