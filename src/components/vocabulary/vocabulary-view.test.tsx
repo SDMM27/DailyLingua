@@ -517,6 +517,33 @@ describe("VocabularyView", () => {
     });
   });
 
+  it("stops listening when nothing is heard, until the mode is picked again", async () => {
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [
+        { lang: "ru-RU", localService: true },
+        { lang: "it-IT", localService: true },
+      ],
+      cancel: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    try {
+      const user = setup();
+      const select = screen.getByLabelText("Mode") as HTMLSelectElement;
+      await user.selectOptions(select, "listen");
+      await user.click(screen.getByRole("button", { name: "Je n’entends rien" }));
+      expect(select.value).toBe("mixed");
+      expect(screen.getByText(/Plus d’écoute pour cette session/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Écouter" })).toBeNull();
+      await user.selectOptions(select, "listen");
+      expect(screen.getByRole("button", { name: "Écouter" })).toBeTruthy();
+      expect(screen.queryByText(/Plus d’écoute pour cette session/)).toBeNull();
+    } finally {
+      cleanup();
+      vi.unstubAllGlobals();
+    }
+  });
+
   describe("with persistence", () => {
     it("saves each review with the review count the user saw", async () => {
       actions.reviewWord.mockImplementation(async ({ id }) => ({ ok: false, error: `x${id}` }));

@@ -37,6 +37,7 @@ export function RecallQuiz({
   const [phase, setPhase] = useState<Phase>("first");
   const [index, setIndex] = useState(0);
   const [missed, setMissed] = useState<VocabularyItem[]>([]);
+  const [muted, setMuted] = useState(false);
   const completed = useRef(false);
 
   const complete = () => {
@@ -109,7 +110,15 @@ export function RecallQuiz({
         </span>
       </div>
       <ProgressBar value={index / list.length} label="Progression du quiz" className="mt-3" />
-      <ReviewCard key={`${phase}-${item.id}`} item={item} today={today} typedOnly onGrade={next} />
+      <ReviewCard
+        key={`${phase}-${item.id}`}
+        item={item}
+        today={today}
+        typedOnly
+        muted={muted}
+        onMuted={() => setMuted(true)}
+        onGrade={next}
+      />
     </div>
   );
 }
