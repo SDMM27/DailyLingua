@@ -48,8 +48,8 @@ describe("handleWordAudioRequest", () => {
 
 describe("Azure Speech", () => {
   it("sends the escaped word alone, with the native voice of its language", async () => {
-    const doFetch = vi.fn(async (...args: Parameters<typeof fetch>) => (args, new Response("mp3")));
-    await synthesizeWord("a <b> & c", "it", { ...config, fetch: doFetch as typeof fetch });
+    const doFetch = vi.fn<typeof fetch>(async () => new Response("mp3"));
+    await synthesizeWord("a <b> & c", "it", { ...config, fetch: doFetch });
     const [url, init] = doFetch.mock.calls[0];
     expect(url).toBe("https://francecentral.tts.speech.microsoft.com/cognitiveservices/v1");
     expect(init?.body).toContain('<voice name="it-IT-ElsaNeural">a &lt;b&gt; &amp; c</voice>');
