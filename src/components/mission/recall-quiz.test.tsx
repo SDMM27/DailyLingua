@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ReviewCard } from "@/components/vocabulary/review-session";
 import type { VocabularyItem } from "@/lib/schemas/vocabulary";
 import { RecallQuiz } from "./recall-quiz";
 
@@ -97,6 +98,38 @@ describe("RecallQuiz", () => {
       await answer(user, "дом");
     }
     expect(onReviewed).toHaveBeenCalledTimes(12);
+  });
+
+  it.each([
+    { mode: "produce", before: 0 },
+    { mode: "translate", before: 0 },
+    { mode: "listen", before: 1 },
+    { mode: "flip", before: 0 },
+  ] as const)("lets the learner hear the word with the answer, without its stress mark ($mode)", async ({ mode, before }) => {
+    const speak = vi.fn();
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ lang: "ru-RU", localService: true }],
+      cancel: vi.fn(),
+      resume: vi.fn(),
+      speak,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        constructor(public text: string) {}
+      },
+    );
+    const user = userEvent.setup();
+    const item = word("w1", "засчи\u0301тывать", "compter");
+    render(<ReviewCard item={item} today={TODAY} fixed={mode} muted={false} onMuted={vi.fn()} onGrade={vi.fn()} />);
+    expect(screen.queryAllByRole("button", { name: "Écouter" })).toHaveLength(before);
+    if (mode !== "flip") await user.type(screen.getByRole("textbox"), "нет");
+    await user.click(screen.getByRole("button", { name: mode === "flip" ? "Afficher la réponse" : "Vérifier" }));
+    await user.click(screen.getByRole("button", { name: "Écouter" }));
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak.mock.calls[0][0].text).toBe("засчитывать");
   });
 
   it("completes at once when nothing is due", () => {

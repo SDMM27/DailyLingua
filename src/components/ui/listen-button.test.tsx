@@ -39,8 +39,28 @@ afterEach(() => {
 });
 
 describe("ListenButton", () => {
-  it("clears a stuck synthesizer before speaking", () => {
+  it("does not cancel an idle synthesizer, which would make iOS drop the word", () => {
+    expect(calls).toEqual(["resume", "speak"]);
+  });
+
+  it.each(["speaking", "pending", "paused"])("clears a synthesizer left %s before speaking", (state) => {
+    act(() => spoken.onend?.());
+    calls.length = 0;
+    Object.assign(window.speechSynthesis, { [state]: true });
+    fireEvent.click(screen.getByRole("button", { name: "Écouter" }));
     expect(calls).toEqual(["cancel", "resume", "speak"]);
+  });
+
+  it("clears the synthesizer when trying again after a failure", () => {
+    act(() => vi.advanceTimersByTime(3000));
+    calls.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Écouter" }));
+    expect(calls).toEqual(["cancel", "resume", "speak"]);
+  });
+
+  it("says so when the browser drops the word before it starts", () => {
+    act(() => spoken.onerror?.({ error: "canceled" }));
+    expect(screen.getByRole("status").textContent).toMatch(/pas démarré/);
   });
 
   it("says so when the voice never starts", () => {
