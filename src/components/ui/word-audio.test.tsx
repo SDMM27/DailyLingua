@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ListenButton } from "./listen-button";
+import { ListenButton, useSpeakWord } from "./listen-button";
 import { WordAudioProvider } from "./word-audio";
 
 const played: string[] = [];
-let audio: { onended: (() => void) | null };
+let audio: { onended: (() => void) | null; pause: ReturnType<typeof vi.fn> };
 const fetchMock = vi.fn();
 let clip = 0;
 
@@ -80,6 +80,57 @@ describe("ListenButton with the server's voice", () => {
     show("лес");
     await tap();
     expect((await screen.findByRole("status")).textContent).toMatch(/pas démarré/);
+  });
+
+  it("falls back on the device's voice, and says so", async () => {
+    const speak = vi.fn();
+    vi.stubGlobal("speechSynthesis", {
+      getVoices: () => [{ lang: "ru-RU", localService: true }],
+      cancel: vi.fn(),
+      resume: vi.fn(),
+      speak,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    vi.stubGlobal("SpeechSynthesisUtterance", class {});
+    fetchMock.mockImplementation(async () => Response.json({}, { status: 503 }));
+    show("мир");
+    await tap();
+    expect((await screen.findByRole("status")).textContent).toMatch(/Voix en ligne indisponible/);
+    expect(speak).toHaveBeenCalledTimes(1);
+    cleanup();
+    Reflect.deleteProperty(window, "speechSynthesis");
+  });
+
+  it("cuts a word when another button takes over", async () => {
+    render(
+      <WordAudioProvider enabled>
+        <ListenButton word text="раз" language="ru" />
+        <ListenButton word text="два" language="ru" />
+      </WordAudioProvider>,
+    );
+    const [first, second] = screen.getAllByRole("button");
+    await act(async () => void fireEvent.click(first));
+    await act(async () => void fireEvent.click(second));
+    expect(first.textContent).toBe("Écouter");
+    expect(second.textContent).toBe("Arrêter");
+  });
+
+  it("stops the word said by an option when its question goes away", async () => {
+    function Option() {
+      const speak = useSpeakWord();
+      return <button onClick={() => speak("три", "ru")}>Son 1</button>;
+    }
+    render(
+      <WordAudioProvider enabled>
+        <Option />
+      </WordAudioProvider>,
+    );
+    await tap("Son 1");
+    await vi.waitFor(() => expect(played.at(-1)).toMatch(/^blob:/));
+    audio.pause.mockClear();
+    cleanup();
+    expect(audio.pause).toHaveBeenCalledTimes(1);
   });
 
   it("never sends a text that is not a word", () => {

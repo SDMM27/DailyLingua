@@ -37,10 +37,11 @@ async function loadClip(text: string, language: Language): Promise<string> {
   // A session that ended answers with the sign-in page.
   if (!response.ok || !response.headers.get("Content-Type")?.startsWith("audio/")) throw new Error("no audio");
   const url = URL.createObjectURL(await response.blob());
-  const oldest = clips.keys().next().value;
-  if (clips.size >= MAX_CLIPS && oldest !== undefined) {
-    URL.revokeObjectURL(clips.get(oldest)!);
-    clips.delete(oldest);
+  // The oldest clip makes room, unless it is the one being played.
+  const oldest = [...clips].find(([, clip]) => clip !== element?.src);
+  if (clips.size >= MAX_CLIPS && oldest) {
+    URL.revokeObjectURL(oldest[1]);
+    clips.delete(oldest[0]);
   }
   clips.set(`${language}:${text}`, url);
   return url;

@@ -74,9 +74,12 @@ function speakLocally(text: string, language: Language): boolean {
 /** Says a word once, with the server's voice or else the device's own. */
 export function useSpeakWord(): (text: string, language: Language) => void {
   const remote = useWordAudio();
+  const stop = useRef<(() => void) | null>(null);
+  // Leaving the question must not let its word play over the next one.
+  useEffect(() => () => stop.current?.(), []);
   return useCallback(
     (text, language) => {
-      if (remote) playWord(text, language, { onEnd: () => {}, onError: () => speakLocally(text, language) });
+      if (remote) stop.current = playWord(text, language, { onEnd: () => {}, onError: () => speakLocally(text, language) });
       else speakLocally(text, language);
     },
     [remote],
@@ -96,6 +99,8 @@ export function ListenButton({ text, language, word = false }: { text: string; l
   const stopWord = useRef<(() => void) | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Said even if the device then speaks: its voice may be silent without telling (iPhone).
+  const [remoteFailed, setRemoteFailed] = useState(false);
   const current = useRef<SpeechSynthesisUtterance | null>(null);
   const startTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -108,6 +113,7 @@ export function ListenButton({ text, language, word = false }: { text: string; l
     current.current = null;
     setPlaying(false);
     setFailed(false);
+    setRemoteFailed(false);
   }, []);
 
   // A different text, or leaving the screen, must not leave a voice talking.
@@ -125,6 +131,7 @@ export function ListenButton({ text, language, word = false }: { text: string; l
       return;
     }
     setFailed(false);
+    setRemoteFailed(false);
     setPlaying(true);
     stopWord.current = playWord(text, language, {
       onEnd: () => {
@@ -134,8 +141,10 @@ export function ListenButton({ text, language, word = false }: { text: string; l
       onError: () => {
         stopWord.current = null;
         setPlaying(false);
-        if (local) playOnDevice();
-        else setFailed(true);
+        if (local) {
+          setRemoteFailed(true);
+          playOnDevice();
+        } else setFailed(true);
       },
     });
   }
@@ -189,6 +198,11 @@ export function ListenButton({ text, language, word = false }: { text: string; l
       <button type="button" onClick={toggle} className={PILL_BUTTON_CLASS}>
         {playing ? "Arrêter" : "Écouter"}
       </button>
+      {remoteFailed && !failed && (
+        <span role="status" className="mt-2 max-w-48 text-center text-sm text-ink-soft">
+          Voix en ligne indisponible : essai avec celle de l’appareil.
+        </span>
+      )}
       {failed && (
         <span role="status" className="mt-2 max-w-48 text-center text-sm text-ink-soft">
           La lecture n’a pas démarré. Réessaie.

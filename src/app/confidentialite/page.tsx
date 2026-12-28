@@ -6,7 +6,7 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 export const metadata: Metadata = { title: "Politique de confidentialité" };
 
 /** Update this date whenever the policy changes. */
-const LAST_UPDATED = "26 décembre 2026";
+const LAST_UPDATED = "28 décembre 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
