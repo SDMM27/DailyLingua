@@ -73,8 +73,9 @@ export function ListenButton({ text, language }: { text: string; language: Langu
 
   const stop = useCallback(() => {
     clearTimeout(startTimer.current);
+    // Nothing of this button to stop: another one may be speaking.
+    if (current.current) synthesis()?.cancel();
     current.current = null;
-    synthesis()?.cancel();
     setPlaying(false);
     setFailed(false);
   }, []);
@@ -96,7 +97,8 @@ export function ListenButton({ text, language }: { text: string; language: Langu
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
-    const retrying = failed;
+    // Still current after a failure: it never started nor ended, so the synthesizer is stuck.
+    const stuck = failed && current.current !== null;
     let started = false;
     const finish = (hasFailed: boolean) => {
       // Ignore the end of an utterance that was stopped and replaced.
@@ -114,7 +116,8 @@ export function ListenButton({ text, language }: { text: string; language: Langu
       setPlaying(true);
       setFailed(false);
     };
-    utterance.onend = () => finish(false);
+    // Ended without having started: nothing was heard.
+    utterance.onend = () => finish(!started && lastSpoken === utterance);
     // Cut by another voice of the page: not a failure. Dropped by the browser before a sound: one.
     utterance.onerror = (event) => {
       const cut = event.error === "canceled" || event.error === "interrupted";
@@ -128,7 +131,7 @@ export function ListenButton({ text, language }: { text: string; language: Langu
       setPlaying(false);
       setFailed(true);
     }, START_TIMEOUT_MS);
-    speakNow(synth, utterance, retrying);
+    speakNow(synth, utterance, stuck);
   }
 
   return (

@@ -44,6 +44,7 @@ describe("ListenButton", () => {
   });
 
   it.each(["speaking", "pending", "paused"])("clears a synthesizer left %s before speaking", (state) => {
+    act(() => spoken.onstart?.());
     act(() => spoken.onend?.());
     calls.length = 0;
     Object.assign(window.speechSynthesis, { [state]: true });
@@ -51,7 +52,7 @@ describe("ListenButton", () => {
     expect(calls).toEqual(["cancel", "resume", "speak"]);
   });
 
-  it("clears the synthesizer when trying again after a failure", () => {
+  it("clears the synthesizer when trying again after a voice that never started", () => {
     act(() => vi.advanceTimersByTime(3000));
     calls.length = 0;
     fireEvent.click(screen.getByRole("button", { name: "Écouter" }));
@@ -61,6 +62,23 @@ describe("ListenButton", () => {
   it("says so when the browser drops the word before it starts", () => {
     act(() => spoken.onerror?.({ error: "canceled" }));
     expect(screen.getByRole("status").textContent).toMatch(/pas démarré/);
+    // The queue is idle again: trying again must not cancel.
+    calls.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Écouter" }));
+    expect(calls).toEqual(["resume", "speak"]);
+  });
+
+  it("says so when the voice ends without having started", () => {
+    act(() => spoken.onend?.());
+    expect(screen.getByRole("status").textContent).toMatch(/pas démarré/);
+  });
+
+  it("does not blame a voice the learner stopped before it started", () => {
+    const stopped = spoken;
+    fireEvent.click(screen.getByRole("button", { name: "Arrêter" }));
+    act(() => stopped.onerror?.({ error: "canceled" }));
+    expect(calls.at(-1)).toBe("cancel");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("says so when the voice never starts", () => {
