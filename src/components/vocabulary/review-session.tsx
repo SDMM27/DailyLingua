@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ListenButton, useHasLocalVoice } from "@/components/ui/listen-button";
+import { ListenButton, useCanHear } from "@/components/ui/listen-button";
 import { Card, Eyebrow, LanguageTag, ProgressBar } from "@/components/ui/primitives";
 import { REVIEW_MODE_LABELS } from "@/lib/domain/labels";
 import {
@@ -151,7 +151,7 @@ export function ReviewCard({
   onMuted: () => void;
   onGrade: (grade: ReviewGrade, mode: ReviewMode) => void;
 }) {
-  const hasVoice = useHasLocalVoice(item.language);
+  const hasVoice = useCanHear(item.language);
   const canListen = hasVoice && !muted;
   // Voices load asynchronously: once the learner starts answering, the mode no longer changes.
   const [frozen, setFrozen] = useState<ReviewMode | null>(null);
@@ -199,7 +199,7 @@ export function ReviewCard({
           <p className="mt-4 font-serif text-3xl font-semibold text-balance">{item.translation}</p>
         ) : mode === "listen" ? (
           <div className="mt-4">
-            <ListenButton text={spokenTerm} language={item.language} />
+            <ListenButton word text={spokenTerm} language={item.language} />
             {!result && (
               <button
                 type="button"
@@ -230,7 +230,7 @@ export function ReviewCard({
         {mode === "flip" && revealed && (
           <>
             <div className="mt-4">
-              <ListenButton text={spokenTerm} language={item.language} />
+              <ListenButton word text={spokenTerm} language={item.language} />
             </div>
             <div className="mt-4 space-y-1.5" aria-live="polite">
               <Details item={item} showTranslation />
@@ -246,7 +246,7 @@ export function ReviewCard({
             {/* By ear, the button is already above. */}
             {mode !== "listen" && (
               <div className="py-1.5">
-                <ListenButton text={spokenTerm} language={item.language} />
+                <ListenButton word text={spokenTerm} language={item.language} />
               </div>
             )}
             <Details item={item} showTranslation={mode !== "translate" && mode !== "produce"} />

@@ -118,6 +118,11 @@ export default function PrivacyPage() {
             L’application note aussi, pour limiter le nombre d’enregistrements par jour, le jour et la durée de chacun.
           </li>
           <li>
+            <strong>Microsoft (Azure Speech)</strong> : lecture à voix haute des mots. Quand tu touches « Écouter » sur un
+            mot de ton vocabulaire ou de l’alphabet, le texte de ce mot et sa langue sont envoyés par notre serveur, sans ton nom,
+            ton adresse e-mail, ton adresse IP ni ton compte. Tes productions écrites ne lui sont pas envoyées.
+          </li>
+          <li>
             <strong>Google (YouTube)</strong> : le lecteur vidéo n’est chargé que lorsque tu touches « lecture »
             (ou « Écouter », pour l’épreuve de compréhension orale du bilan, quand elle porte sur un extrait de
             vidéo), depuis youtube-nocookie.com. À partir de là, Google reçoit ton adresse IP et les données de lecture, selon

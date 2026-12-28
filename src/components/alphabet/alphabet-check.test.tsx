@@ -7,10 +7,10 @@ import { AlphabetCheck } from "./alphabet-check";
 
 const actions = vi.hoisted(() => ({ recordAlphabetCheck: vi.fn() }));
 vi.mock("@/app/actions/alphabet", () => actions);
-const voice = vi.hoisted(() => ({ has: false, speakLocally: vi.fn(() => true) }));
+const voice = vi.hoisted(() => ({ has: false, speakWord: vi.fn(() => true) }));
 vi.mock("@/components/ui/listen-button", () => ({
-  useHasLocalVoice: () => voice.has,
-  speakLocally: voice.speakLocally,
+  useCanHear: () => voice.has,
+  useSpeakWord: () => voice.speakWord,
 }));
 
 afterEach(() => {
@@ -129,7 +129,7 @@ describe("AlphabetCheck", () => {
     const validate = screen.getByRole("button", { name: "Valider" });
     expect((validate as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole("radio", { name: /Son 2/ }));
-    expect(voice.speakLocally).toHaveBeenCalledWith("чай", "ru");
+    expect(voice.speakWord).toHaveBeenCalledWith("чай", "ru");
     await user.click(validate);
     expect(actions.recordAlphabetCheck).toHaveBeenCalledWith({ language: "ru", day: DAY, listening: true, choices: [1] });
   });
