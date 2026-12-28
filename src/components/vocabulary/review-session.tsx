@@ -13,6 +13,7 @@ import {
   type TypedCheck,
 } from "@/lib/domain/review-modes";
 import { applyReview, relativeDueLabel } from "@/lib/domain/spaced-repetition";
+import { stripStress } from "@/lib/domain/stress";
 import type { DateKey } from "@/lib/schemas/common";
 import type { ReviewGrade, ReviewMode, VocabularyItem, VocabularyList } from "@/lib/schemas/vocabulary";
 
@@ -166,6 +167,8 @@ export function ReviewCard({
   }, [result]);
 
   const freeze = () => setFrozen(mode);
+  // NFC first: accents that belong to the letter (é, ò) are kept, only a Cyrillic stress mark goes.
+  const spokenTerm = stripStress(item.term.normalize("NFC"));
   const cloze = mode === "cloze" ? clozeSentence(item) : null;
 
   const skipListening = () => {
@@ -196,7 +199,7 @@ export function ReviewCard({
           <p className="mt-4 font-serif text-3xl font-semibold text-balance">{item.translation}</p>
         ) : mode === "listen" ? (
           <div className="mt-4">
-            <ListenButton text={item.term} language={item.language} />
+            <ListenButton text={spokenTerm} language={item.language} />
             {!result && (
               <button
                 type="button"
@@ -225,9 +228,14 @@ export function ReviewCard({
         )}
 
         {mode === "flip" && revealed && (
-          <div className="mt-4 space-y-1.5" aria-live="polite">
-            <Details item={item} showTranslation />
-          </div>
+          <>
+            <div className="mt-4">
+              <ListenButton text={spokenTerm} language={item.language} />
+            </div>
+            <div className="mt-4 space-y-1.5" aria-live="polite">
+              <Details item={item} showTranslation />
+            </div>
+          </>
         )}
         {mode !== "flip" && result && (
           <div className="mt-4 space-y-1.5" aria-live="polite">
@@ -235,6 +243,12 @@ export function ReviewCard({
             <p lang={mode === "translate" ? "fr" : item.language} className="text-lg">
               {mode === "translate" ? item.translation : item.term}
             </p>
+            {/* By ear, the button is already above. */}
+            {mode !== "listen" && (
+              <div className="py-1.5">
+                <ListenButton text={spokenTerm} language={item.language} />
+              </div>
+            )}
             <Details item={item} showTranslation={mode !== "translate" && mode !== "produce"} />
           </div>
         )}

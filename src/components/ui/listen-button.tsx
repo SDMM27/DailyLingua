@@ -36,13 +36,18 @@ export function useHasLocalVoice(language: Language): boolean {
 /** How long the voice may take to start before the learner is told that nothing is being said. */
 const START_TIMEOUT_MS = 3000;
 
+/** The last utterance handed to the synthesizer; kept here so that it is not garbage collected while spoken. */
+let lastSpoken: SpeechSynthesisUtterance | null = null;
+
 /**
  * Speaks on a clean queue: iOS can leave the synthesizer paused or stuck on an earlier utterance
  * (app sent to the background, phone locked), and everything spoken afterwards stays silent.
+ * An idle queue is left alone unless `force`: Safari on iOS may drop what is spoken right after a `cancel()`.
  */
-function speakNow(synth: SpeechSynthesis, utterance: SpeechSynthesisUtterance): void {
-  synth.cancel();
+function speakNow(synth: SpeechSynthesis, utterance: SpeechSynthesisUtterance, force = false): void {
+  if (force || synth.speaking || synth.pending || synth.paused) synth.cancel();
   synth.resume();
+  lastSpoken = utterance;
   synth.speak(utterance);
 }
 
@@ -68,8 +73,9 @@ export function ListenButton({ text, language }: { text: string; language: Langu
 
   const stop = useCallback(() => {
     clearTimeout(startTimer.current);
+    // Nothing of this button to stop: another one may be speaking.
+    if (current.current) synthesis()?.cancel();
     current.current = null;
-    synthesis()?.cancel();
     setPlaying(false);
     setFailed(false);
   }, []);
@@ -91,6 +97,9 @@ export function ListenButton({ text, language }: { text: string; language: Langu
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
+    // Still current after a failure: it never started nor ended, so the synthesizer is stuck.
+    const stuck = failed && current.current !== null;
+    let started = false;
     const finish = (hasFailed: boolean) => {
       // Ignore the end of an utterance that was stopped and replaced.
       if (current.current !== utterance) return;
@@ -102,13 +111,18 @@ export function ListenButton({ text, language }: { text: string; language: Langu
     };
     utterance.onstart = () => {
       if (current.current !== utterance) return;
+      started = true;
       clearTimeout(startTimer.current);
       setPlaying(true);
       setFailed(false);
     };
-    utterance.onend = () => finish(false);
-    // Cut by another voice of the page: not a failure.
-    utterance.onerror = (event) => finish(event.error !== "canceled" && event.error !== "interrupted");
+    // Ended without having started: nothing was heard.
+    utterance.onend = () => finish(!started && lastSpoken === utterance);
+    // Cut by another voice of the page: not a failure. Dropped by the browser before a sound: one.
+    utterance.onerror = (event) => {
+      const cut = event.error === "canceled" || event.error === "interrupted";
+      finish(!cut || (!started && lastSpoken === utterance));
+    };
     current.current = utterance;
     setFailed(false);
     setPlaying(true);
@@ -117,7 +131,7 @@ export function ListenButton({ text, language }: { text: string; language: Langu
       setPlaying(false);
       setFailed(true);
     }, START_TIMEOUT_MS);
-    speakNow(synth, utterance);
+    speakNow(synth, utterance, stuck);
   }
 
   return (
