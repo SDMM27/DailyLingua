@@ -255,6 +255,25 @@ describe("MissionView", () => {
       expect(actions.saveProduction).toHaveBeenLastCalledWith({ sessionId: "ru-session", body: "" });
     });
 
+    it.each([100, 2_000])("ends on « Enregistré » when two saves overlap (second one takes %i ms more)", async (delay) => {
+      vi.useFakeTimers();
+      const finish: ((result: { ok: true; data: undefined }) => void)[] = [];
+      actions.saveProduction.mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
+      mount();
+      const textarea = screen.getAllByLabelText("Ton texte")[0];
+      for (const value of ["A", "AB"]) {
+        fireEvent.change(textarea, { target: { value } });
+        await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      }
+      await act(async () => finish[0]({ ok: true, data: undefined }));
+      expect(screen.getByText("Enregistrement…")).toBeTruthy();
+      await act(async () => vi.advanceTimersByTimeAsync(delay));
+      await act(async () => finish[1]({ ok: true, data: undefined }));
+      expect(screen.getByText("Enregistré")).toBeTruthy();
+      expect(actions.saveProduction.mock.calls.map(([input]) => input.body)).toEqual(["A", "AB"]);
+      expect(localStorage.length).toBe(0);
+    });
+
     it("unticks a step whose request failed", async () => {
       vi.spyOn(console, "error").mockImplementationOnce(() => {});
       actions.setActivityDone.mockRejectedValue(new TypeError("Load failed"));

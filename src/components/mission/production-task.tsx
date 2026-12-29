@@ -80,8 +80,10 @@ export function ProductionTask({
   const [notice, setNotice] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const lastSaved = useRef(initialText);
-  /** Counts the saves that succeeded: each one checks again that the text on screen is the saved one. */
-  const [saves, setSaves] = useState(0);
+  /** Last text a save was planned or sent for. */
+  const requested = useRef(initialText);
+  /** Plans a save again when the text on screen went back to an older one while a save was running. */
+  const [resave, setResave] = useState(0);
   const latest = useRef({ text, onSave });
   const textareaId = useId();
   // Known on the client only: the server renders the written version, the browser may add speaking.
@@ -107,7 +109,7 @@ export function ProductionTask({
   useEffect(() => {
     if (!canSave || text === lastSaved.current) return;
     if (backupId) backUpDraft(backupId, text, lastSaved.current);
-    let cancelled = false;
+    requested.current = text;
     const timer = setTimeout(async () => {
       // A review request may have saved this text meanwhile: an older save must not overwrite it.
       if (lastSaved.current === text) return;
@@ -117,15 +119,13 @@ export function ProductionTask({
         lastSaved.current = text;
         // Typed on meanwhile: the copy holds the newer text, keep it until that one is saved.
         if (backupId && latest.current.text === text) clearDraftBackup(backupId);
-        setSaves((n) => n + 1);
+        if (latest.current.text !== requested.current) setResave((n) => n + 1);
       }
-      if (!cancelled) setStatus(ok ? "saved" : "error");
+      // Not the text on screen any more: its own save tells the status.
+      if (latest.current.text === text) setStatus(ok ? "saved" : "error");
     }, SAVE_DELAY_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [text, canSave, backupId, saves]);
+    return () => clearTimeout(timer);
+  }, [text, canSave, backupId, resave]);
 
   // Leaving the page within the delay must not lose the last words.
   useEffect(
@@ -154,7 +154,7 @@ export function ProductionTask({
     if (!result) return;
     // The server saved the text it was sent.
     lastSaved.current = body;
-    if (backupId) clearDraftBackup(backupId);
+    if (backupId && latest.current.text === body) clearDraftBackup(backupId);
     setStatus("saved");
     if (result.status === "ready") {
       setReview({ feedback: result.feedback, reviewedText: result.reviewedText, attemptsLeft: result.attemptsLeft });

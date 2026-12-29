@@ -20,6 +20,7 @@ describe("draft backup", () => {
   it("never replaces a different text saved since, nor an identical one", () => {
     backUpDraft("s1", "Привет, мир", "Привет");
     expect(readDraftBackup("s1", "Другой текст")).toBeNull();
+    expect(readDraftBackup("s1", "При")).toBeNull(); // shortened elsewhere
     expect(readDraftBackup("s1", "Привет, мир")).toBeNull();
   });
 

@@ -22,9 +22,10 @@ export function clearDraftBackup(sessionId: string): void {
 export function readDraftBackup(sessionId: string, savedText: string): string | null {
   try {
     const backup = JSON.parse(localStorage.getItem(key(sessionId)) ?? "null") as { text?: unknown; base?: unknown } | null;
-    if (typeof backup?.text !== "string" || backup.text === savedText) return null;
+    if (typeof backup?.text !== "string" || typeof backup.base !== "string" || backup.text === savedText) return null;
     // A save cut short may have reached the server with the beginning of the text.
-    return backup.base === savedText || backup.text.startsWith(savedText) ? backup.text : null;
+    const partlySaved = backup.text.startsWith(savedText) && savedText.startsWith(backup.base);
+    return backup.base === savedText || partlySaved ? backup.text : null;
   } catch {
     return null;
   }
