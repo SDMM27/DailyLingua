@@ -231,6 +231,13 @@ describe.skipIf(!stackIsUp)("Supabase mission store (local database, throw-away 
     expect(articles[0].publishedAt).not.toBeNull();
     expect(mine(await store().listCandidates("ru", { contentTypes: ["podcast"], declaredSourceIds: [], limit: 50 }))).toEqual([]);
 
+    // Contents picked by the learner, by id; anything but a uuid is ignored rather than fatal.
+    const [{ id }] = mine(articles);
+    const byId = await store().listCandidates("ru", { ids: [id, "not-a-uuid"], declaredSourceIds: [], limit: 2 });
+    expect(byId.map((c) => c.id)).toEqual([id]);
+    expect(await store().listCandidates("ru", { ids: ["not-a-uuid"], declaredSourceIds: [], limit: 1 })).toEqual([]);
+    expect(await store().listCandidates("it", { ids: [id], declaredSourceIds: [], limit: 1 })).toEqual([]);
+
     // The test sources do not allow commercial use.
     const commercial = createSupabaseMissionStore(admin, { policy: "commercial" });
     expect(mine(await commercial.listCandidates("ru", { declaredSourceIds: [], limit: 50 }))).toEqual([]);

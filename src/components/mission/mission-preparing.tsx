@@ -20,6 +20,8 @@ type State =
   | { kind: "working" }
   | { kind: "failed"; message: string }
   | { kind: "no-content" }
+  | { kind: "choice-unavailable" }
+  | { kind: "pick-not-loaded" }
   | { kind: "rest-day" }
   | { kind: "signup-required" };
 
@@ -31,10 +33,19 @@ const BUTTON =
  * one per language first; otherwise the server is asked right away. Writing the mission can take
  * several seconds, then the page reloads. The server is idempotent, so asking again is safe.
  */
-export function MissionPreparing({ proposals = [] }: { proposals?: ContentProposal[] }) {
+export function MissionPreparing({
+  proposals = [],
+  pickMissing,
+}: {
+  proposals?: ContentProposal[];
+  /** The content picked in the reading list cannot be used. */
+  pickMissing?: boolean;
+}) {
   const router = useRouter();
   const choosing = proposals.length > 0;
-  const [state, setState] = useState<State>({ kind: choosing ? "choosing" : "working" });
+  // A picked content that cannot be shown: never write the mission on another one without asking.
+  const pickNotLoaded = !choosing && pickMissing === true;
+  const [state, setState] = useState<State>({ kind: choosing ? "choosing" : pickNotLoaded ? "pick-not-loaded" : "working" });
   const started = useRef(false);
   const cancelled = useRef(false);
   // Kept for « Réessayer », so a retry writes the mission on the same contents.
@@ -54,6 +65,8 @@ export function MissionPreparing({ proposals = [] }: { proposals?: ContentPropos
           return setState({ kind: "failed", message: "La mission n’a pas pu être préparée." });
         case "no-content":
           return setState({ kind: "no-content" });
+        case "choice-unavailable":
+          return setState({ kind: "choice-unavailable" });
         case "rest-day":
           return setState({ kind: "rest-day" });
         case "signup-required":
@@ -70,20 +83,21 @@ export function MissionPreparing({ proposals = [] }: { proposals?: ContentPropos
     cancelled.current = false;
     // Effects run twice in development (StrictMode): ask the server only once. When the learner
     // chooses first, the server is asked from the button instead.
-    if (!started.current && !choosing) {
+    if (!started.current && !choosing && !pickNotLoaded) {
       started.current = true;
       void run();
     }
     return () => {
       cancelled.current = true;
     };
-  }, [run, choosing]);
+  }, [run, choosing, pickNotLoaded]);
 
   if (state.kind === "signup-required") return <TrialOverCard />;
   if (state.kind === "choosing") {
     return (
       <ContentChoice
         proposals={proposals}
+        pickMissing={pickMissing}
         onPrepare={(picked) => {
           choices.current = picked;
           void run();
@@ -110,6 +124,12 @@ export function MissionPreparing({ proposals = [] }: { proposals?: ContentPropos
           </>
         )}
         {state.kind === "failed" && <p className="mt-2 font-serif text-lg">{state.message}</p>}
+        {state.kind === "choice-unavailable" && (
+          <p className="mt-2 font-serif text-lg">Un contenu choisi n’est plus disponible.</p>
+        )}
+        {state.kind === "pick-not-loaded" && (
+          <p className="mt-2 font-serif text-lg">Le contenu que tu as choisi n’a pas pu être chargé.</p>
+        )}
         {state.kind === "no-content" && (
           <p className="mt-2 font-serif text-lg">
             Pas encore de contenu récent dans tes langues. Reviens un peu plus tard.
@@ -120,6 +140,22 @@ export function MissionPreparing({ proposals = [] }: { proposals?: ContentPropos
         <button type="button" className={BUTTON} onClick={() => void run()}>
           Réessayer
         </button>
+      )}
+      {state.kind === "choice-unavailable" && (
+        // A full load, so that the proposals are read again.
+        <button type="button" className={BUTTON} onClick={() => window.location.reload()}>
+          Choisir un autre contenu
+        </button>
+      )}
+      {state.kind === "pick-not-loaded" && (
+        <div className="flex flex-wrap items-center gap-x-5">
+          <button type="button" className={BUTTON} onClick={() => window.location.reload()}>
+            Réessayer
+          </button>
+          <Link href="/mission" className="mt-4 inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+            Continuer sans ce contenu
+          </Link>
+        </div>
       )}
       {state.kind === "no-content" && (
         <Link href="/lire" className={BUTTON}>
