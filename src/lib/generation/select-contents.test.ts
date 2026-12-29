@@ -73,6 +73,19 @@ describe("rankCandidates", () => {
     expect(ids(rankCandidates(list, base)).at(-1)).not.toBe("fresh");
   });
 
+  it("lets a newer content of a neighbouring level pass one that has been there for days", () => {
+    const list = [
+      candidate("days", { publishedAt: "2026-10-07T12:00:00Z" }),
+      candidate("today", { difficulty: "A2", publishedAt: "2026-10-13T11:00:00Z" }),
+    ];
+    expect(ids(rankCandidates(list, base))).toEqual(["today", "days"]);
+  });
+
+  it("never lets freshness make up for two levels", () => {
+    const list = [candidate("old", { publishedAt: null }), candidate("far", { difficulty: "C1", publishedAt: "2026-10-13T12:00:00Z" })];
+    expect(ids(rankCandidates(list, base))).toEqual(["old", "far"]);
+  });
+
   it("excludes used ids", () => {
     const list = [candidate("a"), candidate("b")];
     expect(ids(rankCandidates(list, { ...base, excludeIds: new Set(["a"]) }))).toEqual(["b"]);
@@ -202,6 +215,13 @@ describe("diversePicks", () => {
       candidate("sp1", { topics: ["sport"] }),
     ];
     expect(ids(diversePicks(ranked))).toEqual(["s1", "c1", "sp1"]);
+  });
+
+  it("keeps a place for the reserved content, even out of the ranking", () => {
+    const ranked = [candidate("a1"), candidate("a2"), candidate("a3")];
+    expect(ids(diversePicks(ranked, 3, candidate("sport")))).toEqual(["a1", "sport", "a2"]);
+    expect(ids(diversePicks(ranked, 3, ranked[0]))).toEqual(["a1", "a2", "a3"]);
+    expect(ids(diversePicks(ranked, 3, ranked[2]))).toEqual(["a1", "a3", "a2"]);
   });
 
   it("returns what there is when fewer candidates are left", () => {

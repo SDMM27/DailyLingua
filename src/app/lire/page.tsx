@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { loadPathRows } from "@/components/mission/path-mission";
 import { ContentItem } from "@/components/reading/content-item";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, DemoNotice, PageHeader } from "@/components/ui/primitives";
-import { getRepository, requirePreferences } from "@/lib/data/repository";
+import { getRepository, getToday, requirePreferences, type DailyLinguaRepository } from "@/lib/data/repository";
+import { appendPicks, missionPickHref, readPicks } from "@/lib/domain/content-pick";
 import { languageInfo } from "@/lib/domain/languages";
 import { wantedLevels } from "@/lib/domain/levels";
+import { goalsForDate } from "@/lib/domain/schedule";
 import { balanceTopics } from "@/lib/domain/topic-mix";
 import { topicLabel } from "@/lib/domain/labels";
 import type { CefrLevel, ContentType, Language } from "@/lib/schemas/common";
-import { TOPICS, topicSchema, type Topic } from "@/lib/schemas/preferences";
+import type { ContentListItem } from "@/lib/schemas/content";
+import { TOPICS, topicSchema, type Preferences, type Topic } from "@/lib/schemas/preferences";
 
 export const metadata: Metadata = { title: "Lire, regarder, écouter" };
 
@@ -30,15 +34,17 @@ const TYPE_FILTERS = [
 /** Query value of the level filter that shows every level; without it, only the learner's levels are shown. */
 const ALL_LEVELS = "tous";
 
-type ReadingFilters = { langue?: Language; type?: string; theme?: Topic; allLevels: boolean };
+/** `picks`: contents already picked for today's mission in other languages, kept while browsing. */
+type ReadingFilters = { langue?: Language; type?: string; theme?: Topic; allLevels: boolean; picks: string[] };
 
 /** `/lire` with the given filters; a missing filter is left out of the query string. */
-function readingHref({ langue, type, theme, allLevels }: ReadingFilters): string {
+function readingHref({ langue, type, theme, allLevels, picks }: ReadingFilters): string {
   const params = new URLSearchParams();
   if (langue) params.set("langue", langue);
   if (type) params.set("type", type);
   if (theme) params.set("theme", theme);
   if (allLevels) params.set("niveau", ALL_LEVELS);
+  appendPicks(params, picks);
   const query = params.toString();
   return query ? `/lire?${query}` : "/lire";
 }
@@ -48,22 +54,35 @@ function levelRange(levels: CefrLevel[]): string {
   return levels.length > 1 ? `${levels[0]} à ${levels[levels.length - 1]}` : (levels[0] ?? "");
 }
 
+/** The languages whose mission of the day can still be built on a content picked here. */
+async function languagesToPrepare(repository: DailyLinguaRepository, preferences: Preferences): Promise<Set<Language>> {
+  if (repository.isDemo) return new Set();
+  const today = await getToday();
+  const [mission, guestTrial] = await Promise.all([repository.getMission(today), repository.getGuestTrial()]);
+  if (mission || (guestTrial && !guestTrial.canStartToday)) return new Set();
+  const goals = goalsForDate(preferences.goals, today);
+  // A language on the beginner path works on its unit, not on a content.
+  const onPath = new Set((await loadPathRows(repository, goals)).map((row) => row.language));
+  return new Set(goals.map((g) => g.language).filter((language) => !onPath.has(language)));
+}
+
 export default async function ReadingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ langue?: string; type?: string; theme?: string; niveau?: string }>;
+  searchParams: Promise<{ langue?: string; type?: string; theme?: string; niveau?: string; contenu?: string | string[] }>;
 }) {
   await connection();
   const preferences = await requirePreferences();
   const repository = await getRepository();
   const languages = preferences.goals.map((g) => g.language);
-  const { langue, type, theme, niveau } = await searchParams;
+  const { langue, type, theme, niveau, contenu } = await searchParams;
+  const picks = readPicks(contenu);
   const selected = languages.find((l) => l === langue);
   const selectedType = TYPE_FILTERS.find((f) => f.value === type);
   const parsedTheme = topicSchema.safeParse(theme);
   const selectedTheme = parsedTheme.success ? parsedTheme.data : undefined;
   const allLevels = niveau === ALL_LEVELS;
-  const filters: ReadingFilters = { langue: selected, type: selectedType?.value, theme: selectedTheme, allLevels };
+  const filters: ReadingFilters = { langue: selected, type: selectedType?.value, theme: selectedTheme, allLevels, picks };
   // By default each language shows the levels its missions draw from: the learner's level and its neighbours.
   const shown = selected ? preferences.goals.filter((g) => g.language === selected) : preferences.goals;
   const levelsByLanguage = shown.map((goal) => ({
@@ -92,6 +111,11 @@ export default async function ReadingPage({
   // Newest first across languages; undated items last.
   items.sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
   const now = new Date();
+  // Missions only use the paid sources the learner declared.
+  const [toPrepare, paidSources] = await Promise.all([languagesToPrepare(repository, preferences), repository.listPaidSources()]);
+  const canWorkOn = ({ language, source }: ContentListItem) =>
+    toPrepare.has(language) &&
+    (source.access === "free" || paidSources.some((s) => s.declared && s.language === language && s.name === source.name));
 
   return (
     <>
@@ -209,7 +233,13 @@ export default async function ReadingPage({
       ) : (
         <Card className="py-1 sm:py-2">
           {items.map((item) => (
-            <ContentItem key={item.id} item={item} now={now} timeZone={preferences.timeZone} />
+            <ContentItem
+              key={item.id}
+              item={item}
+              now={now}
+              timeZone={preferences.timeZone}
+              workHref={canWorkOn(item) ? missionPickHref(picks, item.id) : undefined}
+            />
           ))}
         </Card>
       )}

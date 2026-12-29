@@ -41,6 +41,13 @@ describe("ContentItem", () => {
     expect(screen.getByText(ITEM.summary).getAttribute("dir")).toBe("rtl");
   });
 
+  it("links to the mission only when it can be built on this content", () => {
+    const { rerender } = render(<ContentItem item={ITEM} now={NOW} timeZone="Europe/Paris" />);
+    expect(screen.queryByRole("link", { name: /Travailler sur ce contenu/ })).toBeNull();
+    rerender(<ContentItem item={ITEM} now={NOW} timeZone="Europe/Paris" workHref="/mission?contenu=c1" />);
+    expect(screen.getByRole("link", { name: /Travailler sur ce contenu/ }).getAttribute("href")).toBe("/mission?contenu=c1");
+  });
+
   it("credits the source with its licence, date, level, duration and access", () => {
     render(<ContentItem item={ITEM} now={NOW} timeZone="Europe/Paris" />);
     expect(screen.getByText(/بي بي سي عربي/)).toBeTruthy();

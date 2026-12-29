@@ -13,7 +13,8 @@ import { GenerationError } from "./errors";
 import { productionTargetLength } from "./plan-activities";
 import { buildRanks } from "@/lib/domain/frequency";
 import { buildUserMessage } from "./prompt";
-import { buildSessionRequest, generateMission, planSession, proposeContents, type MissionStore, type PlannedSession } from "./generate-mission";
+import { topicOfTheDay } from "@/lib/domain/topic-mix";
+import { buildSessionRequest, CHOICE_UNAVAILABLE, generateMission, planSession, proposeContents, type MissionStore, type PlannedSession } from "./generate-mission";
 import { createTemplateGenerator } from "./template-generator";
 
 const NOW = new Date("2026-10-13T12:00:00Z");
@@ -51,7 +52,7 @@ function content(language: Language, n: number, overrides: Partial<CandidateCont
 interface Calls {
   completed: { missionId: string; sessions: PlannedSession[]; meta: GenerationMeta }[];
   failed: { missionId: string; error: string }[];
-  candidateQueries: { language: Language; contentTypes?: ContentType[]; topics?: Topic[] }[];
+  candidateQueries: { language: Language; contentTypes?: ContentType[]; topics?: Topic[]; levels?: string[] }[];
   usedSince: string[];
   /** Budget (minutes) of each `claim`. */
   claims: number[];
@@ -61,6 +62,7 @@ function memoryStore(
   options: {
     prefs?: Preferences | null;
     pools?: Partial<Record<Language, CandidateContent[]>>;
+    archive?: Partial<Record<Language, CandidateContent[]>>;
     used?: string[];
     refused?: string[];
     claim?: { status: "generating" | "ready" | "failed"; claimed: boolean };
@@ -79,9 +81,12 @@ function memoryStore(
     async getPreferences() {
       return options.prefs === undefined ? preferences : options.prefs;
     },
-    async listCandidates(language, { contentTypes, topics, declaredSourceIds }) {
-      calls.candidateQueries.push({ language, contentTypes, topics });
-      return (pools[language] ?? [])
+    async listCandidates(language, { contentTypes, topics, ids, levels, declaredSourceIds }) {
+      calls.candidateQueries.push({ language, contentTypes, topics, levels });
+      // `archive`: only reachable by id, like a content older than the newest ones.
+      return [...(pools[language] ?? []), ...(ids ? (options.archive?.[language] ?? []) : [])]
+        .filter((c) => !ids || ids.includes(c.id))
+        .filter((c) => !levels || levels.includes(c.difficulty))
         .filter((c) => !topics || c.topics.some((t) => topics.includes(t)))
         .filter((c) =>
           isSourceReadable({ id: `src-${c.id}`, access: options.sourceAccess?.[c.id] ?? "free" }, declaredSourceIds),
@@ -321,7 +326,8 @@ describe("generateMission", () => {
       ["it", ["économie"]],
       ["es", ["cinéma", "gastronomie"]],
     ]);
-    expect(calls.candidateQueries).toEqual([
+    // The queries with levels look further for the day's domain (none of these contents has one).
+    expect(calls.candidateQueries.filter((q) => !q.levels)).toEqual([
       { language: "it", contentTypes: ["article"] },
       { language: "it", contentTypes: ["article"], topics: ["économie"] },
       { language: "es", contentTypes: ["podcast"] },
@@ -528,6 +534,9 @@ describe("generateMission", () => {
     expect(calls.candidateQueries.filter((q) => q.language === "it")).toEqual([
       { language: "it", contentTypes: ["article"] },
       { language: "it", contentTypes: ["article"], topics: ["société"] },
+      // No content of the day's domain yet: searched at the learner's levels, then in any type.
+      { language: "it", contentTypes: ["article"], topics: ["société"], levels: ["A2", "B1", "B2"] },
+      { language: "it", contentTypes: undefined, topics: ["société"], levels: ["A2", "B1", "B2"] },
     ]);
 
     const empty = memoryStore({ pools: {} });
@@ -722,11 +731,79 @@ describe("content choice", () => {
     expect(generator.requests[0].sessions[1].candidates.map((c) => c.id)).toEqual(["es-1"]);
   });
 
-  it("ignores a pick that is no longer usable", async () => {
-    const { store } = memoryStore({ pools, used: ["it-3"] });
+  it("never replaces in silence a pick that is no longer usable", async () => {
+    for (const [options, id] of [[{ used: ["it-3"] }, "it-3"], [{}, "gone"]] as const) {
+      const { store, calls } = memoryStore({ pools, ...options, used: "used" in options ? [...options.used] : [] });
+      const generator = aiGenerator();
+      const outcome = await generateMission({ userId: "u1", date: "2026-10-13", store, generator, now: () => NOW, choices: { it: id } });
+      expect(outcome).toEqual({ status: "failed", missionId: "m1", reason: CHOICE_UNAVAILABLE });
+      expect(calls.failed).toEqual([{ missionId: "m1", error: CHOICE_UNAVAILABLE }]);
+      expect(generator.requests).toEqual([]);
+    }
+  });
+
+  it("builds the session on a content picked outside the newest ones", async () => {
+    const { store } = memoryStore({ pools, archive: { it: [content("it", 9, { difficulty: "C2" })] } });
     const generator = aiGenerator();
-    await generateMission({ userId: "u1", date: "2026-10-13", store, generator, now: () => NOW, choices: { it: "it-3" } });
-    expect(generator.requests[0].sessions[0].candidates.map((c) => c.id)).not.toContain("it-3");
+    await generateMission({ userId: "u1", date: "2026-10-13", store, generator, now: () => NOW, choices: { it: "it-9" } });
+    expect(generator.requests[0].sessions[0].candidates.map((c) => c.id)).toEqual(["it-9"]);
+  });
+
+  it("puts the content picked in the reading list first, the last pick of a language winning", async () => {
+    const { store } = memoryStore({ pools, archive: { it: [content("it", 8), content("it", 9)] } });
+    const proposals = await proposeContents({
+      userId: "u1", date: "2026-10-13", store, now: () => NOW, pickedIds: ["it-8", "it-9", "unknown"],
+    });
+    expect(proposals[0].options[0].id).toBe("it-9");
+    expect(proposals[0].options).toHaveLength(3);
+    expect(proposals.map((p) => p.picked)).toEqual([true, undefined]);
+  });
+
+  it("does not put a used content first", async () => {
+    const { store } = memoryStore({ pools, used: ["it-3"] });
+    const [it] = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW, pickedIds: ["it-3"] });
+    expect(it.picked).toBeUndefined();
+    expect(it.options.map((o) => o.id)).not.toContain("it-3");
+  });
+
+  it("looks further for the day's domain when its newest contents do not suit the learner", async () => {
+    const goal = { ...preferences.goals[0], topics: ["sport"] as Topic[] }; // B1, articles
+    const sport = (n: number, overrides: Partial<CandidateContent>) => content("it", n, { topics: ["sport"], ...overrides });
+    const tooHard = Array.from({ length: 40 }, (_, i) => sport(i + 10, { difficulty: "C2" }));
+    for (const suitable of [sport(1, {}), sport(2, { type: "podcast" })]) {
+      const all = [...tooHard, content("it", 3), suitable]; // newest first
+      const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] } });
+      store.listCandidates = async (_language, { contentTypes, topics, levels, limit }) =>
+        all
+          .filter((c) => !contentTypes || contentTypes.includes(c.type))
+          .filter((c) => !topics || c.topics.some((t) => topics.includes(t)))
+          .filter((c) => !levels || levels.includes(c.difficulty))
+          .slice(0, limit);
+      const [it] = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW });
+      expect(it.options.map((o) => o.id)).toContain(suitable.id);
+    }
+  });
+
+  it("offers sport on its turn to a C1 learner, and does not recommend the same article for days", async () => {
+    const goal = { ...preferences.goals[0], language: "ru" as const, level: "C1" as const, topics: ["culture", "sport", "sciences"] as Topic[] };
+    const quiz = content("ru", 0, { title: "mousquetaires", difficulty: "C1", topics: ["culture"], publishedAt: "2026-12-25T11:45:00Z" });
+    const recommended: string[] = [];
+    let sportDays = 0;
+    for (const day of ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]) {
+      const fresh = (n: number, overrides: Partial<CandidateContent>) =>
+        content("ru", n, { publishedAt: `${day}T06:00:00Z`, sourceName: `S${n}`, ...overrides });
+      // Many C1 contents, so that a B2 one is out of the best ranked.
+      const others = Array.from({ length: 14 }, (_, i) => fresh(i + 10, { difficulty: "C1", topics: ["sciences"], publishedAt: "2026-12-24T06:00:00Z" }));
+      const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools: { ru: [quiz, fresh(1, { difficulty: "B2", topics: ["sport"] }), ...others] } });
+      const [ru] = await proposeContents({ userId: "u1", date: day, store, now: () => new Date(`${day}T15:00:00Z`) });
+      recommended.push(ru.options[0].id);
+      if (topicOfTheDay(goal.topics, day) === "sport") {
+        sportDays++;
+        expect(ru.options.map((o) => o.id)).toContain("ru-1");
+      }
+    }
+    expect(sportDays).toBe(2);
+    expect(recommended.slice(3).filter((id) => id === "ru-0").length).toBeLessThanOrEqual(1);
   });
 });
 

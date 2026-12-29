@@ -88,8 +88,8 @@ import type { ContentProposal } from "@/lib/generation/generate-mission";
 
 /** Outcome of asking for today's mission; internal reasons never leave the server. */
 export interface PrepareMissionResult {
-  /** pending: another request is writing it, ask again shortly; signup-required: the guest trial is over; rest-day: none of the languages is worked today. */
-  status: "ready" | "pending" | "failed" | "no-content" | "signup-required" | "rest-day";
+  /** pending: another request is writing it, ask again shortly; signup-required: the guest trial is over; rest-day: none of the languages is worked today; choice-unavailable: a content the user picked can no longer be used. */
+  status: "ready" | "pending" | "failed" | "no-content" | "signup-required" | "rest-day" | "choice-unavailable";
 }
 
 /** Outcome of replacing the content of a session the user cannot read. */
@@ -185,9 +185,10 @@ export interface DailyLinguaRepository {
   prepareTodayMission(choices?: Partial<Record<Language, string>>): Promise<PrepareMissionResult>;
   /**
    * The contents the user can choose from for today's mission, per language (best first). Empty
-   * when there is nothing to choose: the mission is then prepared without asking.
+   * when there is nothing to choose: the mission is then prepared without asking. `pickedIds`: contents
+   * picked in the reading list, put first in their language when they can be used.
    */
-  listContentChoices(): Promise<ContentProposal[]>;
+  listContentChoices(pickedIds?: readonly string[]): Promise<ContentProposal[]>;
   /**
    * « Je n’ai pas accès »: remembers that the user cannot read the content of this session (it is
    * never proposed to them again, even when nothing can replace it) and swaps it for another
