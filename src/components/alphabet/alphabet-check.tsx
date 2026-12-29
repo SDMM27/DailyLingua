@@ -5,7 +5,7 @@ import { useState } from "react";
 import { recordAlphabetCheck } from "@/app/actions/alphabet";
 import { optionsInLanguage, Question } from "@/components/alphabet/alphabet-practice";
 import { languageStyle } from "@/components/ui/language-style";
-import { speakLocally, useHasLocalVoice } from "@/components/ui/listen-button";
+import { useCanHear, useSpeakWord } from "@/components/ui/listen-button";
 import { Card, Eyebrow, ProgressBar } from "@/components/ui/primitives";
 import { ALPHABET_CHECK_PASS, ALPHABET_SCRIPT_NAMES, gradeAlphabetCheck } from "@/lib/domain/alphabet";
 import { languageInfo } from "@/lib/domain/languages";
@@ -52,7 +52,7 @@ export function AlphabetCheck({
   firstGroupId: string;
   persist: boolean;
 }) {
-  const hasVoice = useHasLocalVoice(language);
+  const hasVoice = useCanHear(language);
   const [listening, setListening] = useState(false);
   const [phase, setPhase] = useState<Phase>("intro");
   // Until it starts, the check shown is the one the device would get.
@@ -231,6 +231,7 @@ function HeardOptions({
   language: Language;
   onAnswer: (choice: number) => void;
 }) {
+  const speakWord = useSpeakWord();
   const [picked, setPicked] = useState<number | null>(null);
   return (
     <>
@@ -242,7 +243,7 @@ function HeardOptions({
             role="radio"
             aria-checked={picked === i}
             onClick={() => {
-              speakLocally(stripStress(option), language);
+              speakWord(stripStress(option), language);
               setPicked(i);
             }}
             className={`min-h-14 rounded-2xl border px-3 py-3 text-center text-[15px] font-semibold ${

@@ -6,7 +6,7 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 export const metadata: Metadata = { title: "Politique de confidentialité" };
 
 /** Update this date whenever the policy changes. */
-const LAST_UPDATED = "26 décembre 2026";
+const LAST_UPDATED = "28 décembre 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -116,6 +116,11 @@ export default function PrivacyPage() {
             commencé, l’enregistrement y est effacé au bout de la durée de conservation la plus courte du service). Daily Lingua ne garde jamais le son : seul le
             texte transcrit est enregistré, comme ta production, puis envoyé à la correction comme un texte écrit.
             L’application note aussi, pour limiter le nombre d’enregistrements par jour, le jour et la durée de chacun.
+          </li>
+          <li>
+            <strong>Microsoft (Azure Speech)</strong> : lecture à voix haute des mots. Quand tu touches « Écouter » sur un
+            mot de ton vocabulaire ou de l’alphabet, le texte de ce mot et sa langue sont envoyés par notre serveur, sans ton nom,
+            ton adresse e-mail, ton adresse IP ni ton compte. Tes productions écrites ne lui sont pas envoyées.
           </li>
           <li>
             <strong>Google (YouTube)</strong> : le lecteur vidéo n’est chargé que lorsque tu touches « lecture »

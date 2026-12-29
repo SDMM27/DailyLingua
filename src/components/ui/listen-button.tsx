@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { playWord, useWordAudio } from "@/components/ui/word-audio";
 import { findLocalVoice } from "@/components/mission/speech-voices";
 import { languageInfo } from "@/lib/domain/languages";
 import type { Language } from "@/lib/schemas/common";
@@ -20,7 +21,7 @@ function localVoice(synth: SpeechSynthesis, language: Language): SpeechSynthesis
   return findLocalVoice(synth.getVoices(), language, languageInfo(language).speechRegions);
 }
 
-export function useHasLocalVoice(language: Language): boolean {
+function useHasLocalVoice(language: Language): boolean {
   const subscribe = useCallback((onChange: () => void) => {
     const synth = synthesis();
     synth?.addEventListener("voiceschanged", onChange);
@@ -31,6 +32,13 @@ export function useHasLocalVoice(language: Language): boolean {
     return synth ? localVoice(synth, language) !== null : false;
   }, [language]);
   return useSyncExternalStore(subscribe, getSnapshot, () => false);
+}
+
+/** Whether a word of `language` can be heard: read by the server's voice, or by the device's own. */
+export function useCanHear(language: Language): boolean {
+  const remote = useWordAudio();
+  const local = useHasLocalVoice(language);
+  return remote || local;
 }
 
 /** How long the voice may take to start before the learner is told that nothing is being said. */
@@ -52,7 +60,7 @@ function speakNow(synth: SpeechSynthesis, utterance: SpeechSynthesisUtterance, f
 }
 
 /** Says `text` once with the device's own voice, cutting what was being said; false without a voice. */
-export function speakLocally(text: string, language: Language): boolean {
+function speakLocally(text: string, language: Language): boolean {
   const synth = synthesis();
   const voice = synth ? localVoice(synth, language) : null;
   if (!synth || !voice) return false;
@@ -63,21 +71,49 @@ export function speakLocally(text: string, language: Language): boolean {
   return true;
 }
 
-/** Reads `text` with the device's own voice; renders nothing when there is none (nothing is sent to a third party). */
-export function ListenButton({ text, language }: { text: string; language: Language }) {
-  const available = useHasLocalVoice(language);
+/** Says a word once, with the server's voice or else the device's own. */
+export function useSpeakWord(): (text: string, language: Language) => void {
+  const remote = useWordAudio();
+  const stop = useRef<(() => void) | null>(null);
+  // Leaving the question must not let its word play over the next one.
+  useEffect(() => () => stop.current?.(), []);
+  return useCallback(
+    (text, language) => {
+      if (remote) stop.current = playWord(text, language, { onEnd: () => {}, onError: () => speakLocally(text, language) });
+      else speakLocally(text, language);
+    },
+    [remote],
+  );
+}
+
+/**
+ * Reads `text` aloud; renders nothing without a voice. By default only the device's own voice is
+ * used, so nothing leaves it. `word`: a word or expression of the course or of the vocabulary, read
+ * by the server's voice when there is one (the voice of the iPhone can stay silent).
+ */
+export function ListenButton({ text, language, word = false }: { text: string; language: Language; word?: boolean }) {
+  const wordAudio = useWordAudio();
+  const remote = word && wordAudio;
+  const local = useHasLocalVoice(language);
+  const available = remote || local;
+  const stopWord = useRef<(() => void) | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Said even if the device then speaks: its voice may be silent without telling (iPhone).
+  const [remoteFailed, setRemoteFailed] = useState(false);
   const current = useRef<SpeechSynthesisUtterance | null>(null);
   const startTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const stop = useCallback(() => {
     clearTimeout(startTimer.current);
+    stopWord.current?.();
+    stopWord.current = null;
     // Nothing of this button to stop: another one may be speaking.
     if (current.current) synthesis()?.cancel();
     current.current = null;
     setPlaying(false);
     setFailed(false);
+    setRemoteFailed(false);
   }, []);
 
   // A different text, or leaving the screen, must not leave a voice talking.
@@ -86,14 +122,37 @@ export function ListenButton({ text, language }: { text: string; language: Langu
   if (!available) return null;
 
   function toggle() {
-    const synth = synthesis();
-    if (!synth) return;
     if (playing) {
       stop();
       return;
     }
-    const voice = localVoice(synth, language);
-    if (!voice) return;
+    if (!remote) {
+      playOnDevice();
+      return;
+    }
+    setFailed(false);
+    setRemoteFailed(false);
+    setPlaying(true);
+    stopWord.current = playWord(text, language, {
+      onEnd: () => {
+        stopWord.current = null;
+        setPlaying(false);
+      },
+      onError: () => {
+        stopWord.current = null;
+        setPlaying(false);
+        if (local) {
+          setRemoteFailed(true);
+          playOnDevice();
+        } else setFailed(true);
+      },
+    });
+  }
+
+  function playOnDevice() {
+    const synth = synthesis();
+    const voice = synth ? localVoice(synth, language) : null;
+    if (!synth || !voice) return;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
@@ -139,6 +198,11 @@ export function ListenButton({ text, language }: { text: string; language: Langu
       <button type="button" onClick={toggle} className={PILL_BUTTON_CLASS}>
         {playing ? "Arrêter" : "Écouter"}
       </button>
+      {remoteFailed && !failed && (
+        <span role="status" className="mt-2 max-w-48 text-center text-sm text-ink-soft">
+          Voix en ligne indisponible : essai avec celle de l’appareil.
+        </span>
+      )}
       {failed && (
         <span role="status" className="mt-2 max-w-48 text-center text-sm text-ink-soft">
           La lecture n’a pas démarré. Réessaie.

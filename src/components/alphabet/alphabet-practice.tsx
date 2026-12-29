@@ -5,7 +5,7 @@ import { useState } from "react";
 import { recordAlphabetPractice } from "@/app/actions/alphabet";
 import { ArrowRightIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
-import { ListenButton, useHasLocalVoice } from "@/components/ui/listen-button";
+import { ListenButton, useCanHear } from "@/components/ui/listen-button";
 import { Card, Eyebrow, ProgressBar, Spinner } from "@/components/ui/primitives";
 import { StickyAction } from "@/components/ui/sticky-action";
 import { GRAMMAR_PASS_RATIO, type GrammarPracticeOutcome } from "@/lib/domain/grammar";
@@ -74,7 +74,7 @@ export function AlphabetPractice({
   /** Where the learner goes once the group is passed: the next group, the path, or home. */
   next?: { href: string; label: string };
 }) {
-  const hasVoice = useHasLocalVoice(language);
+  const hasVoice = useCanHear(language);
   const [frozen, setFrozen] = useState<AlphabetExercise[] | null>(null);
   const [card, setCard] = useState(initialCard);
   const [index, setIndex] = useState(0);
@@ -308,7 +308,7 @@ export function Question({ exercise, language }: { exercise: AlphabetExercise; l
         <>
           <p className="text-[15px] text-ink-soft">Écoute, puis choisis le mot écrit.</p>
           <div className="mt-3 flex">
-            <ListenButton text={stripStress(exercise.word)} language={language} />
+            <ListenButton word text={stripStress(exercise.word)} language={language} />
           </div>
         </>
       );
