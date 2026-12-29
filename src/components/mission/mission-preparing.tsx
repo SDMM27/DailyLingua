@@ -21,6 +21,7 @@ type State =
   | { kind: "failed"; message: string }
   | { kind: "no-content" }
   | { kind: "choice-unavailable" }
+  | { kind: "pick-not-loaded" }
   | { kind: "rest-day" }
   | { kind: "signup-required" };
 
@@ -42,7 +43,9 @@ export function MissionPreparing({
 }) {
   const router = useRouter();
   const choosing = proposals.length > 0;
-  const [state, setState] = useState<State>({ kind: choosing ? "choosing" : "working" });
+  // A picked content that cannot be shown: never write the mission on another one without asking.
+  const pickNotLoaded = !choosing && pickMissing === true;
+  const [state, setState] = useState<State>({ kind: choosing ? "choosing" : pickNotLoaded ? "pick-not-loaded" : "working" });
   const started = useRef(false);
   const cancelled = useRef(false);
   // Kept for « Réessayer », so a retry writes the mission on the same contents.
@@ -80,14 +83,14 @@ export function MissionPreparing({
     cancelled.current = false;
     // Effects run twice in development (StrictMode): ask the server only once. When the learner
     // chooses first, the server is asked from the button instead.
-    if (!started.current && !choosing) {
+    if (!started.current && !choosing && !pickNotLoaded) {
       started.current = true;
       void run();
     }
     return () => {
       cancelled.current = true;
     };
-  }, [run, choosing]);
+  }, [run, choosing, pickNotLoaded]);
 
   if (state.kind === "signup-required") return <TrialOverCard />;
   if (state.kind === "choosing") {
@@ -124,6 +127,9 @@ export function MissionPreparing({
         {state.kind === "choice-unavailable" && (
           <p className="mt-2 font-serif text-lg">Un contenu choisi n’est plus disponible.</p>
         )}
+        {state.kind === "pick-not-loaded" && (
+          <p className="mt-2 font-serif text-lg">Le contenu que tu as choisi n’a pas pu être chargé.</p>
+        )}
         {state.kind === "no-content" && (
           <p className="mt-2 font-serif text-lg">
             Pas encore de contenu récent dans tes langues. Reviens un peu plus tard.
@@ -140,6 +146,16 @@ export function MissionPreparing({
         <button type="button" className={BUTTON} onClick={() => window.location.reload()}>
           Choisir un autre contenu
         </button>
+      )}
+      {state.kind === "pick-not-loaded" && (
+        <div className="flex flex-wrap items-center gap-x-5">
+          <button type="button" className={BUTTON} onClick={() => window.location.reload()}>
+            Réessayer
+          </button>
+          <Link href="/mission" className="mt-4 inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+            Continuer sans ce contenu
+          </Link>
+        </div>
       )}
       {state.kind === "no-content" && (
         <Link href="/lire" className={BUTTON}>

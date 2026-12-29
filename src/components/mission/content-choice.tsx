@@ -29,9 +29,11 @@ export function ContentChoice({
     Object.fromEntries(proposals.map((p) => [p.language, p.options[0].id])),
   );
 
-  /** The reading list of a language; what was chosen for the other languages comes back with the pick. */
+  /** The reading list of a language; what the learner chose for the other languages comes back with the pick. */
   function moreHref(language: Language): string {
-    const others = proposals.filter((p) => p.language !== language).flatMap((p) => choices[p.language] ?? []);
+    const others = proposals
+      .filter((p) => p.language !== language && (p.picked || choices[p.language] !== p.options[0].id))
+      .flatMap((p) => choices[p.language] ?? []);
     return `/lire?${appendPicks(new URLSearchParams({ langue: language }), others)}`;
   }
 

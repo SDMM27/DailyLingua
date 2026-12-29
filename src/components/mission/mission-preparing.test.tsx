@@ -80,6 +80,13 @@ describe("MissionPreparing", () => {
     expect(prepare).toHaveBeenCalledTimes(1);
   });
 
+  it("never writes the mission by itself when the picked content could not be loaded", () => {
+    render(<MissionPreparing pickMissing />);
+    expect(screen.getByText("Le contenu que tu as choisi n’a pas pu être chargé.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Continuer sans ce contenu" }).getAttribute("href")).toBe("/mission");
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
   describe("with contents to choose from", () => {
     const proposals = [
       {
@@ -115,7 +122,7 @@ describe("MissionPreparing", () => {
       render(<MissionPreparing proposals={[proposals[0], es]} />);
       await user.click(screen.getByRole("radio", { name: /ES Buongiorno/ }));
       const links = screen.getAllByRole("link", { name: "Voir d’autres contenus" });
-      expect(links.map((l) => l.getAttribute("href"))).toEqual(["/lire?langue=it&contenu=es-c2", "/lire?langue=es&contenu=c1"]);
+      expect(links.map((l) => l.getAttribute("href"))).toEqual(["/lire?langue=it&contenu=es-c2", "/lire?langue=es"]);
     });
 
     it("offers to choose again when the picked content is no longer available", async () => {

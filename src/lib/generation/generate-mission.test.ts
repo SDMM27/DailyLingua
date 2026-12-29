@@ -52,7 +52,7 @@ function content(language: Language, n: number, overrides: Partial<CandidateCont
 interface Calls {
   completed: { missionId: string; sessions: PlannedSession[]; meta: GenerationMeta }[];
   failed: { missionId: string; error: string }[];
-  candidateQueries: { language: Language; contentTypes?: ContentType[]; topics?: Topic[] }[];
+  candidateQueries: { language: Language; contentTypes?: ContentType[]; topics?: Topic[]; levels?: string[] }[];
   usedSince: string[];
   /** Budget (minutes) of each `claim`. */
   claims: number[];
@@ -81,11 +81,12 @@ function memoryStore(
     async getPreferences() {
       return options.prefs === undefined ? preferences : options.prefs;
     },
-    async listCandidates(language, { contentTypes, topics, ids, declaredSourceIds }) {
-      calls.candidateQueries.push({ language, contentTypes, topics });
+    async listCandidates(language, { contentTypes, topics, ids, levels, declaredSourceIds }) {
+      calls.candidateQueries.push({ language, contentTypes, topics, levels });
       // `archive`: only reachable by id, like a content older than the newest ones.
       return [...(pools[language] ?? []), ...(ids ? (options.archive?.[language] ?? []) : [])]
         .filter((c) => !ids || ids.includes(c.id))
+        .filter((c) => !levels || levels.includes(c.difficulty))
         .filter((c) => !topics || c.topics.some((t) => topics.includes(t)))
         .filter((c) =>
           isSourceReadable({ id: `src-${c.id}`, access: options.sourceAccess?.[c.id] ?? "free" }, declaredSourceIds),
@@ -325,7 +326,8 @@ describe("generateMission", () => {
       ["it", ["économie"]],
       ["es", ["cinéma", "gastronomie"]],
     ]);
-    expect(calls.candidateQueries).toEqual([
+    // The queries with levels look further for the day's domain (none of these contents has one).
+    expect(calls.candidateQueries.filter((q) => !q.levels)).toEqual([
       { language: "it", contentTypes: ["article"] },
       { language: "it", contentTypes: ["article"], topics: ["économie"] },
       { language: "es", contentTypes: ["podcast"] },
@@ -532,6 +534,9 @@ describe("generateMission", () => {
     expect(calls.candidateQueries.filter((q) => q.language === "it")).toEqual([
       { language: "it", contentTypes: ["article"] },
       { language: "it", contentTypes: ["article"], topics: ["société"] },
+      // No content of the day's domain yet: searched at the learner's levels, then in any type.
+      { language: "it", contentTypes: ["article"], topics: ["société"], levels: ["A2", "B1", "B2"] },
+      { language: "it", contentTypes: undefined, topics: ["société"], levels: ["A2", "B1", "B2"] },
     ]);
 
     const empty = memoryStore({ pools: {} });
@@ -759,6 +764,24 @@ describe("content choice", () => {
     const [it] = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW, pickedIds: ["it-3"] });
     expect(it.picked).toBeUndefined();
     expect(it.options.map((o) => o.id)).not.toContain("it-3");
+  });
+
+  it("looks further for the day's domain when its newest contents do not suit the learner", async () => {
+    const goal = { ...preferences.goals[0], topics: ["sport"] as Topic[] }; // B1, articles
+    const sport = (n: number, overrides: Partial<CandidateContent>) => content("it", n, { topics: ["sport"], ...overrides });
+    const tooHard = Array.from({ length: 40 }, (_, i) => sport(i + 10, { difficulty: "C2" }));
+    for (const suitable of [sport(1, {}), sport(2, { type: "podcast" })]) {
+      const all = [...tooHard, content("it", 3), suitable]; // newest first
+      const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] } });
+      store.listCandidates = async (_language, { contentTypes, topics, levels, limit }) =>
+        all
+          .filter((c) => !contentTypes || contentTypes.includes(c.type))
+          .filter((c) => !topics || c.topics.some((t) => topics.includes(t)))
+          .filter((c) => !levels || levels.includes(c.difficulty))
+          .slice(0, limit);
+      const [it] = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW });
+      expect(it.options.map((o) => o.id)).toContain(suitable.id);
+    }
   });
 
   it("offers sport on its turn to a C1 learner, and does not recommend the same article for days", async () => {

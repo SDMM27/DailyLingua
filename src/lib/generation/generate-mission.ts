@@ -49,10 +49,10 @@ export interface MissionStore {
   getPreferences(userId: string): Promise<Preferences | null>;
   /** Progress in the beginner path units: a language on the path gets its unit instead of a content. Absent: no path. */
   listUnitProgress?(userId: string): Promise<UnitProgress[]>;
-  /** Recent usable contents of a language (licence policy, active sources, not broken), newest first. `contentTypes` undefined = any type; `declaredSourceIds` = the paid sources the user declared they can read (free sources are always readable). `topics` undefined = any domain; otherwise only the contents sharing at least one of them. `ids` undefined = any content; otherwise only these ones. */
+  /** Recent usable contents of a language (licence policy, active sources, not broken), newest first. `contentTypes` undefined = any type; `declaredSourceIds` = the paid sources the user declared they can read (free sources are always readable). `topics` undefined = any domain; otherwise only the contents sharing at least one of them. `ids` undefined = any content; otherwise only these ones. `levels` undefined = any level. */
   listCandidates(
     language: Language,
-    options: { contentTypes?: ContentType[]; topics?: Topic[]; ids?: readonly string[]; declaredSourceIds: readonly string[]; limit: number },
+    options: { contentTypes?: ContentType[]; topics?: Topic[]; ids?: readonly string[]; levels?: CefrLevel[]; declaredSourceIds: readonly string[]; limit: number },
   ): Promise<CandidateContent[]>;
   /** The domain the user asked for the mission of `date`, per language (« Demain, plutôt : sport »). */
   listMissionRequests(userId: string, date: DateKey): Promise<Partial<Record<Language, Topic>>>;
@@ -192,6 +192,34 @@ export async function loadMissionRequests(
   }
 }
 
+/** Whether a content is of the day's domain, at a level the learner can use, and not already used or refused. */
+function isFeatured(candidate: CandidateContent, o: PoolOptions): boolean {
+  const { featuredTopic, interests } = rankOptions(o);
+  return (
+    featuredTopic !== undefined &&
+    candidate.topics.includes(featuredTopic) &&
+    wantedLevels(o.goal.level, o.preferences.difficulty).includes(candidate.difficulty) &&
+    !isUnwantedPolitics(candidate.topics, interests) &&
+    !o.excludeIds.has(candidate.id)
+  );
+}
+
+/**
+ * Contents of the day's domain, read when the newest ones hold none that suits the learner: at their
+ * levels, preferred types first, then any type.
+ */
+async function loadFeatured(store: Pick<MissionStore, "listCandidates">, o: PoolOptions): Promise<CandidateContent[]> {
+  const { featuredTopic } = rankOptions(o);
+  if (!featuredTopic) return [];
+  const levels = wantedLevels(o.goal.level, o.preferences.difficulty);
+  const query = { topics: [featuredTopic], levels, declaredSourceIds: o.declaredSourceIds, limit: CANDIDATE_POOL };
+  for (const contentTypes of [o.goal.contentTypes, undefined]) {
+    const found = (await store.listCandidates(o.goal.language, { ...query, contentTypes })).filter((c) => isFeatured(c, o));
+    if (found.length > 0) return found;
+  }
+  return [];
+}
+
 /** Candidates of a goal's language, or null when none is usable. */
 export async function loadUsablePool(store: Pick<MissionStore, "listCandidates">, o: PoolOptions): Promise<CandidateContent[] | null> {
   const usable = (pool: CandidateContent[]) =>
@@ -216,6 +244,10 @@ export async function loadUsablePool(store: Pick<MissionStore, "listCandidates">
   ]);
   let pool = [...new Map(lists.flat().map((c) => [c.id, c])).values()];
   if (!usable(pool)) pool = await store.listCandidates(o.goal.language, { declaredSourceIds: o.declaredSourceIds, limit: CANDIDATE_POOL });
+  if (!pool.some((c) => isFeatured(c, o))) {
+    const known = new Set(pool.map((c) => c.id));
+    pool = [...pool, ...(await loadFeatured(store, o)).filter((c) => !known.has(c.id))];
+  }
   return usable(pool) ? pool : null;
 }
 
@@ -457,16 +489,8 @@ export async function proposeContents(
     if (!pool || !options) return [];
     const pickedId = pickedIds.findLast((id) => !excludeIds.has(id) && pool.some((c) => c.id === id));
     const picked = pool.find((c) => c.id === pickedId);
-    const { featuredTopic, ...ranking } = rankOptions(options);
-    const all = rankCandidates(pool, { ...ranking, featuredTopic, limit: pool.length });
-    const levels = wantedLevels(goal.level, preferences.difficulty);
-    const featured = all.find(
-      (c) =>
-        featuredTopic !== undefined &&
-        c.topics.includes(featuredTopic) &&
-        levels.includes(c.difficulty) &&
-        !isUnwantedPolitics(c.topics, ranking.interests),
-    );
+    const all = rankCandidates(pool, { ...rankOptions(options), limit: pool.length });
+    const featured = all.find((c) => isFeatured(c, options));
     const proposed = diversePicks(all.slice(0, PROPOSAL_WINDOW), PROPOSALS, featured);
     const picks = picked ? [picked, ...proposed.filter((c) => c.id !== picked.id)].slice(0, PROPOSALS) : proposed;
     if (picks.length === 0) return [];

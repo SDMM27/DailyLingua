@@ -74,7 +74,7 @@ export default async function MissionPage({ searchParams }: { searchParams: Prom
         <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour" />
         {trialBanner}
         {pathBlock}
-        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing proposals={proposals} pickMissing={pickMissing} />}
+        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing key={picks.join()} proposals={proposals} pickMissing={pickMissing} />}
       </>
     );
   }
