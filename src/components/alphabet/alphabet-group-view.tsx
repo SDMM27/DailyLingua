@@ -174,7 +174,7 @@ function LetterCard({ letter, language }: { letter: AlphabetLetter; language: La
           </span>{" "}
           <span className="text-sm text-muted">{letter.example.translation}</span>
         </p>
-        <ListenButton word text={stripStress(letter.example.word)} language={language} />
+        <ListenButton text={stripStress(letter.example.word)} language={language} />
       </div>
     </article>
   );

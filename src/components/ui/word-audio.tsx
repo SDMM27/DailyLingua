@@ -1,11 +1,12 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
+import { readingTimeoutMs } from "@/lib/domain/reading-timeout";
 import type { Language } from "@/lib/schemas/common";
 
 const WordAudioContext = createContext(false);
 
-/** `enabled`: the server can read words aloud (`/api/word-audio`). */
+/** `enabled`: the server can read words and corrected texts aloud (`/api/word-audio`). */
 export function WordAudioProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   return <WordAudioContext value={enabled}>{children}</WordAudioContext>;
 }
@@ -14,10 +15,11 @@ export function useWordAudio(): boolean {
   return useContext(WordAudioContext);
 }
 
-const TIMEOUT_MS = 10_000;
 /** Clips kept in memory, so that listening again asks nothing of the server. */
 const MAX_CLIPS = 50;
 const clips = new Map<string, string>();
+/** Clips on their way: stopping then listening again must not send the text twice. */
+const loading = new Map<string, Promise<string>>();
 
 /** A tenth of a second of silence (8 kHz, 8 bits, mono). */
 function silence(): string {
@@ -27,12 +29,19 @@ function silence(): string {
   return `data:audio/wav;base64,${btoa(`RIFF${int32(36 + samples)}WAVEfmt ${format}data${int32(samples)}${"\x80".repeat(samples)}`)}`;
 }
 
-async function loadClip(text: string, language: Language): Promise<string> {
+function loadClip(text: string, language: Language): Promise<string> {
+  const key = `${language}:${text}`;
+  const pending = loading.get(key) ?? fetchClip(text, language).finally(() => loading.delete(key));
+  loading.set(key, pending);
+  return pending;
+}
+
+async function fetchClip(text: string, language: Language): Promise<string> {
   const response = await fetch("/api/word-audio", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text, language }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(readingTimeoutMs(text) + 2000),
   });
   // A session that ended answers with the sign-in page.
   if (!response.ok || !response.headers.get("Content-Type")?.startsWith("audio/")) throw new Error("no audio");
@@ -53,12 +62,12 @@ let current: { onEnd: () => void } | null = null;
 /**
  * Plays `text` read by the server's voice, cutting the word being played; returns what stops it.
  * To be called from a tap: iOS only lets a sound start then, so one shared element starts at once
- * on silence and keeps that right when the clip arrives.
+ * on silence and keeps that right when the clip arrives (`onStart`).
  */
 export function playWord(
   text: string,
   language: Language,
-  { onEnd, onError }: { onEnd: () => void; onError: () => void },
+  { onStart, onEnd, onError }: { onStart?: () => void; onEnd: () => void; onError: () => void },
 ): () => void {
   const previous = current;
   const mine = { onEnd };
@@ -75,6 +84,7 @@ export function playWord(
     callback();
   };
   const start = (url: string) => {
+    onStart?.();
     audio.onended = () => finish(onEnd);
     audio.onerror = () => finish(onError);
     audio.src = url;
