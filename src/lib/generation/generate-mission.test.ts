@@ -771,3 +771,25 @@ describe("beginner path", () => {
     expect(generator.requests[0].sessions.map((s) => s.language)).toEqual(["it", "es"]);
   });
 });
+
+describe("word stress", () => {
+  it("replaces the stress written by the model with the one of the dictionary", async () => {
+    const goal: Preferences["goals"][number] = { ...preferences.goals[0], language: "ru" };
+    const { store, calls } = memoryStore({
+      prefs: { ...preferences, goals: [goal] },
+      pools: { ru: [content("ru", 1)] },
+    });
+    const ai = aiGenerator();
+    const generator: ExerciseGenerator = {
+      ...ai,
+      async generate(request) {
+        const result = await ai.generate(request);
+        const [session] = result.sessions;
+        const [expression] = session.expressions;
+        return { ...result, sessions: [{ ...session, expressions: [{ ...expression, text: "мо\u0301гильник" }] }] };
+      },
+    };
+    expect((await run(store, generator)).status).toBe("ready");
+    expect(calls.completed[0].sessions[0].expressions[0].text).toBe("моги\u0301льник");
+  });
+});

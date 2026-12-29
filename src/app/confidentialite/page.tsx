@@ -6,7 +6,7 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 export const metadata: Metadata = { title: "Politique de confidentialité" };
 
 /** Update this date whenever the policy changes. */
-const LAST_UPDATED = "28 décembre 2026";
+const LAST_UPDATED = "29 décembre 2026";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -118,9 +118,12 @@ export default function PrivacyPage() {
             L’application note aussi, pour limiter le nombre d’enregistrements par jour, le jour et la durée de chacun.
           </li>
           <li>
-            <strong>Microsoft (Azure Speech)</strong> : lecture à voix haute des mots. Quand tu touches « Écouter » sur un
-            mot de ton vocabulaire ou de l’alphabet, le texte de ce mot et sa langue sont envoyés par notre serveur, sans ton nom,
-            ton adresse e-mail, ton adresse IP ni ton compte. Tes productions écrites ne lui sont pas envoyées.
+            <strong>Microsoft (Azure Speech)</strong> : lecture à voix haute. Quand tu touches « Écouter » sur un mot de
+            ton vocabulaire ou de l’alphabet, ou sur la version corrigée d’un de tes textes, le texte à lire et sa langue sont
+            envoyés par notre serveur, sans ton nom, ton adresse e-mail, ton adresse IP ni ton compte. La version corrigée reprend ce
+            que tu as écrit ou dit : si tu y as mis des informations personnelles, elles en font partie. Les mots à reconnaître à
+            l’oreille dans le test de l’alphabet passent aussi par ce service. Rien n’est envoyé tant que tu ne demandes pas
+            une lecture.
           </li>
           <li>
             <strong>Google (YouTube)</strong> : le lecteur vidéo n’est chargé que lorsque tu touches « lecture »
@@ -215,6 +218,21 @@ export default function PrivacyPage() {
             voir les listes
           </a>
           . Elles n’utilisent aucune donnée personnelle.
+        </p>
+        <p>
+          L’accent tonique des mots russes et ukrainiens est vérifié dans des dictionnaires tirés d’
+          <a href="https://en.openrussian.org" className="font-semibold text-ink underline" rel="noreferrer">
+            OpenRussian
+          </a>{" "}
+          et de{" "}
+          <a href="https://en.wiktionary.org" className="font-semibold text-ink underline" rel="noreferrer">
+            Wiktionary
+          </a>
+          , publiés eux aussi sous licence CC BY-SA 4.0 :{" "}
+          <a href="https://github.com/SDMM27/DailyLingua/tree/main/src/lib/stress/data" className="font-semibold text-ink underline" rel="noreferrer">
+            voir les dictionnaires
+          </a>
+          .
         </p>
       </Section>
 

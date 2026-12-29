@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProductionTask as ProductionTaskData } from "@/lib/schemas/mission";
 import type { WritingFeedback, WritingReviewState } from "@/lib/schemas/writing-feedback";
+import { WordAudioProvider } from "@/components/ui/word-audio";
 import { ProductionTask } from "./production-task";
 
 const TEXT = "Ich habe gestern einen Artikel gelesen und ich fand ihn sehr interessant.";
@@ -127,6 +128,24 @@ describe("ProductionTask, spoken mode", () => {
     fireEvent.click(screen.getByRole("button", { name: "Arrêter" }));
     expect(speech.synth.cancel).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Écouter" })).toBeTruthy();
+  });
+
+  it("reads the native version with the server's voice, and sends nothing before the tap", async () => {
+    const fetchMock = vi.fn(async () => new Response("mp3", { headers: { "Content-Type": "audio/mpeg" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("Audio", class { src = ""; pause() {} play = () => Promise.resolve(); });
+    URL.createObjectURL = vi.fn(() => "blob:1");
+    render(
+      <WordAudioProvider enabled>
+        <ProductionTask language="de" task={spoken} initialText={TEXT} initialReview={review} />
+      </WordAudioProvider>,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Écouter" })));
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      "/api/word-audio",
+      expect.objectContaining({ body: JSON.stringify({ text: NATIVE, language: "de" }) }),
+    );
   });
 
   it("works on the learner's own text when no correction can be requested", () => {

@@ -199,7 +199,7 @@ export function ReviewCard({
           <p className="mt-4 font-serif text-3xl font-semibold text-balance">{item.translation}</p>
         ) : mode === "listen" ? (
           <div className="mt-4">
-            <ListenButton word text={spokenTerm} language={item.language} />
+            <ListenButton text={spokenTerm} language={item.language} />
             {!result && (
               <button
                 type="button"
@@ -230,7 +230,7 @@ export function ReviewCard({
         {mode === "flip" && revealed && (
           <>
             <div className="mt-4">
-              <ListenButton word text={spokenTerm} language={item.language} />
+              <ListenButton text={spokenTerm} language={item.language} />
             </div>
             <div className="mt-4 space-y-1.5" aria-live="polite">
               <Details item={item} showTranslation />
@@ -246,7 +246,7 @@ export function ReviewCard({
             {/* By ear, the button is already above. */}
             {mode !== "listen" && (
               <div className="py-1.5">
-                <ListenButton word text={spokenTerm} language={item.language} />
+                <ListenButton text={spokenTerm} language={item.language} />
               </div>
             )}
             <Details item={item} showTranslation={mode !== "translate" && mode !== "produce"} />
