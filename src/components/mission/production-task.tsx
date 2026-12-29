@@ -11,6 +11,7 @@ import {
   type WritingReviewState,
 } from "@/lib/schemas/writing-feedback";
 import { PILL_BUTTON_CLASS } from "@/components/ui/listen-button";
+import { backUpDraft, clearDraftBackup, readDraftBackup } from "./draft-backup";
 import { SpeakAloud } from "./speak-aloud";
 import { VoiceRecorder, canRecordVoice } from "./voice-recorder";
 import { WritingFeedbackCard } from "./writing-feedback-card";
@@ -51,12 +52,14 @@ const STATUS_LABELS: Record<SaveStatus, string> = {
  * user stops typing and resolves to whether the text was saved. In the demo it is left out.
  * `onRequestFeedback` is given when the text can also be reviewed: it saves the text, ticks the
  * writing step and resolves to the review (null if the request itself failed).
+ * `backupId` (the session) keeps a copy of the unsaved text in the browser, put back on the next visit.
  */
 export function ProductionTask({
   language,
   task,
   initialText = "",
   onSave,
+  backupId,
   onRequestFeedback,
   initialReview,
   speech,
@@ -65,6 +68,7 @@ export function ProductionTask({
   task: ProductionTaskData;
   initialText?: string;
   onSave?: (text: string) => Promise<boolean>;
+  backupId?: string;
   onRequestFeedback?: (text: string, options?: { fromSpeech: true }) => Promise<WritingFeedbackResult | null>;
   initialReview?: WritingReviewState;
   speech?: SpeechOptions;
@@ -76,6 +80,10 @@ export function ProductionTask({
   const [notice, setNotice] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const lastSaved = useRef(initialText);
+  /** Last text a save was planned or sent for. */
+  const requested = useRef(initialText);
+  /** Plans a save again when the text on screen went back to an older one while a save was running. */
+  const [resave, setResave] = useState(0);
   const latest = useRef({ text, onSave });
   const textareaId = useId();
   // Known on the client only: the server renders the written version, the browser may add speaking.
@@ -91,23 +99,36 @@ export function ProductionTask({
     latest.current = { text, onSave };
   });
 
+  // The browser's copy is only readable after hydration; putting it back also saves it (effect below).
+  useEffect(() => {
+    const backup = backupId ? readDraftBackup(backupId, lastSaved.current) : null;
+    if (backup !== null) setText(backup);
+  }, [backupId]);
+
   const canSave = Boolean(onSave);
   useEffect(() => {
     if (!canSave || text === lastSaved.current) return;
-    let cancelled = false;
+    if (backupId) backUpDraft(backupId, text, lastSaved.current);
+    requested.current = text;
     const timer = setTimeout(async () => {
       // A review request may have saved this text meanwhile: an older save must not overwrite it.
       if (lastSaved.current === text) return;
       setStatus("saving");
       const ok = await latest.current.onSave!(text);
-      if (ok) lastSaved.current = text;
-      if (!cancelled) setStatus(ok ? "saved" : "error");
+      if (ok) {
+        lastSaved.current = text;
+        // Typed on meanwhile: the copy holds the newer text, keep it until that one is saved.
+        if (backupId) {
+          if (latest.current.text === text) clearDraftBackup(backupId);
+          else backUpDraft(backupId, latest.current.text, text);
+        }
+        if (latest.current.text !== requested.current) setResave((n) => n + 1);
+      }
+      // Not the text on screen any more: its own save tells the status.
+      if (latest.current.text === text) setStatus(ok ? "saved" : "error");
     }, SAVE_DELAY_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [text, canSave]);
+    return () => clearTimeout(timer);
+  }, [text, canSave, backupId, resave]);
 
   // Leaving the page within the delay must not lose the last words.
   useEffect(
@@ -117,6 +138,14 @@ export function ProductionTask({
     },
     [],
   );
+
+  function handleChange(value: string) {
+    setText(value);
+    // Back to the saved text: nothing left to save, nor to keep in the browser.
+    if (!onSave || value !== lastSaved.current) return;
+    if (backupId) clearDraftBackup(backupId);
+    setStatus("saved");
+  }
 
   async function handleRequestFeedback() {
     if (!onRequestFeedback || loading) return;
@@ -128,6 +157,7 @@ export function ProductionTask({
     if (!result) return;
     // The server saved the text it was sent.
     lastSaved.current = body;
+    if (backupId && latest.current.text === body) clearDraftBackup(backupId);
     setStatus("saved");
     if (result.status === "ready") {
       setReview({ feedback: result.feedback, reviewedText: result.reviewedText, attemptsLeft: result.attemptsLeft });
@@ -255,7 +285,7 @@ export function ProductionTask({
             id={textareaId}
             lang={language}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => handleChange(e.target.value)}
             rows={6}
             maxLength={MAX_PRODUCTION_LENGTH}
             readOnly={loading || fromSpeech}

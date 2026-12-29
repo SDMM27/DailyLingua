@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Literata } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { AppUpdateBanner } from "@/components/app-update/app-update-banner";
 import { TabBar } from "@/components/layout/tab-bar";
 import { WordAudioProvider } from "@/components/ui/word-audio";
 import { readAzureSpeech } from "@/lib/speech/azure";
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <WordAudioProvider enabled={getSupabaseEnv() !== null && readAzureSpeech() !== null}>{children}</WordAudioProvider>
         </main>
         <TabBar />
+        <AppUpdateBanner />
         {/* The script is served by Vercel only: elsewhere (local build, CI) it is a 404 in the console. */}
         {process.env.VERCEL && <Analytics />}
       </body>

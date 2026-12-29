@@ -10,12 +10,14 @@ import {
 } from "@/app/actions/mission";
 import { setSpeechConsent } from "@/app/actions/speech";
 import { reviewWord } from "@/app/actions/vocabulary";
+import { callAction } from "@/components/app-update/call-action";
 import { CheckIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, Eyebrow, LanguageTag, ProgressBar } from "@/components/ui/primitives";
 import { ACTIVITY_LABELS, topicLabel } from "@/lib/domain/labels";
 import { recallTarget } from "@/lib/generation/plan-activities";
 import type { DateKey, Language } from "@/lib/schemas/common";
+import type { ActionResult } from "@/app/actions/result";
 import type { ReviewGrade, ReviewMode, VocabularyItem } from "@/lib/schemas/vocabulary";
 import type { Topic } from "@/lib/schemas/preferences";
 import type { MusicStyle } from "@/lib/schemas/music";
@@ -36,6 +38,9 @@ function toggle(set: ReadonlySet<string>, id: string): Set<string> {
   else next.add(id);
   return next;
 }
+
+/** Beyond this, a text save is reported as failed instead of showing « Enregistrement… » for ever. */
+const SAVE_TIMEOUT_MS = 15_000;
 
 type Answers = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
@@ -87,9 +92,9 @@ export function MissionView({
   const [error, setError] = useState<string | null>(null);
 
   /** Saves a change, rolling it back on screen if the server refuses it. */
-  async function save(request: () => Promise<{ ok: boolean; error?: string }>, rollback: () => void) {
+  async function save(request: () => Promise<ActionResult>, rollback: () => void) {
     if (!persist) return;
-    const result = await request();
+    const result = await callAction(request);
     if (result.ok) return setError(null);
     rollback();
     setError(`Ce changement n’a pas été enregistré : ${result.error}`);
@@ -116,7 +121,9 @@ export function MissionView({
 
   async function handleRecallReviewed(item: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) {
     if (!persist) return;
-    const result = await reviewWord({ id: item.id, grade, mode, expectedReviewCount: item.review.reviewCount });
+    const result = await callAction(() =>
+      reviewWord({ id: item.id, grade, mode, expectedReviewCount: item.review.reviewCount }),
+    );
     if (result.ok) setError(null);
     else setError(`« ${item.term} » n’a pas été enregistré : ${result.error}`);
   }
@@ -134,7 +141,7 @@ export function MissionView({
   }
 
   async function handleSaveProduction(sessionId: string, body: string): Promise<boolean> {
-    const result = await saveProduction({ sessionId, body });
+    const result = await callAction(() => saveProduction({ sessionId, body }), { timeoutMs: SAVE_TIMEOUT_MS });
     if (result.ok) setError(null);
     else setError(`Ton texte n’a pas été enregistré : ${result.error}`);
     return result.ok;
@@ -146,7 +153,7 @@ export function MissionView({
     body: string,
     options?: { fromSpeech: true },
   ): Promise<WritingFeedbackResult | null> {
-    const result = await requestWritingFeedback({ sessionId: session.id, body, ...options });
+    const result = await callAction(() => requestWritingFeedback({ sessionId: session.id, body, ...options }));
     if (!result.ok) {
       setError(`La correction n’a pas pu être demandée : ${result.error}`);
       return null;
@@ -222,7 +229,7 @@ export function MissionView({
                     sessionId: session.id,
                     consent: speech.consent,
                     maxSeconds: speech.maxSeconds[session.language]!,
-                    onConsent: async () => (await setSpeechConsent(true)).ok,
+                    onConsent: async () => (await callAction(() => setSpeechConsent(true))).ok,
                   }
                 : undefined
             }
@@ -404,6 +411,7 @@ function SessionSection({
           task={session.production}
           initialText={draft}
           onSave={onSaveProduction}
+          backupId={onSaveProduction ? session.id : undefined}
           onRequestFeedback={onRequestFeedback}
           initialReview={review}
           speech={speech}
