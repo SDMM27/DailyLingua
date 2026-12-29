@@ -35,9 +35,4 @@ export const wordAudioSchema = z.object({
   text: z.string().trim().min(1).max(WRITING_FEEDBACK_LIMITS.nativeVersion),
 });
 
-/** How long the voice may take to read `text`: 8 s for a word, 43 s for the longest text. */
-export function readingTimeoutMs(text: string): number {
-  return 8000 + text.length * 10;
-}
-
 export const speechConsentInputSchema = z.boolean();

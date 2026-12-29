@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
+import { readingTimeoutMs } from "@/lib/domain/reading-timeout";
 import type { Language } from "@/lib/schemas/common";
-import { readingTimeoutMs } from "@/lib/schemas/speech";
 
 const WordAudioContext = createContext(false);
 
@@ -18,6 +18,8 @@ export function useWordAudio(): boolean {
 /** Clips kept in memory, so that listening again asks nothing of the server. */
 const MAX_CLIPS = 50;
 const clips = new Map<string, string>();
+/** Clips on their way: stopping then listening again must not send the text twice. */
+const loading = new Map<string, Promise<string>>();
 
 /** A tenth of a second of silence (8 kHz, 8 bits, mono). */
 function silence(): string {
@@ -27,7 +29,14 @@ function silence(): string {
   return `data:audio/wav;base64,${btoa(`RIFF${int32(36 + samples)}WAVEfmt ${format}data${int32(samples)}${"\x80".repeat(samples)}`)}`;
 }
 
-async function loadClip(text: string, language: Language): Promise<string> {
+function loadClip(text: string, language: Language): Promise<string> {
+  const key = `${language}:${text}`;
+  const pending = loading.get(key) ?? fetchClip(text, language).finally(() => loading.delete(key));
+  loading.set(key, pending);
+  return pending;
+}
+
+async function fetchClip(text: string, language: Language): Promise<string> {
   const response = await fetch("/api/word-audio", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

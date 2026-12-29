@@ -3,8 +3,8 @@
  * language leave the server: neither the learner's name nor their account is sent. Server only: the key never reaches the browser.
  */
 import { languageInfo } from "@/lib/domain/languages";
+import { readingTimeoutMs } from "@/lib/domain/reading-timeout";
 import type { Language } from "@/lib/schemas/common";
-import { readingTimeoutMs } from "@/lib/schemas/speech";
 
 export interface AzureSpeechConfig {
   key: string;

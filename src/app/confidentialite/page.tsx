@@ -121,8 +121,9 @@ export default function PrivacyPage() {
             <strong>Microsoft (Azure Speech)</strong> : lecture à voix haute. Quand tu touches « Écouter » sur un mot de
             ton vocabulaire ou de l’alphabet, ou sur la version corrigée d’un de tes textes, le texte à lire et sa langue sont
             envoyés par notre serveur, sans ton nom, ton adresse e-mail, ton adresse IP ni ton compte. La version corrigée reprend ce
-            que tu as écrit : si tu y as mis des informations personnelles, elles en font partie. Rien n’est envoyé tant que tu ne
-            touches pas « Écouter ».
+            que tu as écrit ou dit : si tu y as mis des informations personnelles, elles en font partie. Les mots à reconnaître à
+            l’oreille dans le test de l’alphabet passent aussi par ce service. Rien n’est envoyé tant que tu ne demandes pas
+            une lecture.
           </li>
           <li>
             <strong>Google (YouTube)</strong> : le lecteur vidéo n’est chargé que lorsque tu touches « lecture »

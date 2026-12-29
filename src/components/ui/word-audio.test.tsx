@@ -133,6 +133,62 @@ describe("ListenButton with the server's voice", () => {
     expect(audio.pause).toHaveBeenCalledTimes(1);
   });
 
+  it("sends a text once when it is stopped, then asked for again before it arrives", async () => {
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    show("Один раз.");
+    await tap();
+    await tap("Arrêter");
+    await tap();
+    await act(async () => answer(new Response("mp3", { headers: { "Content-Type": "audio/mpeg" } })));
+    await vi.waitFor(() => expect(played.at(-1)).toMatch(/^blob:/));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again after a failure", async () => {
+    fetchMock.mockImplementationOnce(async () => Response.json({}, { status: 503 }));
+    show("Ещё раз.");
+    await tap();
+    await screen.findByRole("status");
+    await tap();
+    await vi.waitFor(() => expect(played.at(-1)).toMatch(/^blob:/));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["« Arrêter »", async () => void (await tap("Arrêter")), null],
+    ["another button", async () => void (await tap("Autre")), null],
+    ["a failure", async (refuse: () => void) => void (await act(async () => refuse())), /pas démarré/],
+  ])("no longer says that it is being prepared after %s", async (_, end, expected) => {
+    vi.useFakeTimers();
+    try {
+      let answer: (response: Response) => void = () => {};
+      fetchMock.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      function Other() {
+        const speak = useSpeakWord();
+        return <button onClick={() => speak("другое", "ru")}>Autre</button>;
+      }
+      render(
+        <WordAudioProvider enabled>
+          <ListenButton text={`Текст ${_}`} language="ru" />
+          <Other />
+        </WordAudioProvider>,
+      );
+      await tap();
+      const refuse = answer;
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(screen.getByRole("status").textContent).toMatch(/Préparation/);
+      await end(() => refuse(Response.json({}, { status: 503 })));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(2000)));
+      const status = screen.queryByRole("status")?.textContent ?? null;
+      if (expected) expect(status).toMatch(expected);
+      else expect(status).toBeNull();
+      expect(screen.getByRole("button", { name: "Écouter" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says that a long text is being prepared, until it starts", async () => {
     vi.useFakeTimers();
     try {
