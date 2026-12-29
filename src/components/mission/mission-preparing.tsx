@@ -20,6 +20,7 @@ type State =
   | { kind: "working" }
   | { kind: "failed"; message: string }
   | { kind: "no-content" }
+  | { kind: "choice-unavailable" }
   | { kind: "rest-day" }
   | { kind: "signup-required" };
 
@@ -31,7 +32,14 @@ const BUTTON =
  * one per language first; otherwise the server is asked right away. Writing the mission can take
  * several seconds, then the page reloads. The server is idempotent, so asking again is safe.
  */
-export function MissionPreparing({ proposals = [] }: { proposals?: ContentProposal[] }) {
+export function MissionPreparing({
+  proposals = [],
+  pickMissing,
+}: {
+  proposals?: ContentProposal[];
+  /** The content picked in the reading list cannot be used. */
+  pickMissing?: boolean;
+}) {
   const router = useRouter();
   const choosing = proposals.length > 0;
   const [state, setState] = useState<State>({ kind: choosing ? "choosing" : "working" });
@@ -54,6 +62,8 @@ export function MissionPreparing({ proposals = [] }: { proposals?: ContentPropos
           return setState({ kind: "failed", message: "La mission n’a pas pu être préparée." });
         case "no-content":
           return setState({ kind: "no-content" });
+        case "choice-unavailable":
+          return setState({ kind: "choice-unavailable" });
         case "rest-day":
           return setState({ kind: "rest-day" });
         case "signup-required":
@@ -84,6 +94,7 @@ export function MissionPreparing({ proposals = [] }: { proposals?: ContentPropos
     return (
       <ContentChoice
         proposals={proposals}
+        pickMissing={pickMissing}
         onPrepare={(picked) => {
           choices.current = picked;
           void run();
@@ -110,6 +121,9 @@ export function MissionPreparing({ proposals = [] }: { proposals?: ContentPropos
           </>
         )}
         {state.kind === "failed" && <p className="mt-2 font-serif text-lg">{state.message}</p>}
+        {state.kind === "choice-unavailable" && (
+          <p className="mt-2 font-serif text-lg">Un contenu choisi n’est plus disponible.</p>
+        )}
         {state.kind === "no-content" && (
           <p className="mt-2 font-serif text-lg">
             Pas encore de contenu récent dans tes langues. Reviens un peu plus tard.
@@ -119,6 +133,12 @@ export function MissionPreparing({ proposals = [] }: { proposals?: ContentPropos
       {state.kind === "failed" && (
         <button type="button" className={BUTTON} onClick={() => void run()}>
           Réessayer
+        </button>
+      )}
+      {state.kind === "choice-unavailable" && (
+        // A full load, so that the proposals are read again.
+        <button type="button" className={BUTTON} onClick={() => window.location.reload()}>
+          Choisir un autre contenu
         </button>
       )}
       {state.kind === "no-content" && (

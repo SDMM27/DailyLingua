@@ -93,7 +93,7 @@ import {
   type VocabularyTranslationResult,
 } from "@/lib/schemas/vocabulary";
 import { normalizeTermKey } from "@/lib/domain/vocabulary-import";
-import type { ContentProposal, GenerateMissionOutcome } from "@/lib/generation/generate-mission";
+import { CHOICE_UNAVAILABLE, type ContentProposal, type GenerateMissionOutcome } from "@/lib/generation/generate-mission";
 import type { ReplaceSessionOutcome } from "@/lib/generation/replace-session";
 import { generationMetaSchema } from "@/lib/schemas/generation";
 import {
@@ -377,7 +377,7 @@ export function createSupabaseRepository(
     /** Writes the mission of a day (service role, server only). Absent: preparing is not configured. */
     prepareMission?: (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>) => Promise<GenerateMissionOutcome>;
     /** Lists the contents to choose from for a day's mission (service role, server only). Absent: no choice. */
-    proposeContents?: (userId: string, date: DateKey) => Promise<ContentProposal[]>;
+    proposeContents?: (userId: string, date: DateKey, pickedIds?: readonly string[]) => Promise<ContentProposal[]>;
     /** Swaps the content of a session for another readable one (service role, server only). Absent: not configured. */
     replaceSession?: (userId: string, sessionId: string) => Promise<ReplaceSessionOutcome>;
     /** Reviews a written production (service role, server only). Absent: reviews are off. */
@@ -485,9 +485,9 @@ export function createSupabaseRepository(
     return dates && guestTrialStatus(dates, await getToday());
   }
 
-  async function listContentChoices(): Promise<ContentProposal[]> {
+  async function listContentChoices(pickedIds?: readonly string[]): Promise<ContentProposal[]> {
     if (!options.proposeContents) return [];
-    return options.proposeContents(userId, await getToday());
+    return options.proposeContents(userId, await getToday(), pickedIds);
   }
 
   async function prepareTodayMission(choices?: Partial<Record<Language, string>>): Promise<PrepareMissionResult> {
@@ -509,6 +509,7 @@ export function createSupabaseRepository(
       }
     }
     const outcome = await options.prepareMission(userId, today, choices);
+    if (outcome.status === "failed" && outcome.reason === CHOICE_UNAVAILABLE) return { status: "choice-unavailable" };
     switch (outcome.status) {
       case "ready":
       case "pending":

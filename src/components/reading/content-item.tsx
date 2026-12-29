@@ -1,4 +1,5 @@
-import { ExternalIcon } from "@/components/icons";
+import Link from "next/link";
+import { ArrowRightIcon, ExternalIcon } from "@/components/icons";
 import { languageStyle } from "@/components/ui/language-style";
 import { Pill } from "@/components/ui/primitives";
 import { formatTimeAgo } from "@/lib/domain/dates";
@@ -27,8 +28,19 @@ export function LicenseLink({ license }: { license: SourceInfo["license"] }) {
 /**
  * One content of the reading list. Only what the feed published is shown (title, teaser, source),
  * always credited and linked to the publisher, where the content is read or listened to.
+ * `workHref`: where to build today's mission on this content; absent when it cannot be.
  */
-export function ContentItem({ item, now, timeZone }: { item: ContentListItem; now: Date; timeZone: string }) {
+export function ContentItem({
+  item,
+  now,
+  timeZone,
+  workHref,
+}: {
+  item: ContentListItem;
+  now: Date;
+  timeZone: string;
+  workHref?: string;
+}) {
   const info = languageInfo(item.language);
   const style = languageStyle(item.language);
   const videoId = item.type === "video" ? youtubeVideoId(item.url) : null;
@@ -78,6 +90,16 @@ export function ContentItem({ item, now, timeZone }: { item: ContentListItem; no
             <LicenseLink license={item.source.license} />
           </span>
         </div>
+        {workHref && (
+          <Link
+            href={workHref}
+            aria-label={`Travailler sur ce contenu : ${item.title}`}
+            className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline"
+          >
+            Travailler sur ce contenu
+            <ArrowRightIcon width={14} height={14} />
+          </Link>
+        )}
       </div>
     </article>
   );

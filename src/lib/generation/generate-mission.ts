@@ -3,7 +3,7 @@ import { coverageTarget, frequentWords, lexicalCoverage, type FrequencyRanks } f
 import { loadFrequencyRanks } from "@/lib/frequency";
 import { wantedLevels } from "@/lib/domain/levels";
 import { goalsForDate } from "@/lib/domain/schedule";
-import { topicOfTheDay } from "@/lib/domain/topic-mix";
+import { isUnwantedPolitics, topicOfTheDay } from "@/lib/domain/topic-mix";
 import { splitBudget, totalMinutes } from "@/lib/domain/time-budget";
 import type { CefrLevel, ContentType, DateKey, Language } from "@/lib/schemas/common";
 import {
@@ -49,10 +49,10 @@ export interface MissionStore {
   getPreferences(userId: string): Promise<Preferences | null>;
   /** Progress in the beginner path units: a language on the path gets its unit instead of a content. Absent: no path. */
   listUnitProgress?(userId: string): Promise<UnitProgress[]>;
-  /** Recent usable contents of a language (licence policy, active sources, not broken), newest first. `contentTypes` undefined = any type; `declaredSourceIds` = the paid sources the user declared they can read (free sources are always readable). `topics` undefined = any domain; otherwise only the contents sharing at least one of them. */
+  /** Recent usable contents of a language (licence policy, active sources, not broken), newest first. `contentTypes` undefined = any type; `declaredSourceIds` = the paid sources the user declared they can read (free sources are always readable). `topics` undefined = any domain; otherwise only the contents sharing at least one of them. `ids` undefined = any content; otherwise only these ones. */
   listCandidates(
     language: Language,
-    options: { contentTypes?: ContentType[]; topics?: Topic[]; declaredSourceIds: readonly string[]; limit: number },
+    options: { contentTypes?: ContentType[]; topics?: Topic[]; ids?: readonly string[]; declaredSourceIds: readonly string[]; limit: number },
   ): Promise<CandidateContent[]>;
   /** The domain the user asked for the mission of `date`, per language (« Demain, plutôt : sport »). */
   listMissionRequests(userId: string, date: DateKey): Promise<Partial<Record<Language, Topic>>>;
@@ -102,6 +102,9 @@ export type GenerateMissionOutcome =
   /** None of the learner's languages is worked on that weekday: no mission, no row, no model call. */
   | { status: "rest-day" };
 
+/** `reason` of a failed outcome: a content picked by the learner can no longer be used. */
+export const CHOICE_UNAVAILABLE = "choice-unavailable";
+
 export interface GenerateMissionInput {
   userId: string;
   date: DateKey;
@@ -113,7 +116,10 @@ export interface GenerateMissionInput {
   log?: (message: string) => void;
   /** Word-frequency ranks of a language. Default: the lists of src/lib/frequency. */
   loadFrequency?: FrequencyLoader;
-  /** Content the learner picked per language (`proposeContents`); ignored when no longer usable. */
+  /**
+   * Content the learner picked per language, among the proposals or in the reading list. When one is no
+   * longer usable the mission fails with `CHOICE_UNAVAILABLE`: another content is never used in silence.
+   */
   choices?: Partial<Record<Language, string>>;
 }
 
@@ -365,9 +371,16 @@ async function contentGoals(input: Pick<DayInput, "userId" | "store" | "log">, p
 /**
  * What the day's sessions can be built from: the usable candidates of each language worked today,
  * and the context they were chosen with. Shared by the proposals and the mission itself, so the
- * content the learner picks is among those the mission would accept.
+ * content the learner picks is among those the mission would accept. `pickedIds`: contents picked by
+ * the learner, read on their own since the pools only hold the newest ones.
  */
-async function loadDayPools(input: DayInput, preferences: Preferences, todays: Preferences["goals"], startedAt: Date) {
+async function loadDayPools(
+  input: DayInput,
+  preferences: Preferences,
+  todays: Preferences["goals"],
+  startedAt: Date,
+  pickedIds: readonly string[] = [],
+) {
   const { userId, date, store } = input;
   const log = input.log ?? (() => {});
   const excludeIds = new Set([
@@ -395,13 +408,18 @@ async function loadDayPools(input: DayInput, preferences: Preferences, todays: P
       now: startedAt,
       topic: requests[goal.language],
     };
-    const pool = await loadUsablePool(store, options);
+    let pool = await loadUsablePool(store, options);
+    const missing = pickedIds.filter((id) => !excludeIds.has(id) && !pool?.some((c) => c.id === id));
+    if (missing.length > 0) {
+      const picked = await store.listCandidates(goal.language, { ids: missing, declaredSourceIds, limit: missing.length });
+      if (picked.length > 0) pool = [...(pool ?? []), ...picked];
+    }
     if (pool) {
       pools.set(goal.language, pool);
       poolOptions.set(goal.language, options);
     }
   }
-  return { frequencies, pools, poolOptions };
+  return { frequencies, pools, poolOptions, excludeIds };
 }
 
 /** How many contents the learner chooses from, per language. */
@@ -411,29 +429,56 @@ const PROPOSAL_WINDOW = 12;
 
 export interface ContentProposal {
   language: Language;
-  /** Best first: the first one is the recommended choice. */
+  /** Best first: the first one is the recommended choice, or the content the learner picked. */
   options: ContentOption[];
+  /** The first option was picked by the learner in the reading list. */
+  picked?: true;
 }
 
 /**
  * The contents the learner can choose from for today's mission, per language worked today (none on
- * a rest day or before preferences exist). Reads only: nothing is claimed or written.
+ * a rest day or before preferences exist). One is always from the day's domain when a content of it is
+ * at a level the learner can use. `pickedIds`: contents picked in the reading list, put first in their
+ * language (the last one wins). Reads only: nothing is claimed or written.
  */
-export async function proposeContents(input: DayInput & { now?: () => Date }): Promise<ContentProposal[]> {
+export async function proposeContents(
+  input: DayInput & { now?: () => Date; pickedIds?: readonly string[] },
+): Promise<ContentProposal[]> {
   const preferences = await input.store.getPreferences(input.userId);
   if (!preferences) return [];
   const todays = await contentGoals(input, preferences, input.date);
   if (todays.length === 0) return [];
-  const { pools, poolOptions } = await loadDayPools(input, preferences, todays, (input.now ?? (() => new Date()))());
+  const pickedIds = input.pickedIds ?? [];
+  const startedAt = (input.now ?? (() => new Date()))();
+  const { pools, poolOptions, excludeIds } = await loadDayPools(input, preferences, todays, startedAt, pickedIds);
   return todays.flatMap((goal) => {
     const pool = pools.get(goal.language);
     const options = poolOptions.get(goal.language);
     if (!pool || !options) return [];
-    const ranked = rankCandidates(pool, { ...rankOptions(options), limit: PROPOSAL_WINDOW });
-    const picks = diversePicks(ranked, PROPOSALS).map(({ id, type, title, sourceName, difficulty, durationMinutes }) => ({
-      id, type, title, sourceName, difficulty, durationMinutes,
-    }));
-    return picks.length > 0 ? [{ language: goal.language, options: picks }] : [];
+    const pickedId = pickedIds.findLast((id) => !excludeIds.has(id) && pool.some((c) => c.id === id));
+    const picked = pool.find((c) => c.id === pickedId);
+    const { featuredTopic, ...ranking } = rankOptions(options);
+    const all = rankCandidates(pool, { ...ranking, featuredTopic, limit: pool.length });
+    const levels = wantedLevels(goal.level, preferences.difficulty);
+    const featured = all.find(
+      (c) =>
+        featuredTopic !== undefined &&
+        c.topics.includes(featuredTopic) &&
+        levels.includes(c.difficulty) &&
+        !isUnwantedPolitics(c.topics, ranking.interests),
+    );
+    const proposed = diversePicks(all.slice(0, PROPOSAL_WINDOW), PROPOSALS, featured);
+    const picks = picked ? [picked, ...proposed.filter((c) => c.id !== picked.id)].slice(0, PROPOSALS) : proposed;
+    if (picks.length === 0) return [];
+    return [
+      {
+        language: goal.language,
+        options: picks.map(({ id, type, title, sourceName, difficulty, durationMinutes }) => ({
+          id, type, title, sourceName, difficulty, durationMinutes,
+        })),
+        ...(picked && { picked: true as const }),
+      },
+    ];
   });
 }
 
@@ -469,7 +514,17 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
 
   try {
     const startedAt = now();
-    const { frequencies, pools, poolOptions } = await loadDayPools(input, preferences, todays, startedAt);
+    const chosenIds = todays.flatMap((g) => input.choices?.[g.language] ?? []);
+    const { frequencies, pools, poolOptions, excludeIds } = await loadDayPools(input, preferences, todays, startedAt, chosenIds);
+
+    const unavailable = todays.some(({ language }) => {
+      const id = input.choices?.[language];
+      return id !== undefined && (excludeIds.has(id) || !pools.get(language)?.some((c) => c.id === id));
+    });
+    if (unavailable) {
+      await store.fail(missionId, CHOICE_UNAVAILABLE);
+      return { status: "failed", missionId, reason: CHOICE_UNAVAILABLE };
+    }
 
     const goals = todays.filter((g) => pools.has(g.language));
     if (goals.length === 0) {

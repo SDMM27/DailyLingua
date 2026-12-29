@@ -11,6 +11,7 @@ import { PathMission, loadPathRows } from "@/components/mission/path-mission";
 import { ContentItem } from "@/components/reading/content-item";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
+import { readPicks } from "@/lib/domain/content-pick";
 import { formatLongDate } from "@/lib/domain/dates";
 import { wantedLevels } from "@/lib/domain/levels";
 import { balanceTopics } from "@/lib/domain/topic-mix";
@@ -31,7 +32,7 @@ const FURTHER_CONTENTS = 3;
 /** Contents read to choose them from. */
 const FURTHER_POOL = 30;
 
-export default async function MissionPage() {
+export default async function MissionPage({ searchParams }: { searchParams: Promise<{ contenu?: string | string[] }> }) {
   await connection();
   const repo = await getRepository();
   const preferences = await requirePreferences();
@@ -57,19 +58,23 @@ export default async function MissionPage() {
     // A rest day has no mission to prepare (the server would answer "rest-day" anyway).
     const restDay = goalsForDate(preferences.goals, today).length === 0;
     const blocked = restDay || pathOnly || (guestTrial && !guestTrial.canStartToday);
+    // `contenu`: the contents picked in the reading list (« Travailler sur ce contenu »).
+    const picks = readPicks((await searchParams).contenu);
     // The contents to choose from; when they cannot be read, the mission is prepared without asking.
     const proposals = blocked
       ? []
-      : await repo.listContentChoices().catch((error: unknown) => {
+      : await repo.listContentChoices(picks).catch((error: unknown) => {
           console.warn("mission: no content choices:", error);
           return [];
         });
+    const lastPick = picks.at(-1);
+    const pickMissing = lastPick !== undefined && !proposals.some((p) => p.options.some((o) => o.id === lastPick));
     return (
       <>
         <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour" />
         {trialBanner}
         {pathBlock}
-        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing proposals={proposals} />}
+        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing proposals={proposals} pickMissing={pickMissing} />}
       </>
     );
   }

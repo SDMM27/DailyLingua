@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchPreferences } from "@/lib/data/supabase-repository";
 import type { ContentLicensePolicy } from "@/lib/schemas/content";
@@ -26,7 +27,10 @@ export function createSupabaseMissionStore(
   return {
     getPreferences: (userId) => fetchPreferences(client, userId),
 
-    async listCandidates(language, { contentTypes, topics, declaredSourceIds, limit }) {
+    async listCandidates(language, { contentTypes, topics, ids, declaredSourceIds, limit }) {
+      // Ids can come from the page's address: anything but a uuid would make the query fail.
+      const wantedIds = ids?.filter((id) => z.uuid().safeParse(id).success);
+      if (wantedIds?.length === 0) return [];
       // Every filter but the access one, shared by the two queries below.
       const base = () => {
         let query = client
@@ -43,6 +47,7 @@ export function createSupabaseMissionStore(
         if (options.policy === "commercial") query = query.eq("sources.commercial_use", true);
         if (contentTypes && contentTypes.length > 0) query = query.in("content_type", contentTypes);
         if (topics && topics.length > 0) query = query.overlaps("topics", topics);
+        if (wantedIds) query = query.in("id", wantedIds);
         return query.order("published_at", { ascending: false, nullsFirst: false }).limit(limit);
       };
       // Readable = free sources, plus the paid ones the user declared. Two queries rather than an

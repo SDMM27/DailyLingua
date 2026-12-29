@@ -98,6 +98,36 @@ describe("MissionPreparing", () => {
       expect((screen.getByRole("radio", { name: /La pausa caffè/ }) as HTMLInputElement).checked).toBe(true);
     });
 
+    it("says which content comes from the reading list", () => {
+      render(<MissionPreparing proposals={[{ ...proposals[0], picked: true }]} />);
+      expect(screen.getByText("Ton choix")).toBeTruthy();
+      expect(screen.queryByText("Recommandé")).toBeNull();
+    });
+
+    it("says when the content picked in the reading list cannot be used", () => {
+      render(<MissionPreparing proposals={proposals} pickMissing />);
+      expect(screen.getByRole("status").textContent).toContain("Ce contenu ne peut pas servir aujourd’hui");
+    });
+
+    it("links to the reading list of the language, keeping the choices of the others", async () => {
+      const user = userEvent.setup();
+      const es = { language: "es" as const, options: proposals[0].options.map((o) => ({ ...o, id: `es-${o.id}`, title: `ES ${o.title}` })) };
+      render(<MissionPreparing proposals={[proposals[0], es]} />);
+      await user.click(screen.getByRole("radio", { name: /ES Buongiorno/ }));
+      const links = screen.getAllByRole("link", { name: "Voir d’autres contenus" });
+      expect(links.map((l) => l.getAttribute("href"))).toEqual(["/lire?langue=it&contenu=es-c2", "/lire?langue=es&contenu=c1"]);
+    });
+
+    it("offers to choose again when the picked content is no longer available", async () => {
+      const user = userEvent.setup();
+      prepare.mockResolvedValue({ ok: true, data: { status: "choice-unavailable" } });
+      render(<MissionPreparing proposals={proposals} />);
+      await user.click(screen.getByRole("button", { name: /Préparer ma mission/ }));
+      expect(await screen.findByText("Un contenu choisi n’est plus disponible.")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Choisir un autre contenu" })).toBeTruthy();
+      expect(prepare).toHaveBeenCalledOnce();
+    });
+
     it("prepares the mission on the picked content", async () => {
       const user = userEvent.setup();
       prepare.mockResolvedValue({ ok: true, data: { status: "ready" } });

@@ -43,8 +43,12 @@ export async function prepareMission(
 }
 
 /** The contents `userId` can choose from for the mission of `date`. Same rule as `prepareMission`. */
-export async function proposeMissionContents(userId: string, date: DateKey): Promise<ContentProposal[]> {
-  return createContentProposer(createSupabaseAdminClient(), { log: console.warn })(userId, date);
+export async function proposeMissionContents(
+  userId: string,
+  date: DateKey,
+  pickedIds?: readonly string[],
+): Promise<ContentProposal[]> {
+  return createContentProposer(createSupabaseAdminClient(), { log: console.warn })(userId, date, pickedIds);
 }
 
 /**

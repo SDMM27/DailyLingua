@@ -8,6 +8,10 @@ import type { DifficultyMode, Topic } from "@/lib/schemas/preferences";
 
 const MS_PER_DAY = 86_400_000;
 const MAX_AGE_DAYS = 14;
+/** Nothing records what was shown: past this age, a content has probably been proposed already. */
+const NEW_FOR_DAYS = 2;
+/** Points off a new content of the learner's domains, at most one level away from the level aimed at. */
+const NEW_CONTENT_BONUS = 5;
 /** Points off a source made for learners (explained in French or English, or for children), at A1–A2. */
 const LEARNER_SOURCE_BONUS = 3;
 /** Points for a content outside the learner's domains, or about politics they did not choose. */
@@ -52,6 +56,7 @@ function isLearnerSource({ instructionLanguage, audience }: SourceTraits): boole
  * Orders candidates best first. Pure and deterministic, so the same inputs always give the same
  * request. Score (lower is better): level fit weighs most, then type preference, then whether the
  * content fits in the time, then freshness (capped, so an old but well-fitting content still wins).
+ * New contents of the learner's domains get a bonus, so that the same one is not recommended day after day.
  * The learner's domains count for almost one CEFR level, so that daily news outside them does not win
  * on freshness alone; the domain put forward today gets a bonus.
  * At A1–A2 two more terms, both under one CEFR level (10 points) so the level keeps priority: up to
@@ -74,6 +79,19 @@ export function rankCandidates(candidates: CandidateContent[], options: RankOpti
     return Math.min(MAX_AGE_DAYS, Math.max(0, (options.now.getTime() - published) / MS_PER_DAY));
   }
 
+  function levelDistance(candidate: CandidateContent): number {
+    return Math.abs(CEFR_LEVELS.indexOf(candidate.difficulty) - wanted);
+  }
+
+  function freshness(candidate: CandidateContent): number {
+    const age = ageDays(candidate);
+    const interests = options.interests ?? [];
+    const ofInterest =
+      interests.length === 0 ||
+      (candidate.topics.some((t) => interests.includes(t)) && !isUnwantedPolitics(candidate.topics, interests));
+    return age - (age <= NEW_FOR_DAYS && ofInterest && levelDistance(candidate) <= 1 ? NEW_CONTENT_BONUS : 0);
+  }
+
   /** Vocabulary terms of the score (A1–A2 only). */
   function learnerFit(candidate: CandidateContent): number {
     if (!options.frequency || !target) return 0;
@@ -94,10 +112,10 @@ export function rankCandidates(candidates: CandidateContent[], options: RankOpti
     return (
       interestFit(candidate) +
       learnerFit(candidate) +
-      10 * Math.abs(CEFR_LEVELS.indexOf(candidate.difficulty) - wanted) +
+      10 * levelDistance(candidate) +
       (types.has(candidate.type) ? 0 : 6) +
       (candidate.durationMinutes > options.minutes * 0.6 ? 4 : 0) +
-      ageDays(candidate)
+      freshness(candidate)
     );
   }
 
@@ -119,11 +137,13 @@ export type ContentOption = Pick<CandidateContent, "id" | "type" | "title" | "so
 /**
  * Picks `size` contents among ranked candidates (best first) so that the choice is a real one: the
  * best stays first (it is the recommended one), then each next pick prefers a main domain or a type not
- * yet offered, then a source not yet offered, and keeps the ranking order otherwise. Pure and deterministic.
+ * yet offered, then a source not yet offered, and keeps the ranking order otherwise. `reserved` (the best
+ * content of the day's domain) is always among the picks, even when it is not in `ranked`. Pure and deterministic.
  */
-export function diversePicks(ranked: readonly CandidateContent[], size = 3): CandidateContent[] {
-  const picks: CandidateContent[] = [];
-  const rest = [...ranked];
+export function diversePicks(ranked: readonly CandidateContent[], size = 3, reserved?: CandidateContent): CandidateContent[] {
+  const picks = ranked.slice(0, 1);
+  if (reserved && picks.length < size && picks[0]?.id !== reserved.id) picks.push(reserved);
+  const rest = ranked.filter((c) => !picks.some((p) => p.id === c.id));
   while (picks.length < size && rest.length > 0) {
     const types = new Set(picks.map((c) => c.type));
     const sources = new Set(picks.map((c) => c.sourceName));

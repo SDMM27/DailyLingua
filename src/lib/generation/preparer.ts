@@ -49,9 +49,9 @@ export function createMissionPreparer(
 export function createContentProposer(
   client: SupabaseClient<Database>,
   options: Pick<MissionPreparerOptions, "log"> = {},
-): (userId: string, date: DateKey) => Promise<ContentProposal[]> {
+): (userId: string, date: DateKey, pickedIds?: readonly string[]) => Promise<ContentProposal[]> {
   const store = createSupabaseMissionStore(client, { policy: readContentLicensePolicy() });
-  return (userId, date) => proposeContents({ userId, date, store, log: options.log });
+  return (userId, date, pickedIds) => proposeContents({ userId, date, store, log: options.log, pickedIds });
 }
 
 /**
