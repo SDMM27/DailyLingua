@@ -25,7 +25,9 @@ const WORD = /[\p{Script=Cyrillic}\u0301áéíóýÁÉÍÓÝ'’ʼ]+(?:-[\p{Scri
 
 /** The text in NFC, its stressed Latin look-alikes turned into a Cyrillic letter and a stress mark. */
 function toCyrillicStress(text: string): string {
-  return text.normalize("NFC").replace(WORD, (word) =>
+  // A mark misplaced after г or к would become the Macedonian letters ѓ and ќ in NFC.
+  const composed = text.normalize("NFC").replace(/[ѓќЃЌ]/g, (letter) => letter.normalize("NFD"));
+  return composed.replace(WORD, (word) =>
     /\p{Script=Cyrillic}/u.test(word)
       ? word.replace(/[áéíóýÁÉÍÓÝ]/g, (letter) => LATIN_STRESSED[letter] + STRESS_MARK)
       : word,

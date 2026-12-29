@@ -27,7 +27,10 @@ describe("checkStress", () => {
   it("removes the marks when the dictionary cannot be read", async () => {
     const logs: string[] = [];
     const lookUp = () => Promise.reject(new Error("illisible"));
-    expect(await checkStress("ru", ["мо́гильник"], { lookUp, log: (m) => logs.push(m) })).toEqual(["могильник"]);
+    expect(await checkStress("ru", ["мо́гильник", "вручáть"], { lookUp, log: (m) => logs.push(m) })).toEqual([
+      "могильник",
+      "вручать",
+    ]);
     expect(logs).toEqual(["generation: no stress dictionary for ru: illisible"]);
   });
 });

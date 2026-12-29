@@ -41,6 +41,10 @@ describe("correctStress", () => {
     expect(correctStress("Могильник", dictionary)).toBe("Моги́льник");
   });
 
+  it("moves a mark written after a consonant", () => {
+    expect(correctStress(`мог${STRESS_MARK}ильник`, dictionary)).toBe("моги́льник");
+  });
+
   it("removes the mark of an unknown or ambiguous word", () => {
     expect(correctStress("за́мок", dictionary)).toBe("замок");
     expect(correctStress("неве́домый", dictionary)).toBe("неведомый");

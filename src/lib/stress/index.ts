@@ -1,6 +1,6 @@
 import { brotliDecompress } from "node:zlib";
 import { promisify } from "node:util";
-import { correctStress, stressKeys, stripStress, type StressPositions } from "@/lib/domain/stress";
+import { correctStress, stressKeys, type StressPositions } from "@/lib/domain/stress";
 import type { Language } from "@/lib/schemas/common";
 
 /**
@@ -57,6 +57,6 @@ export async function checkStress(
     return texts.map((text) => correctStress(text, positions));
   } catch (error) {
     log(`generation: no stress dictionary for ${language}: ${error instanceof Error ? error.message : String(error)}`);
-    return texts.map(stripStress);
+    return texts.map((text) => correctStress(text, new Map()));
   }
 }
