@@ -216,6 +216,21 @@ export default function PrivacyPage() {
           </a>
           . Elles n’utilisent aucune donnée personnelle.
         </p>
+        <p>
+          L’accent tonique des mots russes et ukrainiens est vérifié dans des dictionnaires tirés d’
+          <a href="https://en.openrussian.org" className="font-semibold text-ink underline" rel="noreferrer">
+            OpenRussian
+          </a>{" "}
+          et de{" "}
+          <a href="https://en.wiktionary.org" className="font-semibold text-ink underline" rel="noreferrer">
+            Wiktionary
+          </a>
+          , publiés eux aussi sous licence CC BY-SA 4.0 :{" "}
+          <a href="https://github.com/SDMM27/DailyLingua/tree/main/src/lib/stress/data" className="font-semibold text-ink underline" rel="noreferrer">
+            voir les dictionnaires
+          </a>
+          .
+        </p>
       </Section>
 
       <p className="px-1 pb-2 text-[13px] text-muted">
