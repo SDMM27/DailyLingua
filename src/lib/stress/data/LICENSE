@@ -1,0 +1,23 @@
+Stress dictionaries of Daily Lingua (src/lib/stress/data/<code>.json)
+=====================================================================
+
+Each JSON file holds the word forms of one language with the position of their stress, built by
+scripts/stress/build.mts (base64 of a Brotli-compressed text, one form per line).
+
+They are derived from the works below and are therefore distributed under the Creative Commons
+Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+
+This licence applies to the files in this folder only. It does not apply to the code of Daily
+Lingua. Changes made to the original data: only the stressed forms are kept, lowercased, without
+translations or grammar, and expressions are cut into words.
+
+Attributions
+------------
+
+- ru.json: OpenRussian.org and its contributors (https://en.openrussian.org), from
+  https://github.com/Badestrand/russian-dictionary, CC BY-SA 4.0. OpenRussian itself draws on
+  several sources, including Wiktionary.
+- ru.json and uk.json: Wiktionary, the free dictionary, and its contributors (https://en.wiktionary.org),
+  CC BY-SA 4.0, as extracted by Wiktextract (https://kaikki.org). Tatu Ylonen: Wiktextract:
+  Wiktionary as Machine-Readable Structured Data, Proceedings of LREC 2022, pp. 1317-1325.

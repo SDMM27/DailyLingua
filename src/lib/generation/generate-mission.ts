@@ -1,6 +1,7 @@
 import { addDays } from "@/lib/domain/dates";
 import { coverageTarget, frequentWords, lexicalCoverage, type FrequencyRanks } from "@/lib/domain/frequency";
 import { loadFrequencyRanks } from "@/lib/frequency";
+import { checkStress } from "@/lib/stress";
 import { wantedLevels } from "@/lib/domain/levels";
 import { goalsForDate } from "@/lib/domain/schedule";
 import { topicOfTheDay } from "@/lib/domain/topic-mix";
@@ -252,6 +253,16 @@ export function buildSessionRequest(
   };
 }
 
+/** The model's stress marks are never trusted: each expression gets the ones of the dictionary. */
+async function checkSessionsStress(sessions: ValidatedSession[], log: (message: string) => void): Promise<ValidatedSession[]> {
+  return Promise.all(
+    sessions.map(async (session) => {
+      const texts = await checkStress(session.language, session.expressions.map((e) => e.text), { log });
+      return { ...session, expressions: session.expressions.map((e, i) => ({ ...e, text: texts[i] })) };
+    }),
+  );
+}
+
 /** Asks the generator, falling back to the deterministic one when it fails or returns something unusable. */
 export async function generateWithFallback(
   request: GenerationRequest,
@@ -259,7 +270,8 @@ export async function generateWithFallback(
 ): Promise<{ result: GenerationResult; sessions: ValidatedSession[]; fallbackReason: string | null }> {
   try {
     const result = await generator.generate(request);
-    return { result, sessions: validateGeneratedMission(result, request), fallbackReason: null };
+    const sessions = await checkSessionsStress(validateGeneratedMission(result, request), log);
+    return { result, sessions, fallbackReason: null };
   } catch (error) {
     const { reason, message } = describeError(error);
     log(`generation: ${generator.name} failed (${reason}): ${message}`);
