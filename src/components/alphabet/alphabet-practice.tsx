@@ -308,7 +308,7 @@ export function Question({ exercise, language }: { exercise: AlphabetExercise; l
         <>
           <p className="text-[15px] text-ink-soft">Écoute, puis choisis le mot écrit.</p>
           <div className="mt-3 flex">
-            <ListenButton word text={stripStress(exercise.word)} language={language} />
+            <ListenButton text={stripStress(exercise.word)} language={language} />
           </div>
         </>
       );

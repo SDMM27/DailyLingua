@@ -34,7 +34,7 @@ function useHasLocalVoice(language: Language): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, () => false);
 }
 
-/** Whether a word of `language` can be heard: read by the server's voice, or by the device's own. */
+/** Whether `language` can be heard: read by the server's voice, or by the device's own. */
 export function useCanHear(language: Language): boolean {
   const remote = useWordAudio();
   const local = useHasLocalVoice(language);
@@ -43,6 +43,8 @@ export function useCanHear(language: Language): boolean {
 
 /** How long the voice may take to start before the learner is told that nothing is being said. */
 const START_TIMEOUT_MS = 3000;
+/** How long the server's voice may take before the learner is told that it is coming. */
+const PREPARING_DELAY_MS = 1000;
 
 /** The last utterance handed to the synthesizer; kept here so that it is not garbage collected while spoken. */
 let lastSpoken: SpeechSynthesisUtterance | null = null;
@@ -87,13 +89,12 @@ export function useSpeakWord(): (text: string, language: Language) => void {
 }
 
 /**
- * Reads `text` aloud; renders nothing without a voice. By default only the device's own voice is
- * used, so nothing leaves it. `word`: a word or expression of the course or of the vocabulary, read
- * by the server's voice when there is one (the voice of the iPhone can stay silent).
+ * Reads a word or a corrected text aloud, with the server's voice when there is one (the voice of the
+ * iPhone can stay silent), else the device's own; renders nothing without a voice. With the server's
+ * voice, `text` is sent to Azure Speech: the privacy page lists what is.
  */
-export function ListenButton({ text, language, word = false }: { text: string; language: Language; word?: boolean }) {
-  const wordAudio = useWordAudio();
-  const remote = word && wordAudio;
+export function ListenButton({ text, language }: { text: string; language: Language }) {
+  const remote = useWordAudio();
   const local = useHasLocalVoice(language);
   const available = remote || local;
   const stopWord = useRef<(() => void) | null>(null);
@@ -101,11 +102,20 @@ export function ListenButton({ text, language, word = false }: { text: string; l
   const [failed, setFailed] = useState(false);
   // Said even if the device then speaks: its voice may be silent without telling (iPhone).
   const [remoteFailed, setRemoteFailed] = useState(false);
+  // A long text takes seconds to come: the silence must not pass for a failure.
+  const [preparing, setPreparing] = useState(false);
+  const preparingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const current = useRef<SpeechSynthesisUtterance | null>(null);
   const startTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const endPreparing = useCallback(() => {
+    clearTimeout(preparingTimer.current);
+    setPreparing(false);
+  }, []);
+
   const stop = useCallback(() => {
     clearTimeout(startTimer.current);
+    endPreparing();
     stopWord.current?.();
     stopWord.current = null;
     // Nothing of this button to stop: another one may be speaking.
@@ -114,7 +124,7 @@ export function ListenButton({ text, language, word = false }: { text: string; l
     setPlaying(false);
     setFailed(false);
     setRemoteFailed(false);
-  }, []);
+  }, [endPreparing]);
 
   // A different text, or leaving the screen, must not leave a voice talking.
   useEffect(() => stop, [text, stop]);
@@ -133,12 +143,16 @@ export function ListenButton({ text, language, word = false }: { text: string; l
     setFailed(false);
     setRemoteFailed(false);
     setPlaying(true);
+    preparingTimer.current = setTimeout(() => setPreparing(true), PREPARING_DELAY_MS);
     stopWord.current = playWord(text, language, {
+      onStart: endPreparing,
       onEnd: () => {
+        endPreparing();
         stopWord.current = null;
         setPlaying(false);
       },
       onError: () => {
+        endPreparing();
         stopWord.current = null;
         setPlaying(false);
         if (local) {
@@ -198,6 +212,11 @@ export function ListenButton({ text, language, word = false }: { text: string; l
       <button type="button" onClick={toggle} className={PILL_BUTTON_CLASS}>
         {playing ? "Arrêter" : "Écouter"}
       </button>
+      {preparing && (
+        <span role="status" className="mt-2 max-w-48 text-center text-sm text-ink-soft">
+          Préparation de la lecture…
+        </span>
+      )}
       {remoteFailed && !failed && (
         <span role="status" className="mt-2 max-w-48 text-center text-sm text-ink-soft">
           Voix en ligne indisponible : essai avec celle de l’appareil.

@@ -29,12 +29,19 @@ describe("handleWordAudioRequest", () => {
     expect(synthesize).toHaveBeenCalledWith("дом", "ru", config);
   });
 
+  it("reads a whole corrected text", async () => {
+    const text = "д".repeat(3500);
+    const { response, synthesize } = await call({ language: "ru", text });
+    expect(response.status).toBe(200);
+    expect(synthesize).toHaveBeenCalledWith(text, "ru", config);
+  });
+
   it.each([
     ["the demo", { language: "ru", text: "дом" }, { isDemo: true }, 403],
     ["a missing key", { language: "ru", text: "дом" }, { config: null }, 503],
     ["an unknown language", { language: "xx", text: "дом" }, {}, 400],
     ["an empty text", { language: "ru", text: " " }, {}, 400],
-    ["a long text", { language: "ru", text: "д".repeat(121) }, {}, 400],
+    ["a text longer than a native version", { language: "ru", text: "д".repeat(3501) }, {}, 400],
   ])("refuses %s without calling Azure", async (_, body, overrides, status) => {
     const { response, synthesize } = await call(body, overrides);
     expect(response.status).toBe(status);

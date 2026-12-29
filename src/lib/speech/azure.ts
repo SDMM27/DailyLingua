@@ -1,9 +1,10 @@
 /**
- * Words read aloud by the native neural voices of Azure Speech. Only the text of the word leaves the
- * server: nothing about the learner is sent. Server only: the key never reaches the browser.
+ * Words and corrected texts read aloud by the native neural voices of Azure Speech. Only the text and its
+ * language leave the server: neither the learner's name nor their account is sent. Server only: the key never reaches the browser.
  */
 import { languageInfo } from "@/lib/domain/languages";
 import type { Language } from "@/lib/schemas/common";
+import { readingTimeoutMs } from "@/lib/schemas/speech";
 
 export interface AzureSpeechConfig {
   key: string;
@@ -38,7 +39,7 @@ export async function synthesizeWord(
       "User-Agent": "dailylingua-audio",
     },
     body: `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${voice}">${escapeXml(text)}</voice></speak>`,
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(readingTimeoutMs(text)),
   });
   if (!response.ok) throw new Error(`Azure Speech: ${response.status}`);
   const audio = await response.arrayBuffer();

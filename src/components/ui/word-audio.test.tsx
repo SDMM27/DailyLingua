@@ -35,10 +35,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const show = (text: string, word = true) =>
+const show = (text: string) =>
   render(
     <WordAudioProvider enabled>
-      <ListenButton word={word} text={text} language="ru" />
+      <ListenButton text={text} language="ru" />
     </WordAudioProvider>,
   );
 const tap = (name = "Écouter") => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
@@ -105,8 +105,8 @@ describe("ListenButton with the server's voice", () => {
   it("cuts a word when another button takes over", async () => {
     render(
       <WordAudioProvider enabled>
-        <ListenButton word text="раз" language="ru" />
-        <ListenButton word text="два" language="ru" />
+        <ListenButton text="раз" language="ru" />
+        <ListenButton text="два" language="ru" />
       </WordAudioProvider>,
     );
     const [first, second] = screen.getAllByRole("button");
@@ -133,8 +133,23 @@ describe("ListenButton with the server's voice", () => {
     expect(audio.pause).toHaveBeenCalledTimes(1);
   });
 
-  it("never sends a text that is not a word", () => {
-    show("Мой личный текст", false);
-    expect(screen.queryByRole("button")).toBeNull(); // no voice on this device
+  it("says that a long text is being prepared, until it starts", async () => {
+    vi.useFakeTimers();
+    try {
+      let answer: (response: Response) => void = () => {};
+      fetchMock.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+      show("Длинный исправленный текст.");
+      await tap();
+      expect(screen.queryByRole("status")).toBeNull();
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(screen.getByRole("status").textContent).toMatch(/Préparation/);
+      vi.useRealTimers();
+      await act(async () => answer(new Response("mp3", { headers: { "Content-Type": "audio/mpeg" } })));
+      await vi.waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+      expect(played.at(-1)).toMatch(/^blob:/);
+      expect(screen.getByRole("button", { name: "Arrêter" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
