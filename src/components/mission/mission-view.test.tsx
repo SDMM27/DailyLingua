@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildMockMission } from "@/lib/data/mock/mission";
 import { EMPTY_MISSION_PROGRESS } from "@/lib/schemas/mission";
 import type { WritingFeedback } from "@/lib/schemas/writing-feedback";
+import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
+import { AppUpdateBanner } from "@/components/app-update/app-update-banner";
+import { createFakeStorage } from "@/test/fake-storage";
 import { MissionView } from "./mission-view";
 
 const actions = vi.hoisted(() => ({
@@ -19,9 +22,13 @@ vi.mock("@/app/actions/mission", () => actions);
 const vocabularyActions = vi.hoisted(() => ({ reviewWord: vi.fn() }));
 vi.mock("@/app/actions/vocabulary", () => vocabularyActions);
 
+beforeEach(() => vi.stubGlobal("localStorage", createFakeStorage()));
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 const FEEDBACK: WritingFeedback = {
@@ -214,6 +221,78 @@ describe("MissionView", () => {
       await user.type(screen.getAllByLabelText("Ton texte")[0], "abc");
       expect(await screen.findByText("Non enregistré")).toBeTruthy();
       expect((await screen.findByRole("alert")).textContent).toMatch(/Hors ligne/);
+    });
+
+    it("offers to reload after a deployment, and puts the unsaved text back on the next visit", async () => {
+      actions.saveProduction.mockRejectedValue(new UnrecognizedActionError("Failed to find Server Action"));
+      const user = userEvent.setup();
+      mount();
+      render(<AppUpdateBanner />);
+      await user.type(screen.getAllByLabelText("Ton texte")[0], "Шум мешает");
+      expect(await screen.findByText("Non enregistré")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
+
+      cleanup();
+      actions.saveProduction.mockResolvedValue({ ok: true, data: undefined });
+      mount();
+      expect((screen.getAllByLabelText("Ton texte")[0] as HTMLTextAreaElement).value).toBe("Шум мешает");
+      expect(await screen.findByText("Enregistré")).toBeTruthy();
+      expect(actions.saveProduction).toHaveBeenLastCalledWith({ sessionId: "ru-session", body: "Шум мешает" });
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("saves again when the text goes back to the saved one during a save", async () => {
+      let finish: (result: { ok: true; data: undefined }) => void = () => {};
+      actions.saveProduction.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      actions.saveProduction.mockResolvedValue({ ok: true, data: undefined });
+      mount();
+      const textarea = screen.getAllByLabelText("Ton texte")[0];
+      fireEvent.change(textarea, { target: { value: "Шум" } });
+      expect(await screen.findByText("Enregistrement…", {}, { timeout: 2_000 })).toBeTruthy();
+      fireEvent.change(textarea, { target: { value: "" } });
+      await act(async () => finish({ ok: true, data: undefined }));
+      await waitFor(() => expect(actions.saveProduction).toHaveBeenCalledTimes(2), { timeout: 2_000 });
+      expect(actions.saveProduction).toHaveBeenLastCalledWith({ sessionId: "ru-session", body: "" });
+    });
+
+    it.each([100, 2_000])("ends on « Enregistré » when two saves overlap (second one takes %i ms more)", async (delay) => {
+      vi.useFakeTimers();
+      const finish: ((result: { ok: true; data: undefined }) => void)[] = [];
+      actions.saveProduction.mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
+      mount();
+      const textarea = screen.getAllByLabelText("Ton texte")[0];
+      for (const value of ["A", "AB"]) {
+        fireEvent.change(textarea, { target: { value } });
+        await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      }
+      await act(async () => finish[0]({ ok: true, data: undefined }));
+      expect(screen.getByText("Enregistrement…")).toBeTruthy();
+      await act(async () => vi.advanceTimersByTimeAsync(delay));
+      await act(async () => finish[1]({ ok: true, data: undefined }));
+      expect(screen.getByText("Enregistré")).toBeTruthy();
+      expect(actions.saveProduction.mock.calls.map(([input]) => input.body)).toEqual(["A", "AB"]);
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("unticks a step whose request failed", async () => {
+      vi.spyOn(console, "error").mockImplementationOnce(() => {});
+      actions.setActivityDone.mockRejectedValue(new TypeError("Load failed"));
+      const user = userEvent.setup();
+      mount();
+      await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
+      expect((await screen.findByRole("alert")).textContent).toMatch(/le serveur ne répond pas/);
+      expect(screen.getByRole("checkbox", { name: /Lire l'article/ }).getAttribute("aria-checked")).toBe("false");
+    });
+
+    it("stops waiting for a save that never answers", async () => {
+      vi.useFakeTimers();
+      actions.saveProduction.mockReturnValue(new Promise(() => {}));
+      mount();
+      fireEvent.change(screen.getAllByLabelText("Ton texte")[0], { target: { value: "Шум" } });
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      expect(screen.getByText("Enregistrement…")).toBeTruthy();
+      await act(async () => vi.advanceTimersByTimeAsync(15_000));
+      expect(screen.getByText("Non enregistré")).toBeTruthy();
     });
   });
 
