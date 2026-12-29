@@ -118,7 +118,10 @@ export function ProductionTask({
       if (ok) {
         lastSaved.current = text;
         // Typed on meanwhile: the copy holds the newer text, keep it until that one is saved.
-        if (backupId && latest.current.text === text) clearDraftBackup(backupId);
+        if (backupId) {
+          if (latest.current.text === text) clearDraftBackup(backupId);
+          else backUpDraft(backupId, latest.current.text, text);
+        }
         if (latest.current.text !== requested.current) setResave((n) => n + 1);
       }
       // Not the text on screen any more: its own save tells the status.
