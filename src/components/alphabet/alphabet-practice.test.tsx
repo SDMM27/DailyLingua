@@ -11,7 +11,7 @@ vi.mock("@/app/actions/alphabet", () => actions);
 // Whether the device has a voice is a browser matter: the test decides.
 const voice = vi.hoisted(() => ({ available: false }));
 vi.mock("@/components/ui/listen-button", () => ({
-  useHasLocalVoice: () => voice.available,
+  useCanHear: () => voice.available,
   ListenButton: ({ text }: { text: string }) => <button type="button">Écouter {text}</button>,
 }));
 

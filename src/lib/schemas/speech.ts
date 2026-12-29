@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CefrLevel } from "./common";
+import { languageSchema, type CefrLevel } from "./common";
 
 /** Limits of recorded speaking: length by level, upload size and transcriptions per day. */
 export const SPEECH_LIMITS = {
@@ -27,5 +27,8 @@ export function acceptedSpeechMime(type: string): (typeof SPEECH_MIME_TYPES)[num
   const base = type.split(";")[0].trim().toLowerCase();
   return SPEECH_MIME_TYPES.find((t) => t === base) ?? null;
 }
+
+/** A word or expression to read aloud (`/api/word-audio`), as long as a vocabulary entry can be. */
+export const wordAudioSchema = z.object({ language: languageSchema, text: z.string().trim().min(1).max(120) });
 
 export const speechConsentInputSchema = z.boolean();

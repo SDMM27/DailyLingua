@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Literata } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { TabBar } from "@/components/layout/tab-bar";
+import { WordAudioProvider } from "@/components/ui/word-audio";
+import { readAzureSpeech } from "@/lib/speech/azure";
+import { getSupabaseEnv } from "@/lib/supabase/env";
 import { TopBar } from "@/components/layout/top-bar";
 import "./globals.css";
 
@@ -53,7 +56,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Bottom padding keeps content clear of the fixed tab bar + home indicator. A page marked
             data-wide (the home's two columns on desktop) widens the column. */}
         <main className="mx-auto w-full max-w-3xl px-4 has-[[data-wide]]:max-w-6xl xl:has-[[data-wide]]:max-w-[80rem] 2xl:has-[[data-wide]]:max-w-[85rem] pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 md:pt-10 md:pb-16">
-          {children}
+          {/* The demo never calls the speech service: its route refuses. */}
+          <WordAudioProvider enabled={getSupabaseEnv() !== null && readAzureSpeech() !== null}>{children}</WordAudioProvider>
         </main>
         <TabBar />
         {/* The script is served by Vercel only: elsewhere (local build, CI) it is a 404 in the console. */}
