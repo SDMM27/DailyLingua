@@ -21,5 +21,7 @@ export function hidesNavigation(pathname: string): boolean {
 }
 
 export function isActive(pathname: string, href: string): boolean {
+  // The custom lessons are reached from the contents.
+  if (href === "/lire" && (isActive(pathname, "/lecon") || isActive(pathname, "/passions"))) return true;
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }

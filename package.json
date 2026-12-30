@@ -38,6 +38,8 @@
     "e2e:install": "playwright install webkit",
     "audio:pinyin": "tsx --env-file-if-exists=.env.local scripts/azure-audio.mts pinyin",
     "audio:units": "tsx --env-file-if-exists=.env.local scripts/azure-audio.mts units",
+    "lesson:trial": "tsx --env-file-if-exists=.env.local scripts/lesson-trial.mts",
+    "ideas:trial": "tsx --env-file-if-exists=.env.local scripts/lesson-ideas-trial.mts",
     "units:generate": "tsx --env-file-if-exists=.env.local scripts/unit-generate.mts"
   },
   "dependencies": {

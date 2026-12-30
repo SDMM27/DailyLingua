@@ -147,3 +147,25 @@
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
 }
+
+/* « Leçon sur mesure »: the landscape that draws itself while the lesson is written. */
+.lesson-drawing :is(path, circle) {
+  stroke-dasharray: 600;
+  animation: lesson-draw 7s ease-in-out infinite alternate;
+}
+
+@keyframes lesson-draw {
+  from {
+    stroke-dashoffset: 600;
+  }
+  60%,
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-drawing :is(path, circle) {
+    animation: none;
+  }
+}

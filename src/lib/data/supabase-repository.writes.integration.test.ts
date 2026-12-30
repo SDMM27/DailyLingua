@@ -7,6 +7,9 @@ import { addDays, toDateKey } from "@/lib/domain/dates";
 import { createSessionReplacer } from "@/lib/generation/preparer";
 import { createTemplateGenerator } from "@/lib/generation/template-generator";
 import { createSupabaseVocabularyTranslationStore } from "@/lib/generation/vocabulary-translation";
+import type { LessonIdeasRequest } from "@/lib/generation/lesson-ideas";
+import type { CreateCustomLessonResult } from "@/lib/schemas/custom-lesson";
+import type { LessonIdeasResult } from "@/lib/schemas/passion";
 import type { PlacementRecord } from "@/lib/schemas/placement";
 import type { Preferences } from "@/lib/schemas/preferences";
 import type { Database, Json } from "@/lib/supabase/database.types";
@@ -104,6 +107,47 @@ describe.skipIf(!stackIsUp)("Supabase repository writes (local database, throw-a
     expect(await repo.getPreferences()).toBeNull();
     await repo.savePreferences(PREFERENCES);
     expect(await repo.getPreferences()).toEqual(PREFERENCES);
+  });
+
+  it("keeps the passions and pays once for the same ideas and the same lesson", async () => {
+    const suggest = vi.fn(async (input: LessonIdeasRequest): Promise<LessonIdeasResult> => {
+      const ideas = [{ title: "Elba", subject: "Napoléon à Elbe", passion: input.passions[0], surprise: false }];
+      const { error } = await admin.from("lesson_ideas").upsert({ user_id: userId, language: input.language, passions: input.passions, ideas });
+      if (error) throw error;
+      return { status: "ready", ideas };
+    });
+    const start = vi.fn(async (): Promise<CreateCustomLessonResult> => {
+      const { data, error } = await admin
+        .from("custom_lessons")
+        .insert({ user_id: userId, language: "it", level: "B1", subject: "Napoléon à Elbe", status: "ready", lesson: { title: "Elba" } })
+        .select("id")
+        .single();
+      if (error) throw error;
+      return { status: "started", id: data.id };
+    });
+    const learner = createSupabaseRepository(userClient, userId, { suggestLessonIdeas: suggest, startCustomLesson: start });
+
+    const napoleon = await learner.addPassion("Napoléon");
+    await expect(learner.addPassion("napoléon")).rejects.toThrow(UserFacingError);
+    await learner.requestLessonIdeas({ language: "it", more: false });
+    await learner.requestLessonIdeas({ language: "it", more: false });
+    expect(suggest).toHaveBeenCalledTimes(1);
+    await learner.requestLessonIdeas({ language: "it", more: true });
+    expect(suggest).toHaveBeenCalledTimes(2);
+
+    const first = await learner.createCustomLesson({ language: "it", subject: "Napoléon à Elbe" });
+    expect(await learner.createCustomLesson({ language: "it", subject: "Napoléon à Elbe" })).toEqual(first);
+    expect(start).toHaveBeenCalledTimes(1);
+    if (first.status !== "started") throw new Error("not started");
+    await learner.saveLessonFeedback({ id: first.id, feedback: "not_for_me" });
+    await learner.requestLessonIdeas({ language: "it", more: true });
+    expect(suggest.mock.lastCall?.[0].past).toEqual([{ subject: "Napoléon à Elbe", feedback: "not_for_me" }]);
+
+    await learner.updatePassion({ id: napoleon.id, label: "Napoléon à Elbe" });
+    expect(await learner.getLessonIdeas("it")).toBeNull();
+    expect((await admin.from("lesson_ideas").select("language").eq("user_id", userId)).data).toEqual([]);
+    await learner.removePassion(napoleon.id);
+    expect(await learner.listPassions()).toEqual([]);
   });
 
   it("round-trips the purpose of each language", async () => {
