@@ -25,6 +25,8 @@ export interface WeekStep {
   /** Position of today's act in `acts`: the number of days already done this week. */
   position: number;
   act: WeekAct;
+  /** Every act of the week was done before today. */
+  complete: boolean;
 }
 
 /**
@@ -40,7 +42,7 @@ export function weekStep(days: readonly number[], studyDates: readonly DateKey[]
     if (days.includes(isoWeekday(date)) && (!studied || studied.has(date))) done++;
   }
   const position = Math.min(done, acts.length - 1);
-  return { acts, position, act: acts[position] };
+  return { acts, position, act: acts[position], complete: done >= acts.length };
 }
 
 /** Types of content that lead an act. When the learner has none of them, a video leads. */
@@ -54,27 +56,37 @@ export const ACT_TYPES: Record<WeekAct, readonly ContentType[]> = {
   recall: ["video"],
 };
 
-/** What an act is called and asks for. `ownLesson`: a lesson on a chosen subject can be written at this level. */
-export function describeAct(act: WeekAct, level: CefrLevel, ownLesson: boolean): { title: string; text: string } {
+/**
+ * What an act is called and asks for. `ownLesson`: a lesson on a chosen subject can be written at this level.
+ * `contentTypes`: the types the learner accepts; an act never announces one they left out.
+ */
+export function describeAct(
+  act: WeekAct,
+  level: CefrLevel,
+  { ownLesson, contentTypes }: { ownLesson: boolean; contentTypes: readonly ContentType[] },
+): { title: string; text: string } {
   const advanced = CEFR_LEVELS.indexOf(level) >= CEFR_LEVELS.indexOf("B2");
+  const accepts = (types: readonly ContentType[]) => types.some((type) => contentTypes.includes(type));
+  const again = accepts(["video"])
+    ? { title: "Regarder encore", text: "Une autre vidéo du même sujet : les mots reviennent." }
+    : { title: "Lire ou écouter", text: "Un contenu du sujet de la semaine, à ton niveau." };
   switch (act) {
     case "watch":
-      return { title: "Regarder", text: WATCH_GOALS[level].goal };
+      return accepts(["video"]) ? { title: "Regarder", text: WATCH_GOALS[level].goal } : again;
     case "listen":
-      return { title: "Écouter", text: "Sans image : repère qui parle, et de quoi." };
+      return accepts(ACT_TYPES.listen) ? { title: "Écouter", text: "Sans image : repère qui parle, et de quoi." } : again;
     case "lesson":
-      return ownLesson
-        ? { title: "Ta leçon", text: "Une histoire vraie sur un sujet que tu aimes." }
-        : { title: "Lire", text: "Un texte du même sujet : retrouve les mots de la semaine." };
+      if (ownLesson) return { title: "Ta leçon", text: "Une histoire vraie sur un sujet que tu aimes." };
+      return accepts(ACT_TYPES.lesson) ? { title: "Lire", text: "Un texte du même sujet : retrouve les mots de la semaine." } : again;
     case "rewatch":
-      return { title: "Regarder encore", text: "Une autre vidéo du même sujet : les mots reviennent." };
+      return again;
     case "speak":
       return advanced
         ? { title: "Donner ton avis", text: "Prépare tes arguments, puis dis-les à voix haute." }
         : { title: "Parler", text: "Écris quelques phrases, puis dis-les à voix haute." };
     case "free":
-      return { title: "Ton choix", text: "Vidéo, podcast ou article : ce qui te fait plaisir." };
+      return { title: "Ton choix", text: "Prends ce qui te fait envie." };
     case "recall":
-      return { title: "Retour sur la semaine", text: "Tes mots et tes phrases, une dernière fois." };
+      return { title: "Retour sur la semaine", text: "Tes mots et tes phrases à revoir." };
   }
 }

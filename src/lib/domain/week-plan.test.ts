@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CEFR_LEVELS } from "@/lib/schemas/common";
+import { CEFR_LEVELS, CONTENT_TYPES } from "@/lib/schemas/common";
 import { WEEK_ACTS, describeAct, weekActs, weekStart, weekStep } from "./week-plan";
 
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
@@ -29,15 +29,28 @@ describe("weekStep", () => {
     expect(weekStep([1, 3, 5], ["2026-12-28", "2026-12-29", "2026-12-30"], "2026-12-30")).toMatchObject({ act: "lesson", position: 1 });
   });
 
+  it("tells a finished week", () => {
+    const week = ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"];
+    expect(weekStep([1, 2, 3, 4, 5], week, "2027-01-02").complete).toBe(true);
+    expect(weekStep([1, 2, 3, 4, 5], week.slice(1), "2027-01-02").complete).toBe(false);
+  });
+
   it("follows the calendar when the days worked are not known", () => {
     expect(weekStep([1, 3, 5], undefined, "2027-01-01").act).toBe("speak");
   });
 });
 
 describe("describeAct", () => {
+  const all = CONTENT_TYPES;
+
   it("has something for every level, and no own lesson where none can be written", () => {
-    for (const level of CEFR_LEVELS) for (const act of WEEK_ACTS) expect(describeAct(act, level, false).text).not.toBe("");
-    expect(describeAct("lesson", "A2", false).title).toBe("Lire");
-    expect(describeAct("lesson", "B1", true).title).toBe("Ta leçon");
+    for (const level of CEFR_LEVELS) for (const act of WEEK_ACTS) expect(describeAct(act, level, { ownLesson: false, contentTypes: all }).text).not.toBe("");
+    expect(describeAct("lesson", "A2", { ownLesson: false, contentTypes: all }).title).toBe("Lire");
+    expect(describeAct("lesson", "B1", { ownLesson: true, contentTypes: all }).title).toBe("Ta leçon");
+  });
+
+  it("never announces a type of content the learner left out", () => {
+    expect(describeAct("listen", "B1", { ownLesson: false, contentTypes: ["video"] }).title).toBe("Regarder encore");
+    expect(describeAct("watch", "B1", { ownLesson: false, contentTypes: ["article"] }).title).toBe("Lire ou écouter");
   });
 });

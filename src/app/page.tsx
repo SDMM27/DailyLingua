@@ -11,10 +11,11 @@ import { DemoNotice } from "@/components/ui/primitives";
 import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
 import { Cover } from "@/components/voyage/cover";
 import { QuietRow } from "@/components/voyage/quiet-row";
+import { WeekChip } from "@/components/voyage/week-chip";
 import { CafeScene, UnitScene } from "@/components/voyage/scenes";
 import { BookIcon, CardsIcon, CompassIcon, FlameIcon, PenIcon, PlayIcon, SlidersIcon } from "@/components/icons";
 import { appendPicks } from "@/lib/domain/content-pick";
-import { CONTENT_TYPE_LABELS, topicLabel } from "@/lib/domain/labels";
+import { CONTENT_TYPE_LABELS } from "@/lib/domain/labels";
 import { CUSTOM_LESSON_LEVELS } from "@/lib/schemas/custom-lesson";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import type { Language } from "@/lib/schemas/common";
@@ -34,8 +35,6 @@ import { readGrammarDraftPolicy, visibleGrammarPoints } from "@/lib/grammar/poli
 import { dueItems, dueToday } from "@/lib/domain/spaced-repetition";
 import { goalsForDate } from "@/lib/domain/schedule";
 import { computeStreak } from "@/lib/domain/stats";
-import { topicOfTheWeek } from "@/lib/domain/topic-mix";
-import { weekStep } from "@/lib/domain/week-plan";
 import { completedMinutes, missionMinutes } from "@/lib/domain/time-budget";
 
 /** Secondary actions shown under the main one, on the first screen; the others open on demand. */
@@ -130,7 +129,8 @@ export default async function DashboardPage() {
 
   const streak = computeStreak(studyDates, today, studyWeekdays);
 
-  const dueWords = dueToday(vocabulary, today, vocabularyLists).length;
+  const dueVocabulary = dueToday(vocabulary, today, vocabularyLists);
+  const dueWords = dueVocabulary.length;
   // Everything to do besides the main action, one line each: the reviews in the order of the primary
   // language's stage (learning-path.ts). Only the first ones show; the rest opens on demand.
   const moduleRows: Record<PathModule, Row[]> = {
@@ -183,23 +183,17 @@ export default async function DashboardPage() {
     ...(unassessed ? [{ key: "level", href: "/niveau", icon: SlidersIcon, title: "Évalue ton niveau", hint: "Un test court par langue" }] : []),
   ];
   const doneMinutes = mission ? completedMinutes(mission, new Set(progress?.completedActivityIds)) : 0;
-  const sceneLanguage = mainRow?.language ?? mission?.sessions[0]?.language ?? (goalsForDate(preferences.goals, today)[0] ?? preferences.goals[0]).language;
+  const pathLanguages = new Set(pathRows.map((row) => row.language));
+  const todays = goalsForDate(preferences.goals, today);
+  // The language of the main action: with no mission yet, the first one that gets a content.
+  const sceneLanguage =
+    mainRow?.language ?? mission?.sessions[0]?.language ?? (todays.find((g) => !pathLanguages.has(g.language)) ?? todays[0] ?? preferences.goals[0]).language;
 
-  // Where the main language of the day stands in its week (a language on the beginner path follows its units).
-  const weekGoal = mainRow || restDay ? undefined : preferences.goals.find((g) => g.language === sceneLanguage);
-  const week = weekGoal && weekStep(weekGoal.days, studyDates, today);
-  const weekTopic = weekGoal && topicOfTheWeek(weekGoal.topics, today);
-  const weekLink = week && (
-    <Link
-      href="/semaine"
-      className="absolute bottom-3 left-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-4 text-sm font-semibold sm:left-3"
-    >
-      <span>
-        Jour {week.position + 1} sur {week.acts.length}
-        {weekTopic && <span className="font-normal text-ink-soft"> · {topicLabel(weekTopic)}</span>}
-      </span>
-    </Link>
-  );
+  // A language on the beginner path follows its units: only the others have a week.
+  const weekChip = (language: Language) => {
+    const goal = preferences.goals.find((g) => g.language === language);
+    return goal && !pathLanguages.has(language) ? <WeekChip goal={goal} studyDates={studyDates} today={today} /> : null;
+  };
 
   const session = mission?.sessions[0];
   const missionDone = mission !== null && doneMinutes >= missionMinutes(mission);
@@ -209,7 +203,7 @@ export default async function DashboardPage() {
       {/* The first screen holds the day, whatever the height of the phone: the picture gives up its height.
           Taken off the height: the page's own paddings, with the tab bar. */}
       <div className="flex min-h-[calc(100dvh-7.25rem-env(safe-area-inset-bottom))] flex-col md:min-h-0">
-        <header className="flex min-h-11 items-center justify-between gap-4">
+        <header className="flex min-h-11 flex-wrap items-center justify-between gap-4">
           <p className="text-sm font-semibold text-ink-soft">
             <span lang={sceneLanguage} className={languageStyle(sceneLanguage).text}>
               {languageInfo(sceneLanguage).greetings[greetingPart]}
@@ -242,7 +236,7 @@ export default async function DashboardPage() {
           ) : mission && session ? (
             <Hero
               picture={<Cover topics={session.content.topics} />}
-              badge={weekLink}
+              badge={weekChip(session.language)}
               title={session.content.title}
               titleLang={session.language}
               text={`${CONTENT_TYPE_LABELS[session.content.type]} · ${session.content.source.name} · ${missionMinutes(mission)} min aujourd’hui`}
@@ -257,7 +251,7 @@ export default async function DashboardPage() {
           ) : (
             // Reading the contents to choose from takes several queries: the rest of the page does not wait for it.
             <Suspense fallback={<HeroLoading />}>
-              <TodayContent badge={weekLink} dueWords={dueWords} />
+              <TodayContent weekChip={weekChip} dueWords={(language) => dueVocabulary.filter((word) => word.language === language).length} />
             </Suspense>
           )}
         </section>
@@ -306,7 +300,7 @@ type Row = ComponentProps<typeof QuietRow> & { key: string };
 const FILL = "absolute inset-0 !h-full";
 
 /** The main act of the day: its content ready to start in one tap, the learner's own lesson, their choice, or the words of the week. */
-async function TodayContent({ badge, dueWords }: { badge: ReactNode; dueWords: number }) {
+async function TodayContent({ weekChip, dueWords }: { weekChip: (language: Language) => ReactNode; dueWords: (language: Language) => number }) {
   const repo = await getRepository();
   const proposals = await repo.listContentChoices().catch((error: unknown) => {
     console.warn("home: no content choices:", error);
@@ -315,17 +309,19 @@ async function TodayContent({ badge, dueWords }: { badge: ReactNode; dueWords: n
   const first = proposals[0];
   if (!first) return <PrepareHero />;
   const [content] = first.options;
+  const badge = weekChip(first.language);
+  const words = dueWords(first.language);
   if (first.act === "lesson") {
     const lesson = await ownLesson(first.language);
     if (lesson) return <Hero picture={<Cover topics={content.topics} />} badge={badge} other {...lesson} />;
   }
-  if (first.act === "recall" && dueWords > 0) {
+  if (first.act === "recall" && words > 0) {
     return (
       <Hero
         picture={<CafeScene className={FILL} />}
         badge={badge}
         title="Retour sur ta semaine"
-        text={`${plural(dueWords, "mot")} à retrouver, puis c’est fini.`}
+        text={`${plural(words, "mot")} à revoir avant de passer à autre chose.`}
         href="/vocabulaire"
         action="Réviser"
         other
@@ -338,7 +334,7 @@ async function TodayContent({ badge, dueWords }: { badge: ReactNode; dueWords: n
         picture={<Cover topics={content.topics} />}
         badge={badge}
         title="Aujourd’hui, c’est toi qui choisis"
-        text="Vidéo, podcast ou article : prends ce qui te fait envie."
+        text="Prends ce qui te fait envie."
         href="/mission"
         action="Choisir"
       />
@@ -370,7 +366,7 @@ async function ownLesson(language: Language): Promise<Pick<ComponentProps<typeof
   const lessons = await repo.listCustomLessons().catch(() => []);
   const mine = lessons.filter((l) => l.language === language);
   if (mine.some((l) => l.finishedAt && toDateKey(new Date(l.finishedAt), preferences.timeZone) === today)) {
-    return { title: "Ta leçon est terminée", text: "C’est fait pour aujourd’hui. La suite de ta semaine t’attend demain." };
+    return { title: "Ta leçon est terminée", text: "C’est fait pour aujourd’hui." };
   }
   const open = mine.find((l) => !l.finished);
   if (open) return { title: open.title ?? open.subject, text: "Ta leçon t’attend, sur le sujet que tu as choisi.", href: `/lecon/${open.id}`, action: "Ouvrir ma leçon" };

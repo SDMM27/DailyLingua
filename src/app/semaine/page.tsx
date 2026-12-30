@@ -25,7 +25,7 @@ export default async function WeekPage() {
   return (
     <div className="voyage">
       <PageHeader eyebrow="Ton programme" title="Ta semaine">
-        Un seul sujet par semaine, vu sous plusieurs angles : les mêmes mots reviennent, et tu les retiens. Si tu manques un jour, la suite t’attend.
+        Un seul sujet par semaine : les mêmes mots reviennent, et tu les retiens. Un jour manqué décale la suite, et un nouveau sujet commence chaque lundi.
       </PageHeader>
       {goals.length === 0 && (
         <p className="text-[15px] leading-relaxed text-ink-soft">
@@ -36,19 +36,23 @@ export default async function WeekPage() {
         </p>
       )}
       {goals.map((goal) => {
-        const { acts, position } = weekStep(goal.days, studyDates, today);
+        const { acts, position, complete } = weekStep(goal.days, studyDates, today);
         const topic = topicOfTheWeek(goal.topics, today);
         const worked = goal.days.includes(isoWeekday(today));
+        // Today counts as soon as something was done, as it will tomorrow.
+        const doneCount = complete ? acts.length : position + (worked && studyDates.includes(today) ? 1 : 0);
         const ownLesson = repo.canCreateLessons && !repo.isGuest && CUSTOM_LESSON_LEVELS.includes(goal.level);
         return (
           <section key={goal.language} style={accentVars(goal.language)} className="mb-12">
-            <p className="text-sm font-semibold text-ink-soft">{languageInfo(goal.language).nameFr}</p>
-            <h2 className="mt-0.5 font-serif text-2xl font-semibold">{topic ? topicLabel(topic) : "Tous les sujets"}</h2>
+            <h2>
+              <span className="block text-sm font-semibold text-ink-soft">{languageInfo(goal.language).nameFr}</span>{" "}
+              <span className="mt-0.5 block font-serif text-2xl font-semibold">{topic ? topicLabel(topic) : "Tous les sujets"}</span>
+            </h2>
             <ol className="mt-5">
               {acts.map((act, i) => {
-                const done = i < position;
-                const current = i === position;
-                const { title, text } = describeAct(act, goal.level, ownLesson);
+                const done = i < doneCount;
+                const current = i === position && !done;
+                const { title, text } = describeAct(act, goal.level, { ownLesson, contentTypes: goal.contentTypes });
                 return (
                   <li key={act} aria-current={current ? "step" : undefined} className="flex gap-4 pb-6 last:pb-0">
                     <span
@@ -56,12 +60,13 @@ export default async function WeekPage() {
                         done ? "border-transparent bg-surface-sunk text-ink-soft" : current ? "border-transparent bg-[color-mix(in_srgb,var(--accent)_88%,var(--ink))] text-paper" : "border-line text-ink-soft"
                       }`}
                     >
-                      {done ? <CheckIcon width={16} height={16} aria-label="Fait" /> : i + 1}
+                      {done ? <CheckIcon width={16} height={16} /> : i + 1}
                     </span>
                     <span className="min-w-0 pt-0.5">
                       <span className={`block font-semibold ${done ? "text-ink-soft" : ""}`}>
-                        {title}
-                        {current && <span className="ml-2 text-sm font-normal text-ink-soft">{worked ? "aujourd’hui" : "la prochaine fois"}</span>}
+                        {done && <span className="sr-only">Fait : </span>}
+                        {title}{" "}
+                        {current && <span className="text-sm font-normal text-ink-soft">{worked ? "aujourd’hui" : "la prochaine fois"}</span>}
                       </span>
                       <span className="mt-0.5 block text-[15px] leading-snug text-ink-soft">{text}</span>
                     </span>

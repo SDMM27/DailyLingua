@@ -3,6 +3,7 @@ import type { DateKey, Language } from "@/lib/schemas/common";
 import {
   generationRequestSchema,
   type ExerciseGenerator,
+  type GeneratedProductionMode,
   type GenerationMeta,
 } from "@/lib/schemas/generation";
 import {
@@ -43,6 +44,8 @@ export interface ReplaceableSession {
   position: number;
   /** Sum of the estimated minutes of its activities: the new session gets the same share. */
   minutes: number;
+  /** Its production task: the new session keeps it, so that the speaking day stays one. Null: not known. */
+  productionMode: GeneratedProductionMode | null;
 }
 
 export interface SessionReplacementStore
@@ -169,7 +172,7 @@ export async function replaceMissionSession(input: ReplaceSessionInput): Promise
         buildSessionRequest({
           ...options,
           pool,
-          productionMode: chooseProductionMode(old.missionDate, goal.days, position),
+          productionMode: old.productionMode ?? chooseProductionMode(old.missionDate, goal.days, position),
           dueWords,
         }),
       ],

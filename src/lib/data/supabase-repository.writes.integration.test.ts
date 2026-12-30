@@ -143,6 +143,11 @@ describe.skipIf(!stackIsUp)("Supabase repository writes (local database, throw-a
     await learner.requestLessonIdeas({ language: "it", more: true });
     expect(suggest.mock.lastCall?.[0].past).toEqual([{ subject: "Napoléon à Elbe", feedback: "not_for_me" }]);
 
+    // A finished lesson is a day of study.
+    expect(await learner.getStudyDates()).toEqual([]);
+    await learner.saveLessonOpinion({ id: first.id, opinion: "", finished: true });
+    expect(await learner.getStudyDates()).toHaveLength(1);
+
     await learner.updatePassion({ id: napoleon.id, label: "Napoléon à Elbe" });
     expect(await learner.getLessonIdeas("it")).toBeNull();
     expect((await admin.from("lesson_ideas").select("language").eq("user_id", userId)).data).toEqual([]);
