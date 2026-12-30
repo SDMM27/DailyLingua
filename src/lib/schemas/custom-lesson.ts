@@ -35,6 +35,17 @@ export const lessonImageSchema = z.object({
 });
 export type LessonImage = z.infer<typeof lessonImageSchema>;
 
+export const lessonPodcastSchema = z.object({
+  title: z.string(),
+  show: z.string(),
+  /** The publisher's own file, played from there and never copied. */
+  audioUrl: httpsUrl,
+  /** Page of the episode in Apple's directory. */
+  pageUrl: httpsUrl,
+  minutes: z.number().int(),
+});
+export type LessonPodcast = z.infer<typeof lessonPodcastSchema>;
+
 export const customLessonContentSchema = z.object({
   title: z.string().min(1),
   hook: z.string().min(1),
@@ -54,6 +65,8 @@ export const customLessonContentSchema = z.object({
   /** Only the id is stored: YouTube's terms limit how long its other data can be kept. */
   videoId: z.string().nullable(),
   watchFor: z.string(),
+  /** Missing in the lessons written before podcasts were added. */
+  podcast: lessonPodcastSchema.extend({ listenFor: z.string() }).nullable().default(null),
   gap: z.object({ before: z.string(), after: z.string(), answer: z.string(), choices: z.array(z.string()).length(3) }),
   opinion: z.object({ question: z.string(), questionFr: z.string() }),
   takeaways: z.array(z.string()).min(1),

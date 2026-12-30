@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { z } from "zod";
 import { saveLessonOpinion } from "@/app/actions/lesson";
 import { callAction } from "@/components/app-update/call-action";
+import { AudioPlayer } from "@/components/reading/audio-player";
 import { YouTubePlayer } from "@/components/reading/youtube-player";
 import { languageStyle } from "@/components/ui/language-style";
 import { ListenButton } from "@/components/ui/listen-button";
@@ -70,12 +71,12 @@ function LessonReader({
   saved: Progress | null;
 }) {
   const { content, language } = lesson;
-  const { scale, chapters, gap } = content;
+  const { scale, chapters, gap, podcast } = content;
   const info = languageInfo(language);
   const style = languageStyle(language);
   const canTouch = useWordLookup();
 
-  const sections = ["hook", "chapter-0", "chapter-1", ...(video ? ["video"] : []), "chapter-2", "gap", "opinion", "end"];
+  const sections = ["hook", "chapter-0", "chapter-1", ...(video ? ["video"] : []), "chapter-2", ...(podcast ? ["podcast"] : []), "gap", "opinion", "end"];
   const [progress, setProgress] = useState<Progress>({
     shown: lesson.finished ? sections.length : Math.min(saved?.shown ?? 1, sections.length),
     marks: saved?.marks ?? {},
@@ -211,6 +212,31 @@ function LessonReader({
             </a>
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">Vidéo choisie automatiquement d’après son titre et sa description.</p>
+          {isLast && next("Continuer")}
+        </>
+      );
+    }
+    if (id === "podcast" && podcast) {
+      return (
+        <>
+          <Eyebrow>À écouter</Eyebrow>
+          <h2 className="mt-2 mb-3 font-serif text-[1.9rem] leading-[1.15] font-semibold">Quelques minutes suffisent</h2>
+          {podcast.listenFor && <p className="mb-6 text-[17px] leading-relaxed text-ink-soft">{podcast.listenFor}</p>}
+          <div className="rounded-2xl border border-line bg-surface p-5 wrap-anywhere">
+            <p lang={language} dir={info.dir} className="font-serif text-xl leading-snug font-semibold">
+              {podcast.title}
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {podcast.show} · {podcast.minutes} min
+            </p>
+            <AudioPlayer audioUrl={podcast.audioUrl} title={podcast.title} />
+          </div>
+          <p className="mt-3 text-sm text-muted">
+            <a href={podcast.pageUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-2">
+              Ouvrir dans Apple Podcasts
+            </a>
+          </p>
+          <p className="text-xs leading-relaxed text-muted">Épisode choisi automatiquement d’après son titre et sa description.</p>
           {isLast && next("Continuer")}
         </>
       );

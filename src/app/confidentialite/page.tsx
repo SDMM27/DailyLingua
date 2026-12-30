@@ -141,6 +141,10 @@ export default function PrivacyPage() {
             Wikimedia, qui reçoit alors ton adresse IP.
           </li>
           <li>
+            <strong>Apple (annuaire de podcasts)</strong> : pour une leçon sur mesure, notre serveur lui envoie des recherches
+            tirées de ton sujet, sans rien qui t’identifie.
+          </li>
+          <li>
             <strong>Éditeurs de podcasts et leurs hébergeurs</strong> : le son d’un épisode n’est chargé que lorsque tu
             touches « Écouter ici », directement depuis le serveur de l’éditeur ou de son hébergeur de podcast. Il
             reçoit alors ton adresse IP et les données de lecture, selon ses propres règles ; rien ne lui est envoyé

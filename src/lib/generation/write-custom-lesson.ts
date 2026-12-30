@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { findImages, findPassages, isQuotedFrom, type SourcePassage } from "@/lib/content/wikipedia";
+import { searchPodcasts } from "@/lib/content/podcast-search";
 import { searchVideos } from "@/lib/content/youtube-search";
 import { languageInfo } from "@/lib/domain/languages";
 import type { Language } from "@/lib/schemas/common";
@@ -9,16 +10,19 @@ import { toGenerationError } from "./claude-generator";
 import { DEFAULT_MISSION_MODEL } from "./config";
 import {
   LESSON_PLAN_PROMPT,
+  LESSON_PODCAST_PROMPT,
   LESSON_REVIEW_PROMPT,
   LESSON_VIDEO_PROMPT,
   LESSON_WRITE_PROMPT,
   buildPlanMessage,
+  buildPodcastMessage,
   buildReviewMessage,
   buildVideoMessage,
   buildWriteMessage,
   wireLessonPlanSchema,
   wireLessonReviewSchema,
   wireLessonSchema,
+  wirePodcastChoiceSchema,
   wireVideoChoiceSchema,
   type LessonRequest,
   type WireLesson,
@@ -54,6 +58,7 @@ export interface LessonWriterDeps {
   model: string;
   findPassages: typeof findPassages;
   findImages: typeof findImages;
+  searchPodcasts: typeof searchPodcasts;
   /** Null: no video (no YouTube key). */
   searchVideos: ((language: LessonRequest["language"], query: string) => ReturnType<typeof searchVideos>) | null;
   log?: (message: string) => void;
@@ -76,6 +81,7 @@ export function createLessonWriterDeps(options: {
     model: options.model,
     findPassages,
     findImages,
+    searchPodcasts,
     searchVideos: youtubeKey ? (language, query) => searchVideos(language, query, youtubeKey) : null,
     log: options.log,
   };
@@ -94,7 +100,7 @@ export function lessonDefect(lesson: WireLesson, passages: readonly SourcePassag
 }
 
 /** The three words of the gap exercise, always in the same order for a lesson: alphabetical, so the answer has no fixed place. */
-function toContent(lesson: WireLesson, passages: readonly SourcePassage[]): Omit<CustomLessonContent, "videoId" | "doubts"> {
+function toContent(lesson: WireLesson, passages: readonly SourcePassage[]): Omit<CustomLessonContent, "videoId" | "podcast" | "doubts"> {
   const byId = new Map(passages.map((p) => [p.id, p]));
   const cited = lesson.chapters.map((c) => c.evidence.flatMap((e) => byId.get(e.passage) ?? []));
   const [before, after] = lesson.gap.sentence_with_blank.split(BLANK);
@@ -168,8 +174,8 @@ export function applyReview(lesson: WireLesson, review: WireLessonReview, langua
 }
 
 /**
- * Writes a lesson: searches, sources, text, check, pictures and video. Throws when the lesson cannot be
- * written; the pictures and the video are optional. `onCost` receives the dollars spent, also on a failure
+ * Writes a lesson: searches, sources, text, check, pictures, video and podcast. Throws when the lesson cannot
+ * be written; the pictures, the video and the podcast are optional. `onCost` receives the dollars spent, also on a failure
  * (then at most: the real usage of an answer that was cut off or lost is unknown).
  */
 export async function writeCustomLesson(
@@ -234,7 +240,7 @@ export async function writeCustomLesson(
       return otherwise;
     }
   };
-  const [images, videoId] = await Promise.all([
+  const [images, videoId, podcast] = await Promise.all([
     optional("pictures", () => deps.findImages(request.language, content.sources.map((s) => s.title)), new Map()),
     optional(
       "video",
@@ -243,6 +249,19 @@ export async function writeCustomLesson(
         if (videos.length === 0) return null;
         const { number } = await ask(wireVideoChoiceSchema, DEFAULT_MISSION_MODEL, 3000, LESSON_VIDEO_PROMPT, buildVideoMessage(request, lesson, videos));
         return number === null ? null : (videos[number - 1]?.id ?? null);
+      },
+      null,
+    ),
+    optional(
+      "podcast",
+      async () => {
+        const episodes = await deps.searchPodcasts(request.language, plan.podcast_queries.map((q) => q.trim()).filter(Boolean).slice(0, 2));
+        if (episodes.length === 0) return null;
+        const choice = await ask(wirePodcastChoiceSchema, DEFAULT_MISSION_MODEL, 3000, LESSON_PODCAST_PROMPT, buildPodcastMessage(request, lesson, episodes));
+        const episode = choice.number === null ? undefined : episodes[choice.number - 1];
+        if (!episode) return null;
+        const { title, show, audioUrl, pageUrl, minutes } = episode;
+        return { title, show, audioUrl, pageUrl, minutes, listenFor: choice.listen_for_fr };
       },
       null,
     ),
@@ -258,5 +277,5 @@ export async function writeCustomLesson(
     shown.add(image.url);
     return { ...chapter, image };
   });
-  return { content: customLessonContentSchema.parse({ ...content, chapters, videoId, doubts }), review };
+  return { content: customLessonContentSchema.parse({ ...content, chapters, videoId, podcast, doubts }), review };
 }

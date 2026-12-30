@@ -57,6 +57,14 @@ const CONTENT = {
     }
   ],
   "videoId": null,
+  "podcast": {
+    "title": "Caffè espresso (il mistero di un travolgente successo italiano)",
+    "show": "Coffeelines",
+    "audioUrl": "https://example.com/episodio.mp3",
+    "pageUrl": "https://podcasts.apple.com/",
+    "minutes": 16,
+    "listenFor": "Pourquoi l’espresso a-t-il eu autant de succès en Italie ?"
+  },
   "watchFor": "Regarde si la vidéo cite Angelo Moriondo, ou si elle commence l'histoire de l'espresso avec un autre nom.",
   "gap": {
     "before": "Moriondo non fabbrica la sua invenzione in ",
