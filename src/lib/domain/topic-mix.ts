@@ -2,8 +2,8 @@ import type { DateKey } from "@/lib/schemas/common";
 import { TOPICS, type Topic } from "@/lib/schemas/preferences";
 import { diffInDays } from "./dates";
 
-/** Any fixed day: only the number of days since then matters. */
-const ROTATION_START: DateKey = "2026-01-01";
+/** Any fixed Monday: only the number of weeks since then matters. */
+const ROTATION_START: DateKey = "2026-01-05";
 
 /** A content about politics, when politics is not one of the learner's domains. */
 export function isUnwantedPolitics(topics: readonly Topic[], interests: readonly Topic[]): boolean {
@@ -11,14 +11,14 @@ export function isUnwantedPolitics(topics: readonly Topic[], interests: readonly
 }
 
 /**
- * The domain put forward on `date`: each of the learner's domains in turn, so that the ones the
- * press publishes most (politics, society) do not win every day.
+ * The domain of the week of `date`, Monday to Sunday: staying on one subject brings the same words back, and
+ * each of the learner's domains gets its turn, so that the ones the press publishes most do not always win.
  */
-export function topicOfTheDay(interests: readonly Topic[], date: DateKey): Topic | undefined {
+export function topicOfTheWeek(interests: readonly Topic[], date: DateKey): Topic | undefined {
   const ordered = TOPICS.filter((t) => interests.includes(t));
   if (ordered.length === 0) return undefined;
-  const day = diffInDays(ROTATION_START, date);
-  return ordered[((day % ordered.length) + ordered.length) % ordered.length];
+  const week = Math.floor(diffInDays(ROTATION_START, date) / 7);
+  return ordered[((week % ordered.length) + ordered.length) % ordered.length];
 }
 
 /**

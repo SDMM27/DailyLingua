@@ -91,6 +91,7 @@ describe("MissionPreparing", () => {
     const proposals = [
       {
         language: "it" as const,
+        act: "watch" as const,
         options: [
           { id: "c1", type: "article" as const, title: "La pausa caffè", sourceName: "Il Post", difficulty: "B1" as const, durationMinutes: 5, topics: [] },
           { id: "c2", type: "podcast" as const, title: "Buongiorno, come stai ?", sourceName: "Slow Italian", difficulty: "A2" as const, durationMinutes: 3, topics: [] },
@@ -131,7 +132,7 @@ describe("MissionPreparing", () => {
 
     it("links to the reading list of the language, keeping the choices of the others", async () => {
       const user = userEvent.setup();
-      const es = { language: "es" as const, options: proposals[0].options.map((o) => ({ ...o, id: `es-${o.id}`, title: `ES ${o.title}` })) };
+      const es = { language: "es" as const, act: "watch" as const, options: proposals[0].options.map((o) => ({ ...o, id: `es-${o.id}`, title: `ES ${o.title}` })) };
       render(<MissionPreparing proposals={[proposals[0], es]} />);
       await user.click(screen.getByRole("radio", { name: /ES Buongiorno/ }));
       const links = screen.getAllByRole("link", { name: "Voir d’autres contenus" });

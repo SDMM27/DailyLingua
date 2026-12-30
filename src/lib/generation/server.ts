@@ -49,8 +49,9 @@ export async function prepareMission(
   userId: string,
   date: DateKey,
   choices?: Partial<Record<Language, string>>,
+  studyDates?: readonly DateKey[],
 ): Promise<GenerateMissionOutcome> {
-  return createMissionPreparer(createSupabaseAdminClient(), { log: console.warn })(userId, date, choices);
+  return createMissionPreparer(createSupabaseAdminClient(), { log: console.warn })(userId, date, choices, studyDates);
 }
 
 /** The contents `userId` can choose from for the mission of `date`. Same rule as `prepareMission`. */
@@ -58,8 +59,9 @@ export async function proposeMissionContents(
   userId: string,
   date: DateKey,
   pickedIds?: readonly string[],
+  studyDates?: readonly DateKey[],
 ): Promise<ContentProposal[]> {
-  return createContentProposer(createSupabaseAdminClient(), { log: console.warn })(userId, date, pickedIds);
+  return createContentProposer(createSupabaseAdminClient(), { log: console.warn })(userId, date, pickedIds, studyDates);
 }
 
 /**

@@ -102,6 +102,7 @@ export const customLessonSummarySchema = base.extend({
   status: z.enum(["preparing", "ready"]),
   title: z.string().nullable(),
   finished: z.boolean(),
+  finishedAt: z.string().nullable().optional(),
 });
 export type CustomLessonSummary = z.infer<typeof customLessonSummarySchema>;
 
