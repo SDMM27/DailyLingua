@@ -4,7 +4,7 @@ import type { Mission } from "@/lib/schemas/mission";
 /**
  * Demo mission. Sources are real outlets, but titles and exercises are invented
  * for the UI prototype, so links point to the outlet's homepage rather than to
- * an article that may not exist.
+ * an article that may not exist. The Italian video is a real one, so that the demo can play it.
  */
 export function buildMockMission(today: DateKey): Mission {
   return {
@@ -117,20 +117,19 @@ export function buildMockMission(today: DateKey): Mission {
         id: "it-session",
         language: "it",
         content: {
-          title: "La pausa caffè, un rito che cambia",
-          type: "podcast",
+          title: "La Storia Della Pizza in Italia In Pochi Minuti",
+          type: "video",
           language: "it",
-          source: { name: "Il Post", homepage: "https://www.ilpost.it/podcasts/" },
-          url: "https://www.ilpost.it/podcasts/",
-          difficulty: "B2",
-          durationMinutes: 4,
-          summary:
-            "Un court épisode sur l'évolution du café au bar en Italie : prix, habitudes, et ce que le rituel dit du quotidien.",
-          topics: ["société", "gastronomie"],
+          source: { name: "Italiano Automatico", homepage: "https://www.youtube.com/" },
+          url: "https://www.youtube.com/watch?v=BNF7uSEayzk",
+          difficulty: "B1",
+          durationMinutes: 5,
+          summary: "D'où vient la pizza, et comment elle est devenue un symbole de l'Italie.",
+          topics: ["gastronomie", "histoire"],
           transcriptAvailable: false,
         },
         activities: [
-          { id: "it-listen", kind: "listening", title: "Écouter l'extrait (4 min)", estimatedMinutes: 4 },
+          { id: "it-watch", kind: "watching", title: "Regarder la vidéo", estimatedMinutes: 4 },
           { id: "it-vocab", kind: "vocabulary", title: "Expressions du quotidien", estimatedMinutes: 2 },
           { id: "it-speak", kind: "writing", title: "Écrire puis dire à voix haute", estimatedMinutes: 4 },
         ],

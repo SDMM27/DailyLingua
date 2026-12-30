@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { Suspense, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
@@ -8,9 +8,14 @@ import { ReminderBanner } from "@/components/reminders/reminder-banner";
 import { loadPathRows, rowHref } from "@/components/mission/path-mission";
 import { accentVars, languageStyle } from "@/components/ui/language-style";
 import { DemoNotice } from "@/components/ui/primitives";
+import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
+import { Cover } from "@/components/voyage/cover";
 import { QuietRow } from "@/components/voyage/quiet-row";
-import { CafeScene, MarketScene, UnitScene } from "@/components/voyage/scenes";
+import { CafeScene, UnitScene } from "@/components/voyage/scenes";
 import { BookIcon, CardsIcon, CompassIcon, FlameIcon, PenIcon, PlayIcon, SlidersIcon } from "@/components/icons";
+import { appendPicks } from "@/lib/domain/content-pick";
+import { CONTENT_TYPE_LABELS } from "@/lib/domain/labels";
+import { CUSTOM_LESSON_LEVELS } from "@/lib/schemas/custom-lesson";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import { getPushConfig } from "@/lib/push/server";
 import { dayPart, formatLongDate, toDateKey } from "@/lib/domain/dates";
@@ -30,8 +35,8 @@ import { goalsForDate } from "@/lib/domain/schedule";
 import { computeStreak } from "@/lib/domain/stats";
 import { completedMinutes, missionMinutes } from "@/lib/domain/time-budget";
 
-/** Secondary actions shown under the main one; the others open on demand. */
-const ROWS_SHOWN = 2;
+/** Secondary actions shown under the main one, on the first screen; the others open on demand. */
+const TILES_SHOWN = 2;
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
 
@@ -125,86 +130,85 @@ export default async function DashboardPage() {
   const dueWords = dueToday(vocabulary, today, vocabularyLists).length;
   // Everything to do besides the main action, one line each: the reviews in the order of the primary
   // language's stage (learning-path.ts). Only the first ones show; the rest opens on demand.
-  const moduleRows: Record<PathModule, ReactNode[]> = {
+  const moduleRows: Record<PathModule, Row[]> = {
     errors:
       dueErrors > 0
-        ? [<QuietRow key="errors" href="/productions#revoir" icon={PenIcon} title={`${plural(dueErrors, "erreur")} à revoir`} hint="Des passages corrigés dans tes textes" />]
+        ? [{ key: "errors", href: "/productions#revoir", icon: PenIcon, title: `${plural(dueErrors, "erreur")} à revoir`, hint: "Des passages corrigés dans tes textes" }]
         : [],
     grammar: grammarLanguage
       ? [
-          <QuietRow
-            key="grammar"
-            href={`/grammaire?langue=${grammarLanguage}`}
-            icon={BookIcon}
-            title={dueGrammar.length > 0 ? `${plural(dueGrammar.length, "fiche")} de grammaire à revoir` : "Une fiche de grammaire"}
-            hint="Une règle, quelques exercices"
-          />,
+          {
+            key: "grammar",
+            href: `/grammaire?langue=${grammarLanguage}`,
+            icon: BookIcon,
+            title: dueGrammar.length > 0 ? `${plural(dueGrammar.length, "fiche")} de grammaire à revoir` : "Une fiche de grammaire",
+            hint: "Une règle, quelques exercices",
+          },
         ]
       : [],
-    alphabet: alphabetPreviews.map(({ language, script, dueCount }) => (
-      <QuietRow
-        key={`alphabet-${language}`}
-        href={`/alphabet?langue=${language}`}
-        icon={BookIcon}
-        title={dueCount > 0 ? `${plural(dueCount, "groupe")} de lettres à revoir` : `Apprendre à lire ${ALPHABET_SCRIPT_NAMES[script]}`}
-        hint={languageInfo(language).nameFr}
-      />
-    )),
+    alphabet: alphabetPreviews.map(({ language, script, dueCount }) => ({
+      key: `alphabet-${language}`,
+      href: `/alphabet?langue=${language}`,
+      icon: BookIcon,
+      title: dueCount > 0 ? `${plural(dueCount, "groupe")} de lettres à revoir` : `Apprendre à lire ${ALPHABET_SCRIPT_NAMES[script]}`,
+      hint: languageInfo(language).nameFr,
+    })),
     vocabulary:
-      dueWords > 0 ? [<QuietRow key="words" href="/vocabulaire" icon={CardsIcon} title={`${plural(dueWords, "mot")} à revoir`} hint="Une révision courte" />] : [],
+      dueWords > 0 ? [{ key: "words", href: "/vocabulaire", icon: CardsIcon, title: `${plural(dueWords, "mot")} à revoir`, hint: "Une révision courte" }] : [],
   };
   const [mainRow, ...otherRows] = pathOnly && !mission ? pathRows : [undefined, ...pathRows];
-  const rows: ReactNode[] = [
+  // A lesson on a chosen subject comes first where it can be written (from B1): it is the learner's own choice.
+  const lessonRow: Row = { key: "lesson", href: "/lecon", icon: CompassIcon, title: "Ta leçon", hint: "Choisis un sujet que tu aimes" };
+  const lessonFirst = repo.canCreateLessons && preferences.goals.some((g) => CUSTOM_LESSON_LEVELS.includes(g.level));
+  const rows: Row[] = [
+    ...(lessonFirst ? [lessonRow] : []),
     ...otherRows.flatMap((row) =>
       row
         ? [
-            <QuietRow
-              key={`path-${row.language}`}
-              href={rowHref(row)}
-              icon={PlayIcon}
-              title={row.kind === "unit" ? `${languageInfo(row.language).nameFr} : ${row.title}` : row.label}
-              hint={row.kind === "unit" ? (row.bilan ? "Bilan du niveau A1" : `Unité ${row.order}`) : languageInfo(row.language).nameFr}
-            />,
+            {
+              key: `path-${row.language}`,
+              href: rowHref(row),
+              icon: PlayIcon,
+              title: row.kind === "unit" ? `${languageInfo(row.language).nameFr} : ${row.title}` : row.label,
+              hint: row.kind === "unit" ? (row.bilan ? "Bilan du niveau A1" : `Unité ${row.order}`) : languageInfo(row.language).nameFr,
+            },
           ]
         : [],
     ),
     ...LEARNING_PATHS[primaryStage].modules.flatMap((name) => moduleRows[name]),
-    ...(repo.canCreateLessons
-      ? [<QuietRow key="lesson" href="/lecon" icon={CompassIcon} title="Une leçon sur ce que tu aimes" hint="Choisis le sujet, la leçon s’écrit" />]
-      : []),
-    ...(unassessed ? [<QuietRow key="level" href="/niveau" icon={SlidersIcon} title="Évalue ton niveau" hint="Un test court par langue" />] : []),
+    ...(repo.canCreateLessons && !lessonFirst ? [lessonRow] : []),
+    ...(unassessed ? [{ key: "level", href: "/niveau", icon: SlidersIcon, title: "Évalue ton niveau", hint: "Un test court par langue" }] : []),
   ];
   const doneMinutes = mission ? completedMinutes(mission, new Set(progress?.completedActivityIds)) : 0;
-  const sceneLanguage = mainRow?.language ?? mission?.sessions[0]?.language ?? preferences.goals[0].language;
+  const sceneLanguage = mainRow?.language ?? mission?.sessions[0]?.language ?? (goalsForDate(preferences.goals, today)[0] ?? preferences.goals[0]).language;
+
+  const session = mission?.sessions[0];
+  const missionDone = mission !== null && doneMinutes >= missionMinutes(mission);
 
   return (
     <div className="voyage" style={accentVars(sceneLanguage)}>
-      <header className="flex min-h-11 items-center justify-between gap-4">
-        <p className="text-sm font-semibold text-ink-soft first-letter:uppercase">{formatLongDate(today)}</p>
-        {preferences.showStreak && streak > 0 && (
-          <Link href="/moi" className="inline-flex min-h-11 items-center gap-1.5 font-semibold">
-            <FlameIcon className="text-[var(--accent)]" />
-            {plural(streak, "jour")}
-          </Link>
-        )}
-      </header>
-
-      <section className="-mx-4 sm:mx-0" aria-label="À faire aujourd’hui">
-        <div className="overflow-hidden sm:rounded-3xl">
-          {mainRow?.kind === "unit" ? <UnitScene unitId={mainRow.unitId} number={mainRow.order} /> : mission ? <MarketScene /> : <CafeScene height={232} />}
-        </div>
-        <div className="px-4 pt-6 sm:px-0">
-          <p lang={sceneLanguage} className={`font-semibold ${languageStyle(sceneLanguage).text}`}>
-            {languageInfo(sceneLanguage).greetings[greetingPart]}
-            {/* A beginner cannot read the greeting yet: it is translated. */}
-            {preferences.goals.some((goal) => goal.language === sceneLanguage && goal.level === "A1") && (
-              <span lang="fr" className="font-normal text-muted">
-                {" "}· {greetingPart === "evening" ? "Bonsoir" : "Bonjour"}
-              </span>
-            )}
+      {/* The first screen holds the day, whatever the height of the phone: the picture gives up its height.
+          Taken off the height: the page's own paddings, with the tab bar. */}
+      <div className="flex min-h-[calc(100dvh-7.25rem-env(safe-area-inset-bottom))] flex-col md:min-h-0">
+        <header className="flex min-h-11 items-center justify-between gap-4">
+          <p className="text-sm font-semibold text-ink-soft">
+            <span lang={sceneLanguage} className={languageStyle(sceneLanguage).text}>
+              {languageInfo(sceneLanguage).greetings[greetingPart]}
+            </span>{" "}
+            · <span className="inline-block first-letter:uppercase">{formatLongDate(today)}</span>
           </p>
+          {preferences.showStreak && streak > 0 && (
+            <Link href="/moi" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 font-semibold">
+              <FlameIcon className="text-[var(--accent)]" />
+              {plural(streak, "jour")}
+            </Link>
+          )}
+        </header>
+
+        <section className="flex flex-1 flex-col" aria-label="À faire aujourd’hui">
           {mainRow ? (
             <Hero
+              picture={mainRow.kind === "unit" ? <UnitScene unitId={mainRow.unitId} number={mainRow.order} className={FILL} /> : <CafeScene className={FILL} />}
               title={mainRow.kind === "unit" ? mainRow.title : mainRow.label}
               text={
                 mainRow.kind !== "unit"
@@ -216,40 +220,48 @@ export default async function DashboardPage() {
               href={rowHref(mainRow)}
               action={mainRow.kind === "unit" && mainRow.started ? "Continuer" : "Commencer"}
             />
-          ) : mission ? (
+          ) : mission && session ? (
             <Hero
-              title={mission.sessions[0]?.content.title ?? "Ta mission du jour"}
-              titleLang={mission.sessions[0]?.language}
-              text={`Mission du jour · ${mission.sessions.map((s) => languageInfo(s.language).nameFr).join(", ")} · ${missionMinutes(mission)} min`}
+              picture={<Cover topics={session.content.topics} />}
+              title={session.content.title}
+              titleLang={session.language}
+              text={`${CONTENT_TYPE_LABELS[session.content.type]} · ${session.content.source.name} · ${missionMinutes(mission)} min aujourd’hui`}
               href="/mission"
-              action={doneMinutes === 0 ? "Commencer la mission" : doneMinutes >= missionMinutes(mission) ? "Revoir la mission" : "Reprendre la mission"}
+              action={missionDone ? "Revoir" : doneMinutes > 0 ? "Reprendre" : session.content.type === "video" ? "Regarder" : "Commencer"}
+              play={session.content.type === "video"}
             />
           ) : restDay ? (
-            <Hero title="Jour de repos" text="Pas de mission aujourd’hui. Les révisions restent là si tu en as envie." />
+            <Hero picture={<CafeScene className={FILL} />} title="Jour de repos" text="Rien de prévu aujourd’hui. Les révisions restent là si tu en as envie." />
+          ) : repo.isDemo || (guestTrial && !guestTrial.canStartToday) ? (
+            <PrepareHero demo={repo.isDemo} />
           ) : (
-            <Hero
-              title="Ta mission du jour"
-              text={repo.isDemo ? "La mission de ce matin n’est pas encore prête." : "Choisis ce que tu veux lire ou écouter, je prépare le reste."}
-              href={repo.isDemo ? undefined : "/mission"}
-              action="Préparer ma mission"
-            />
-          )}
-        </div>
-      </section>
-
-      {rows.length > 0 && (
-        <section aria-label="Aussi pour aujourd’hui" className="mt-6">
-          {rows.slice(0, ROWS_SHOWN)}
-          {rows.length > ROWS_SHOWN && (
-            <details>
-              <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-ink-soft underline underline-offset-4">
-                Voir le reste ({rows.length - ROWS_SHOWN})
-              </summary>
-              {rows.slice(ROWS_SHOWN)}
-            </details>
+            // Reading the contents to choose from takes several queries: the rest of the page does not wait for it.
+            <Suspense fallback={<HeroLoading />}>
+              <TodayContent />
+            </Suspense>
           )}
         </section>
-      )}
+
+        {rows.length > 0 && (
+          <section aria-label="Aussi pour aujourd’hui" className="mt-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              {rows.slice(0, TILES_SHOWN).map((row) => (
+                <Tile key={row.key} row={row} />
+              ))}
+            </div>
+            {rows.length > TILES_SHOWN && (
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink-soft underline underline-offset-4">
+                  Voir le reste ({rows.length - TILES_SHOWN})
+                </summary>
+                {rows.slice(TILES_SHOWN).map(({ key, ...row }) => (
+                  <QuietRow key={key} {...row} />
+                ))}
+              </details>
+            )}
+          </section>
+        )}
+      </div>
 
       {/* After the day's work, not above it. */}
       <div className="mt-8 space-y-4">
@@ -268,32 +280,106 @@ export default async function DashboardPage() {
   );
 }
 
-/** The one thing to do now. Without `href`, there is nothing to start. */
+type Row = ComponentProps<typeof QuietRow> & { key: string };
+
+/** Makes a scene fill the space the screen leaves it. */
+const FILL = "absolute inset-0 !h-full";
+
+/** The content proposed first today (a video whenever there is one at the learner's level), ready to start in one tap. */
+async function TodayContent() {
+  const repo = await getRepository();
+  const proposals = await repo.listContentChoices().catch((error: unknown) => {
+    console.warn("home: no content choices:", error);
+    return [];
+  });
+  const first = proposals[0];
+  if (!first) return <PrepareHero />;
+  const [content] = first.options;
+  // The contents shown here are the ones the mission is written on.
+  const params = appendPicks(new URLSearchParams({ direct: "1" }), proposals.map((p) => p.options[0].id));
+  return (
+    <Hero
+      picture={<Cover topics={content.topics} />}
+      title={content.title}
+      titleLang={first.language}
+      text={`${CONTENT_TYPE_LABELS[content.type]} · ${content.sourceName} · ${content.durationMinutes} min · ${content.difficulty}`}
+      href={`/mission?${params}` as ComponentProps<typeof Link>["href"]}
+      action={content.type === "video" ? "Regarder" : "Commencer"}
+      play={content.type === "video"}
+      other
+    />
+  );
+}
+
+function PrepareHero({ demo = false }: { demo?: boolean }) {
+  return (
+    <Hero
+      picture={<CafeScene className={FILL} />}
+      title="Ta mission du jour"
+      text={demo ? "La mission de ce matin n’est pas encore prête." : "Choisis ce que tu veux regarder, écouter ou lire."}
+      href={demo ? undefined : "/mission"}
+      action="Choisir"
+    />
+  );
+}
+
+function HeroLoading() {
+  return (
+    <div role="status" aria-label="Chargement de ta séance" className="flex flex-1 animate-pulse flex-col">
+      <div className="-mx-4 min-h-36 flex-1 bg-surface-sunk sm:mx-0 sm:rounded-3xl md:min-h-72" />
+      <div className="mt-4 h-8 w-4/5 rounded-full bg-surface-sunk" />
+      <div className="mt-3 h-4 w-1/2 rounded-full bg-surface-sunk" />
+      <div className="mt-4 h-14 rounded-2xl bg-surface-sunk" />
+    </div>
+  );
+}
+
+function Tile({ row: { href, title, hint } }: { row: Row }) {
+  return (
+    <Link href={href} className="min-h-16 min-w-0 [@media(max-height:620px)]:min-h-11 rounded-2xl border border-line bg-surface px-3.5 py-2.5 transition-transform active:scale-[0.98]">
+      <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{title}</span>
+      {hint && <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-soft [@media(max-height:620px)]:hidden">{hint}</span>}
+    </Link>
+  );
+}
+
+/** The one thing to do now, under its picture. Without `href`, there is nothing to start. */
 function Hero({
+  picture,
   title,
   titleLang,
   text,
   href,
   action,
+  play = false,
+  other = false,
 }: {
+  picture: ReactNode;
   title: string;
   titleLang?: string;
   text: string;
   href?: ComponentProps<typeof Link>["href"];
   action?: string;
+  play?: boolean;
+  /** Offers to choose another content. */
+  other?: boolean;
 }) {
   return (
     <>
-      <h1 lang={titleLang} className="mt-1 font-serif text-[2rem] leading-[1.12] font-semibold tracking-tight text-balance">
+      <div className="relative -mx-4 min-h-36 flex-1 overflow-hidden [@media(max-height:620px)]:min-h-20 sm:mx-0 sm:rounded-3xl md:min-h-72">{picture}</div>
+      <h1 lang={titleLang} dir="auto" className="mt-4 [@media(max-height:620px)]:mt-3 line-clamp-3 [@media(max-height:620px)]:line-clamp-2 font-serif text-[1.65rem] leading-[1.15] font-semibold tracking-tight text-balance">
         {title}
       </h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{text}</p>
+      <p className="mt-1.5 text-[15px] leading-snug text-ink-soft">{text}</p>
       {href && (
-        <Link
-          href={href}
-          className="mt-5 flex min-h-14 w-full items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--accent)_88%,var(--ink))] px-5 text-[17px] font-bold text-paper transition-transform active:scale-[0.98] sm:max-w-sm"
-        >
+        <Link href={href} className={`mt-4 sm:max-w-sm ${ACCENT_BUTTON}`}>
+          {play && <PlayIcon width={20} height={20} />}
           {action}
+        </Link>
+      )}
+      {other && (
+        <Link href="/mission" className="mt-1 inline-flex min-h-11 items-center self-start text-sm text-ink-soft underline underline-offset-4">
+          Choisir autre chose
         </Link>
       )}
     </>

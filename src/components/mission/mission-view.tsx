@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   answerQuestion,
   requestWritingFeedback,
@@ -13,11 +13,14 @@ import { reviewWord } from "@/app/actions/vocabulary";
 import { callAction } from "@/components/app-update/call-action";
 import { CheckIcon } from "@/components/icons";
 import { WordLookupProvider } from "@/components/vocabulary/word-lookup";
-import { languageStyle } from "@/components/ui/language-style";
+import { accentVars, languageStyle } from "@/components/ui/language-style";
+import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
+import { Cover } from "@/components/voyage/cover";
+import { youtubeVideoId } from "@/lib/content/youtube";
 import { Card, Eyebrow, LanguageTag, ProgressBar } from "@/components/ui/primitives";
 import { ACTIVITY_LABELS, topicLabel } from "@/lib/domain/labels";
 import { recallTarget } from "@/lib/generation/plan-activities";
-import type { DateKey, Language } from "@/lib/schemas/common";
+import type { CefrLevel, DateKey, Language } from "@/lib/schemas/common";
 import type { ActionResult } from "@/app/actions/result";
 import type { ReviewGrade, ReviewMode, VocabularyItem } from "@/lib/schemas/vocabulary";
 import type { Topic } from "@/lib/schemas/preferences";
@@ -25,13 +28,16 @@ import type { MusicStyle } from "@/lib/schemas/music";
 import { completedMinutes, missionMinutes, sessionMinutes } from "@/lib/domain/time-budget";
 import type { LanguageSession, Mission, MissionProgress } from "@/lib/schemas/mission";
 import type { WritingFeedbackResult, WritingReviewState } from "@/lib/schemas/writing-feedback";
+import type { CaughtPhrase } from "./catch-phrase";
 import { ContentCard } from "./content-card";
 import { ExpressionList } from "./expression-list";
 import { FurtherBlock } from "./further-block";
 import { MissionProgressRail } from "./mission-progress-rail";
 import { ProductionTask, type SpeechOptions } from "./production-task";
 import { Quiz } from "./quiz";
+import { NoAccessButton } from "./no-access-button";
 import { RecallQuiz } from "./recall-quiz";
+import { VideoSession } from "./video-session";
 
 function toggle(set: ReadonlySet<string>, id: string): Set<string> {
   const next = new Set(set);
@@ -42,6 +48,11 @@ function toggle(set: ReadonlySet<string>, id: string): Set<string> {
 
 /** Beyond this, a text save is reported as failed instead of showing « Enregistrement… » for ever. */
 const SAVE_TIMEOUT_MS = 15_000;
+
+/** The YouTube video a session is about, or null: such a session is played one screen at a time. */
+function sessionVideo({ content }: LanguageSession): string | null {
+  return content.type === "video" ? youtubeVideoId(content.url) : null;
+}
 
 type Answers = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
@@ -63,6 +74,7 @@ export function MissionView({
   reviewsLeft = {},
   musicStyles = [],
   speech,
+  levels = {},
 }: {
   mission: Mission;
   progress: MissionProgress;
@@ -84,13 +96,45 @@ export function MissionView({
   musicStyles?: MusicStyle[];
   /** Recorded speaking: the learner's consent and the longest recording per language. */
   speech?: { consent: boolean; maxSeconds: Partial<Record<Language, number>> };
+  /** The learner's level per language; the content's level stands in for a missing one. */
+  levels?: Partial<Record<Language, CefrLevel>>;
 }) {
-  const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(progress.completedActivityIds));
+  // A video session has no screen for a word quiz with no word due: its step is done from the start.
+  const [emptyRecalls] = useState(() =>
+    mission.sessions
+      .filter((session) => sessionVideo(session) && today !== undefined && !dueWords[session.language]?.length)
+      .flatMap((session) => session.activities)
+      .filter((a) => a.kind === "recall" && !progress.completedActivityIds.includes(a.id))
+      .map((a) => a.id),
+  );
+  const [done, setDone] = useState<ReadonlySet<string>>(() => new Set([...progress.completedActivityIds, ...emptyRecalls]));
   const [answers, setAnswers] = useState<Answers>(progress.answers);
   const [savedExpressions, setSavedExpressions] = useState<ReadonlySet<string>>(
     () => new Set(progress.savedExpressionIds),
   );
   const [error, setError] = useState<string | null>(null);
+  // The day starts on its video: the session opens by itself until it is finished.
+  const [openSession, setOpenSession] = useState<string | null>(() => {
+    const [first] = mission.sessions;
+    return sessionVideo(first) && first.activities.some((a) => !done.has(a.id)) ? first.id : null;
+  });
+
+  // A closed video session is unmounted: what was written, corrected and reviewed since the page loaded
+  // is kept here, so that opening it again never shows (nor saves) an older state.
+  const [drafts, setDrafts] = useState(progress.drafts);
+  const [reviews, setReviews] = useState(progress.writingReviews);
+  const [reviewedWords, setReviewedWords] = useState<ReadonlySet<string>>(new Set());
+  const [hiddenWords, setHiddenWords] = useState<ReadonlySet<string>>(new Set());
+
+  const [caught, setCaught] = useState<Readonly<Record<string, readonly CaughtPhrase[]>>>({});
+  /** The session just closed: the focus goes back to its card. */
+  const [closedSession, setClosedSession] = useState<string | null>(null);
+
+  function showSession(id: string | null) {
+    setClosedSession(openSession);
+    setHiddenWords(reviewedWords);
+    setOpenSession(id);
+  }
 
   /** Saves a change, rolling it back on screen if the server refuses it. */
   async function save(request: () => Promise<ActionResult>, rollback: () => void) {
@@ -110,8 +154,8 @@ export function MissionView({
     );
   }
 
-  /** The quiz ticks its step itself once every word has an answer; never unticks it. */
-  function handleRecallComplete(activityId: string) {
+  /** Ticks a step, never unticks it (the quiz once every word has an answer, the screens of a video session). */
+  function handleComplete(activityId: string) {
     if (done.has(activityId)) return;
     setDone((d) => new Set(d).add(activityId));
     void save(
@@ -120,13 +164,21 @@ export function MissionView({
     );
   }
 
+  useEffect(() => {
+    if (!persist) return;
+    // Best effort: a step that is not saved is found again on the next visit.
+    for (const activityId of emptyRecalls) void callAction(() => setActivityDone({ activityId, done: true }));
+  }, [persist, emptyRecalls]);
+
   async function handleRecallReviewed(item: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) {
     if (!persist) return;
     const result = await callAction(() =>
       reviewWord({ id: item.id, grade, mode, expectedReviewCount: item.review.reviewCount }),
     );
-    if (result.ok) setError(null);
-    else setError(`« ${item.term} » n’a pas été enregistré : ${result.error}`);
+    if (result.ok) {
+      setError(null);
+      setReviewedWords((ids) => new Set(ids).add(item.id));
+    } else setError(`« ${item.term} » n’a pas été enregistré : ${result.error}`);
   }
 
   function handleAnswer(sessionId: string, questionId: string, selectedIndex: number) {
@@ -143,8 +195,10 @@ export function MissionView({
 
   async function handleSaveProduction(sessionId: string, body: string): Promise<boolean> {
     const result = await callAction(() => saveProduction({ sessionId, body }), { timeoutMs: SAVE_TIMEOUT_MS });
-    if (result.ok) setError(null);
-    else setError(`Ton texte n’a pas été enregistré : ${result.error}`);
+    if (result.ok) {
+      setError(null);
+      setDrafts((all) => ({ ...all, [sessionId]: body }));
+    } else setError(`Ton texte n’a pas été enregistré : ${result.error}`);
     return result.ok;
   }
 
@@ -162,7 +216,19 @@ export function MissionView({
     setError(null);
     const writingIds = session.activities.filter((a) => a.kind === "writing").map((a) => a.id);
     setDone((d) => new Set([...d, ...writingIds]));
-    return result.data;
+    setDrafts((all) => ({ ...all, [session.id]: body }));
+    const { data } = result;
+    setReviews((all) => {
+      const before = all[session.id];
+      return {
+        ...all,
+        [session.id]:
+          data.status === "ready"
+            ? { feedback: data.feedback, reviewedText: data.reviewedText, attemptsLeft: data.attemptsLeft }
+            : { feedback: before?.feedback ?? null, reviewedText: before?.reviewedText ?? null, attemptsLeft: data.status === "limit" ? 0 : data.attemptsLeft },
+      };
+    });
+    return data;
   }
 
   function handleSaveExpression(sessionId: string, expressionId: string) {
@@ -178,9 +244,67 @@ export function MissionView({
     );
   }
 
+  function sectionProps(session: LanguageSession): SessionProps {
+    return {
+      session,
+      done,
+      onToggleActivity: handleToggleActivity,
+      answers: answers[session.id] ?? {},
+      onAnswer: (questionId, optionIndex) => handleAnswer(session.id, questionId, optionIndex),
+      savedExpressions,
+      onSaveExpression: (expressionId) => handleSaveExpression(session.id, expressionId),
+      draft: drafts[session.id] ?? "",
+      onSaveProduction: persist ? (body) => handleSaveProduction(session.id, body) : undefined,
+      onRequestFeedback:
+        persist && canReviewWriting ? (body, options) => handleRequestFeedback(session, body, options) : undefined,
+      review: reviews[session.id],
+      canReportNoAccess: persist,
+      requestedTopic: requestedTopics[session.language],
+      speech:
+        persist && speech?.maxSeconds[session.language]
+          ? {
+              sessionId: session.id,
+              consent: speech.consent,
+              maxSeconds: speech.maxSeconds[session.language]!,
+              onConsent: async () => (await callAction(() => setSpeechConsent(true))).ok,
+            }
+          : undefined,
+      recall:
+        today
+          ? {
+              words: (dueWords[session.language] ?? []).filter((w) => !hiddenWords.has(w.id)),
+              today,
+              onReviewed: handleRecallReviewed,
+              onComplete: handleComplete,
+            }
+          : undefined,
+    };
+  }
+
   const total = missionMinutes(mission);
   const doneMinutes = completedMinutes(mission, done);
   const finished = doneMinutes === total;
+
+  const opened = mission.sessions.find((s) => s.id === openSession);
+  const openedVideo = opened && sessionVideo(opened);
+  if (opened && openedVideo) {
+    return (
+      <WordLookupProvider enabled={persist}>
+        <SessionVideo
+          {...sectionProps(opened)}
+          videoId={openedVideo}
+          level={levels[opened.language] ?? opened.content.difficulty}
+          persist={persist}
+          aiWritten={mission.exerciseSource === "ai"}
+          error={error}
+          caught={caught[opened.id] ?? []}
+          onCaught={(phrase) => setCaught((all) => ({ ...all, [opened.id]: [...(all[opened.id] ?? []), phrase] }))}
+          onComplete={handleComplete}
+          onClose={() => showSession(null)}
+        />
+      </WordLookupProvider>
+    );
+  }
 
   return (
     // Desktop: the mission, and the day's progress in a sticky side column. Phone: one column, with
@@ -210,44 +334,7 @@ export function MissionView({
 
       <div className="space-y-12">
         {mission.sessions.map((session) => (
-          <SessionSection
-            key={session.id}
-            session={session}
-            done={done}
-            onToggleActivity={handleToggleActivity}
-            answers={answers[session.id] ?? {}}
-            onAnswer={(questionId, optionIndex) => handleAnswer(session.id, questionId, optionIndex)}
-            savedExpressions={savedExpressions}
-            onSaveExpression={(expressionId) => handleSaveExpression(session.id, expressionId)}
-            draft={progress.drafts[session.id] ?? ""}
-            onSaveProduction={persist ? (body) => handleSaveProduction(session.id, body) : undefined}
-            onRequestFeedback={
-              persist && canReviewWriting ? (body, options) => handleRequestFeedback(session, body, options) : undefined
-            }
-            review={progress.writingReviews[session.id]}
-            canReportNoAccess={persist}
-            requestedTopic={requestedTopics[session.language]}
-            speech={
-              persist && speech?.maxSeconds[session.language]
-                ? {
-                    sessionId: session.id,
-                    consent: speech.consent,
-                    maxSeconds: speech.maxSeconds[session.language]!,
-                    onConsent: async () => (await callAction(() => setSpeechConsent(true))).ok,
-                  }
-                : undefined
-            }
-            recall={
-              today
-                ? {
-                    words: dueWords[session.language] ?? [],
-                    today,
-                    onReviewed: handleRecallReviewed,
-                    onComplete: handleRecallComplete,
-                  }
-                : undefined
-            }
-          />
+          <SessionSection key={session.id} {...sectionProps(session)} onOpen={() => showSession(session.id)} justClosed={closedSession === session.id} />
         ))}
 
         {finished && (
@@ -281,23 +368,7 @@ export function MissionView({
   );
 }
 
-function SessionSection({
-  session,
-  done,
-  onToggleActivity,
-  answers,
-  onAnswer,
-  savedExpressions,
-  onSaveExpression,
-  draft,
-  onSaveProduction,
-  onRequestFeedback,
-  speech,
-  review,
-  canReportNoAccess,
-  requestedTopic,
-  recall,
-}: {
+interface SessionProps {
   session: LanguageSession;
   done: ReadonlySet<string>;
   onToggleActivity: (id: string) => void;
@@ -321,7 +392,161 @@ function SessionSection({
     onReviewed: (item: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) => Promise<void>;
     onComplete: (activityId: string) => void;
   };
+}
+
+/** The video session with the exercises of the mission inside it. */
+function SessionVideo({
+  videoId,
+  level,
+  persist,
+  aiWritten,
+  error,
+  caught,
+  onCaught,
+  onComplete,
+  onClose,
+  ...props
+}: SessionProps & {
+  caught: readonly CaughtPhrase[];
+  onCaught: (phrase: CaughtPhrase) => void;
+  videoId: string;
+  level: CefrLevel;
+  persist: boolean;
+  aiWritten: boolean;
+  error: string | null;
+  onComplete: (activityId: string) => void;
+  onClose: () => void;
 }) {
+  const { session, done, answers, recall } = props;
+  const { language } = session;
+  const recallActivity = session.activities.find((a) => a.kind === "recall");
+  return (
+    <VideoSession
+      session={session}
+      videoId={videoId}
+      level={level}
+      dueWords={recall?.words.length ?? 0}
+      done={done}
+      persist={persist}
+      answered={session.questions.every((q) => q.id in answers)}
+      aiWritten={aiWritten}
+      error={error}
+      caught={caught}
+      onCaught={onCaught}
+      onComplete={onComplete}
+      onClose={onClose}
+      quiz={<Quiz language={language} questions={session.questions} answers={answers} onAnswer={props.onAnswer} />}
+      expressions={
+        <ExpressionList language={language} expressions={session.expressions} saved={props.savedExpressions} onSave={props.onSaveExpression} />
+      }
+      recall={
+        recallActivity && recall ? (
+          <RecallQuiz
+            words={recall.words}
+            target={recallTarget(recallActivity.estimatedMinutes)}
+            today={recall.today}
+            done={done.has(recallActivity.id)}
+            onReviewed={recall.onReviewed}
+            onComplete={() => recall.onComplete(recallActivity.id)}
+          />
+        ) : null
+      }
+      production={<SessionProduction {...props} />}
+    />
+  );
+}
+
+function SessionProduction({
+  session,
+  draft,
+  onSaveProduction,
+  onRequestFeedback,
+  review,
+  speech,
+}: Pick<SessionProps, "session" | "draft" | "onSaveProduction" | "onRequestFeedback" | "review" | "speech">) {
+  return (
+    <ProductionTask
+      language={session.language}
+      task={session.production}
+      initialText={draft}
+      onSave={onSaveProduction}
+      backupId={onSaveProduction ? session.id : undefined}
+      onRequestFeedback={onRequestFeedback}
+      initialReview={review}
+      speech={speech}
+    />
+  );
+}
+
+/** The way into the video session, on the day's page. */
+function VideoCard({
+  session,
+  finished,
+  justClosed,
+  onOpen,
+}: {
+  session: LanguageSession;
+  finished: boolean;
+  justClosed: boolean;
+  onOpen: () => void;
+}) {
+  const { content } = session;
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (justClosed) button.current?.focus();
+  }, [justClosed]);
+  return (
+    <div className="voyage" style={accentVars(session.language)}>
+      <div className="relative aspect-video overflow-hidden rounded-3xl">
+        <Cover topics={content.topics} />
+      </div>
+      <p className="mt-4 text-sm text-ink-soft">
+        {content.source.name} · {content.durationMinutes} min · {content.difficulty}
+      </p>
+      <h3 lang={content.language} className="mt-1 mb-4 font-serif text-2xl leading-tight font-semibold text-balance">
+        {content.title}
+      </h3>
+      <button ref={button} type="button" onClick={onOpen} className={ACCENT_BUTTON}>
+        {finished ? "Revoir la séance" : "Ouvrir la séance vidéo"}
+      </button>
+    </div>
+  );
+}
+
+function SessionSection({
+  onOpen,
+  justClosed,
+  ...props
+}: SessionProps & { onOpen: () => void; justClosed: boolean }) {
+  const { session } = props;
+  if (!sessionVideo(session)) return <SessionExercises {...props} />;
+  return (
+    <section aria-labelledby={`session-${session.language}`} className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 id={`session-${session.language}`}>
+          <LanguageTag language={session.language} />
+        </h2>
+        <span className="text-sm font-medium text-ink-soft">{sessionMinutes(session)} min</span>
+      </div>
+      <VideoCard session={session} finished={session.activities.every((a) => props.done.has(a.id))} justClosed={justClosed} onOpen={onOpen} />
+      {props.canReportNoAccess && <NoAccessButton sessionId={session.id} />}
+    </section>
+  );
+}
+
+function SessionExercises({
+  session,
+  done,
+  onToggleActivity,
+  answers,
+  onAnswer,
+  savedExpressions,
+  onSaveExpression,
+  canReportNoAccess,
+  requestedTopic,
+  recall,
+  ...production
+}: SessionProps) {
   const { language } = session;
   const recallActivity = session.activities.find((a) => a.kind === "recall");
   const style = languageStyle(language);
@@ -411,16 +636,7 @@ function SessionSection({
       )}
 
       <Card>
-        <ProductionTask
-          language={language}
-          task={session.production}
-          initialText={draft}
-          onSave={onSaveProduction}
-          backupId={onSaveProduction ? session.id : undefined}
-          onRequestFeedback={onRequestFeedback}
-          initialReview={review}
-          speech={speech}
-        />
+        <SessionProduction session={session} {...production} />
       </Card>
     </section>
   );

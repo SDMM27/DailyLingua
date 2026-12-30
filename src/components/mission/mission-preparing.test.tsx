@@ -92,8 +92,8 @@ describe("MissionPreparing", () => {
       {
         language: "it" as const,
         options: [
-          { id: "c1", type: "article" as const, title: "La pausa caffè", sourceName: "Il Post", difficulty: "B1" as const, durationMinutes: 5 },
-          { id: "c2", type: "podcast" as const, title: "Buongiorno, come stai ?", sourceName: "Slow Italian", difficulty: "A2" as const, durationMinutes: 3 },
+          { id: "c1", type: "article" as const, title: "La pausa caffè", sourceName: "Il Post", difficulty: "B1" as const, durationMinutes: 5, topics: [] },
+          { id: "c2", type: "podcast" as const, title: "Buongiorno, come stai ?", sourceName: "Slow Italian", difficulty: "A2" as const, durationMinutes: 3, topics: [] },
         ],
       },
     ];
@@ -103,6 +103,19 @@ describe("MissionPreparing", () => {
       expect(prepare).not.toHaveBeenCalled();
       expect(screen.getByText("Recommandé")).toBeTruthy();
       expect((screen.getByRole("radio", { name: /La pausa caffè/ }) as HTMLInputElement).checked).toBe(true);
+    });
+
+    it("writes the mission at once, a single time, on the contents chosen on the home page", async () => {
+      prepare.mockResolvedValue({ ok: true, data: { status: "ready" } });
+      render(<StrictMode><MissionPreparing proposals={proposals} autoStart /></StrictMode>);
+      await vi.waitFor(() => expect(prepare).toHaveBeenCalledWith({ choices: { it: "c1" } }));
+      expect(prepare).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks again instead of starting when the content chosen on the home page is gone", () => {
+      render(<MissionPreparing proposals={proposals} autoStart pickMissing />);
+      expect(prepare).not.toHaveBeenCalled();
+      expect(screen.getByText("Recommandé")).toBeTruthy();
     });
 
     it("says which content comes from the reading list", () => {

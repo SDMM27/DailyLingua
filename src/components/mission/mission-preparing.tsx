@@ -36,20 +36,26 @@ const BUTTON =
 export function MissionPreparing({
   proposals = [],
   pickMissing,
+  autoStart = false,
 }: {
   proposals?: ContentProposal[];
   /** The content picked in the reading list cannot be used. */
   pickMissing?: boolean;
+  /** The learner chose on the home page: write the mission on the first contents without asking again. */
+  autoStart?: boolean;
 }) {
   const router = useRouter();
-  const choosing = proposals.length > 0;
+  const direct = autoStart && proposals.length > 0 && !pickMissing;
+  const choosing = proposals.length > 0 && !direct;
   // A picked content that cannot be shown: never write the mission on another one without asking.
   const pickNotLoaded = !choosing && pickMissing === true;
   const [state, setState] = useState<State>({ kind: choosing ? "choosing" : pickNotLoaded ? "pick-not-loaded" : "working" });
   const started = useRef(false);
   const cancelled = useRef(false);
   // Kept for « Réessayer », so a retry writes the mission on the same contents.
-  const choices = useRef<Partial<Record<Language, string>> | undefined>(undefined);
+  const choices = useRef<Partial<Record<Language, string>> | undefined>(
+    direct ? Object.fromEntries(proposals.map((p) => [p.language, p.options[0].id])) : undefined,
+  );
 
   const run = useCallback(async () => {
     setState({ kind: "working" });

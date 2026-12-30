@@ -9,7 +9,7 @@ const c = (name: string) => `var(--${name})`;
 
 function Art({ box, children, className = "" }: { box: string; children: ReactNode; className?: string }) {
   return (
-    <svg viewBox={box} aria-hidden="true" className={`block h-auto w-full ${className}`}>
+    <svg viewBox={box} preserveAspectRatio="xMidYMax slice" aria-hidden="true" className={`block h-auto w-full ${className}`}>
       {children}
     </svg>
   );
