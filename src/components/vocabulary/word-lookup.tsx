@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { addWord } from "@/app/actions/vocabulary";
 import { callAction } from "@/components/app-update/call-action";
 import { CheckIcon } from "@/components/icons";
@@ -53,7 +53,8 @@ async function fetchLookup(input: LookUpWordInput): Promise<WordLookupResult> {
 export function WordLookupProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const [open, setOpen] = useState<OpenWord | null>(null);
   const [results, setResults] = useState<Readonly<Record<string, WordLookupResult>>>({});
-  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
+  /** Translation each word was added with, which may not be the suggested one. */
+  const [saved, setSaved] = useState<Readonly<Record<string, string>>>({});
   /** Words asked for or answered: each costs one of the day's translations. */
   const asked = useRef(new Set<string>());
   const origin = useRef<HTMLElement | null>(null);
@@ -92,8 +93,8 @@ export function WordLookupProvider({ enabled, children }: { enabled: boolean; ch
           key={open.key}
           word={open}
           result={result}
-          saved={saved.has(open.key) || (result?.status === "ready" && result.saved)}
-          onSaved={() => setSaved((all) => new Set(all).add(open.key))}
+          savedTranslation={saved[open.key]}
+          onSaved={(translation) => setSaved((all) => ({ ...all, [open.key]: translation }))}
           onClose={close}
         />
       )}
@@ -106,13 +107,17 @@ export function useWordLookup(): boolean {
   return useContext(WordLookupContext) !== null;
 }
 
+const neverChanges = () => () => {};
+
 /**
  * A text in the studied language whose words can be touched; the plain text outside a
  * `WordLookupProvider`. One tab stop per text: the arrow keys go from word to word.
  */
 export function TappableText({ language, text }: { language: Language; text: string }) {
   const lookups = useContext(WordLookupContext);
-  if (!lookups) return text;
+  // The server and the browser may not cut Chinese or Japanese alike: the words come after hydration.
+  const hydrated = useSyncExternalStore(neverChanges, () => true, () => false);
+  if (!lookups || !hydrated) return text;
   return <TappableWords language={language} text={text} onOpen={lookups.openWord} />;
 }
 
@@ -171,14 +176,14 @@ const inputClass =
 function WordPanel({
   word,
   result,
-  saved,
+  savedTranslation,
   onSaved,
   onClose,
 }: {
   word: OpenWord;
   result: WordLookupResult | undefined;
-  saved: boolean;
-  onSaved: () => void;
+  savedTranslation: string | undefined;
+  onSaved: (translation: string) => void;
   onClose: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -195,7 +200,7 @@ function WordPanel({
         aria-label={`Le mot ${word.word}`}
         tabIndex={-1}
         onKeyDown={(event) => event.key === "Escape" && onClose()}
-        className="pointer-events-auto mx-auto max-w-md rounded-3xl border border-line bg-paper p-5 shadow-lg focus:outline-none"
+        className="pointer-events-auto mx-auto max-h-[70dvh] max-w-md overflow-y-auto rounded-3xl border border-line bg-paper p-5 shadow-lg focus:outline-none"
       >
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -214,7 +219,7 @@ function WordPanel({
           </button>
         </div>
         {result ? (
-          <WordForm word={word} result={result} saved={saved} onSaved={onSaved} />
+          <WordForm word={word} result={result} savedTranslation={savedTranslation} onSaved={onSaved} />
         ) : (
           <p role="status" className="mt-4 flex items-center gap-2 text-sm text-ink-soft">
             <Spinner /> Je cherche ce mot…
@@ -228,18 +233,19 @@ function WordPanel({
 function WordForm({
   word,
   result,
-  saved,
+  savedTranslation,
   onSaved,
 }: {
   word: OpenWord;
   result: WordLookupResult;
-  saved: boolean;
-  onSaved: () => void;
+  savedTranslation: string | undefined;
+  onSaved: (translation: string) => void;
 }) {
   const id = useId();
   const lookup = result.status === "ready" ? result.lookup : null;
   const [term, setTerm] = useState(lookup?.term ?? word.word);
-  const [translation, setTranslation] = useState(lookup?.translation ?? "");
+  const saved = savedTranslation !== undefined || (result.status === "ready" && result.saved);
+  const [translation, setTranslation] = useState(savedTranslation ?? lookup?.translation ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -249,7 +255,7 @@ function WordForm({
     const example = lookup?.example ?? word.sentence;
     const added = await callAction(() => addWord({ language: word.language, term, translation, example }));
     setPending(false);
-    if (added.ok) onSaved();
+    if (added.ok) onSaved(translation.trim());
     else setError(added.error);
   }
 
@@ -261,7 +267,7 @@ function WordForm({
         void add();
       }}
     >
-      {result.status !== "ready" && <p className="text-[13px] leading-relaxed text-ink-soft">{NOTICES[result.status]}</p>}
+      {result.status !== "ready" && !saved && <p className="text-[13px] leading-relaxed text-ink-soft">{NOTICES[result.status]}</p>}
       {!lookup && !saved && (
         <div>
           <label htmlFor={`${id}-term`} className="text-xs font-medium text-muted">
@@ -278,7 +284,7 @@ function WordForm({
         </div>
       )}
       {saved ? (
-        <p className="text-[17px]">{translation}</p>
+        <p className="text-[17px] break-words">{translation}</p>
       ) : (
         <div>
           <label htmlFor={`${id}-translation`} className="text-xs font-medium text-muted">

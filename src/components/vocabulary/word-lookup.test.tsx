@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WordLookupResult } from "@/lib/schemas/vocabulary";
 import { TappableText, WordLookupProvider } from "./word-lookup";
@@ -100,6 +101,29 @@ describe("TappableText", () => {
     answer(READY);
     await user.click(word);
     expect(await screen.findByText("изгна́нник")).toBeTruthy();
+  });
+
+  it("keeps the translation the learner typed when the word is touched again", async () => {
+    answer({ status: "guest" });
+    actions.addWord.mockResolvedValue({ ok: true, data: {} });
+    const user = show();
+    const word = screen.getByRole("button", { name: "изгнанником" });
+    await user.click(word);
+    await user.type(await screen.findByLabelText("Traduction"), "banni");
+    await user.click(screen.getByRole("button", { name: "Ajouter à mes mots" }));
+    await user.click(screen.getByRole("button", { name: "Fermer" }));
+    await user.click(word);
+    expect(await screen.findByText("Dans tes mots")).toBeTruthy();
+    expect(screen.getByText("banni")).toBeTruthy();
+  });
+
+  it("is plain text on the server, which may cut the words differently", () => {
+    const html = renderToString(
+      <WordLookupProvider enabled>
+        <TappableText language="zh" text="我喜欢音乐。" />
+      </WordLookupProvider>,
+    );
+    expect(html).toBe("我喜欢音乐。");
   });
 
   it("is one tab stop, with the arrows going from word to word", async () => {
