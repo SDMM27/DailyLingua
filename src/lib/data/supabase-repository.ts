@@ -398,9 +398,9 @@ export function createSupabaseRepository(
      */
     reserveGuestMission?: (userId: string, date: DateKey) => Promise<boolean>;
     /** Writes the mission of a day (service role, server only). Absent: preparing is not configured. */
-    prepareMission?: (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>) => Promise<GenerateMissionOutcome>;
+    prepareMission?: (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>, studyDates?: readonly DateKey[]) => Promise<GenerateMissionOutcome>;
     /** Lists the contents to choose from for a day's mission (service role, server only). Absent: no choice. */
-    proposeContents?: (userId: string, date: DateKey, pickedIds?: readonly string[]) => Promise<ContentProposal[]>;
+    proposeContents?: (userId: string, date: DateKey, pickedIds?: readonly string[], studyDates?: readonly DateKey[]) => Promise<ContentProposal[]>;
     /** Swaps the content of a session for another readable one (service role, server only). Absent: not configured. */
     replaceSession?: (userId: string, sessionId: string) => Promise<ReplaceSessionOutcome>;
     /** Reviews a written production (service role, server only). Absent: reviews are off. */
@@ -516,7 +516,18 @@ export function createSupabaseRepository(
 
   async function listContentChoices(pickedIds?: readonly string[]): Promise<ContentProposal[]> {
     if (!options.proposeContents) return [];
-    return options.proposeContents(userId, await getToday(), pickedIds);
+    const [today, studyDates] = await Promise.all([getToday(), studyDatesForWeek()]);
+    return options.proposeContents(userId, today, pickedIds, studyDates);
+  }
+
+  /** The days studied place the learner in the week; when they cannot be read, the calendar does. */
+  async function studyDatesForWeek(): Promise<DateKey[] | undefined> {
+    try {
+      return await getStudyDates();
+    } catch (error) {
+      console.warn("week: no study dates:", error);
+      return undefined;
+    }
   }
 
   async function prepareTodayMission(choices?: Partial<Record<Language, string>>): Promise<PrepareMissionResult> {
@@ -537,7 +548,7 @@ export function createSupabaseRepository(
         );
       }
     }
-    const outcome = await options.prepareMission(userId, today, choices);
+    const outcome = await options.prepareMission(userId, today, choices, await studyDatesForWeek());
     if (outcome.status === "failed" && outcome.reason === CHOICE_UNAVAILABLE) return { status: "choice-unavailable" };
     switch (outcome.status) {
       case "ready":
@@ -656,10 +667,10 @@ export function createSupabaseRepository(
   }
 
   async function getStudyDates(): Promise<DateKey[]> {
-    // A study day = a completed activity, a vocabulary review or a step of a path unit (each step keeps
-    // the instant it was validated). Grammar and alphabet practice are not counted: they only keep
+    // A study day = a completed activity, a vocabulary review, a finished own lesson or a step of a path unit
+    // (each step keeps the instant it was validated). Grammar and alphabet practice are not counted: they only keep
     // last_reviewed_on, overwritten at each review, so past days would vanish.
-    const [missions, reviews, units, profile] = await Promise.all([
+    const [missions, reviews, units, lessons, profile] = await Promise.all([
       client
         .from("mission_stats")
         .select("mission_date")
@@ -667,6 +678,7 @@ export function createSupabaseRepository(
         .gt("completed_activities", 0),
       selectReviewDays(),
       client.from("unit_progress").select("steps, passed_at").eq("user_id", userId),
+      client.from("custom_lessons").select("finished_at").eq("user_id", userId).not("finished_at", "is", null),
       client.from("profiles").select("time_zone").eq("id", userId).single(),
     ]);
     const timeZone = unwrap(profile, "profil").time_zone;
@@ -676,7 +688,8 @@ export function createSupabaseRepository(
         .filter((instant) => !Number.isNaN(instant.getTime()))
         .map((instant) => toDateKey(instant, timeZone)),
     );
-    const days = new Set([...unwrap(missions, "jours étudiés").map((r) => r.mission_date), ...reviews, ...unitDays]);
+    const lessonDays = unwrap(lessons, "jours étudiés (leçons)").flatMap((row) => (row.finished_at ? [toDateKey(new Date(row.finished_at), timeZone)] : []));
+    const days = new Set([...unwrap(missions, "jours étudiés").map((r) => r.mission_date), ...reviews, ...unitDays, ...lessonDays]);
     return z.array(dateKeySchema).parse([...days].sort());
   }
 
@@ -1340,7 +1353,7 @@ export function createSupabaseRepository(
     );
     return rows
       .filter((row) => row.status === "ready" || !isAbandoned(row.created_at))
-      .map((row) => customLessonSummarySchema.parse({ ...row, finished: row.finished_at !== null }));
+      .map((row) => customLessonSummarySchema.parse({ ...row, finished: row.finished_at !== null, finishedAt: row.finished_at }));
   }
 
   async function getCustomLesson(id: string): Promise<CustomLesson | null> {

@@ -48,6 +48,7 @@ const OLD: ReplaceableSession = {
   language: "it",
   position: 0,
   minutes: 10,
+  productionMode: null,
 };
 
 function memoryStore(
@@ -166,6 +167,15 @@ const run = (store: SessionReplacementStore, generator: ExerciseGenerator) =>
 const total = (session: PlannedSession) => session.activities.reduce((sum, a) => sum + a.estimatedMinutes, 0);
 
 describe("replaceMissionSession", () => {
+  it("keeps the kind of production of the session it replaces", async () => {
+    for (const productionMode of ["writing", "spoken"] as const) {
+      const { store } = memoryStore({ session: { ...OLD, productionMode } });
+      const generator = aiGenerator();
+      await run(store, generator);
+      expect(generator.requests[0].sessions[0].productionMode).toBe(productionMode);
+    }
+  });
+
   it("replaces the session with another content of the same language and the same minutes", async () => {
     const { store, calls } = memoryStore({ used: ["it-1"] });
     const generator = aiGenerator();

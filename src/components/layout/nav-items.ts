@@ -10,7 +10,7 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Aujourd'hui", icon: SunIcon, sections: ["/mission"] },
+  { href: "/", label: "Aujourd'hui", icon: SunIcon, sections: ["/mission", "/semaine"] },
   { href: "/chemin", label: "Chemin", icon: PathIcon, sections: ["/alphabet", "/pinyin", "/grammaire", "/niveau"] },
   { href: "/lire", label: "Explorer", icon: CompassIcon, sections: ["/lecon", "/passions"] },
   { href: "/moi", label: "Moi", icon: PersonIcon, sections: ["/progres", "/vocabulaire", "/productions", "/historique", "/preferences"] },

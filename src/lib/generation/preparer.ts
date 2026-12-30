@@ -33,13 +33,13 @@ function resolveGenerator(options: MissionPreparerOptions): ExerciseGenerator {
 export function createMissionPreparer(
   client: SupabaseClient<Database>,
   options: MissionPreparerOptions = {},
-): (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>) => Promise<GenerateMissionOutcome> {
+): (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>, studyDates?: readonly DateKey[]) => Promise<GenerateMissionOutcome> {
   // Configuration errors surface when the preparer is built, not on the first user.
   const policy = readContentLicensePolicy();
   const generator = resolveGenerator(options);
   const store = createSupabaseMissionStore(client, { policy });
   const { log } = options;
-  return (userId, date, choices) => generateMission({ userId, date, store, generator, log, choices });
+  return (userId, date, choices, studyDates) => generateMission({ userId, date, store, generator, log, choices, studyDates });
 }
 
 /**
@@ -49,9 +49,9 @@ export function createMissionPreparer(
 export function createContentProposer(
   client: SupabaseClient<Database>,
   options: Pick<MissionPreparerOptions, "log"> = {},
-): (userId: string, date: DateKey, pickedIds?: readonly string[]) => Promise<ContentProposal[]> {
+): (userId: string, date: DateKey, pickedIds?: readonly string[], studyDates?: readonly DateKey[]) => Promise<ContentProposal[]> {
   const store = createSupabaseMissionStore(client, { policy: readContentLicensePolicy() });
-  return (userId, date, pickedIds) => proposeContents({ userId, date, store, log: options.log, pickedIds });
+  return (userId, date, pickedIds, studyDates) => proposeContents({ userId, date, store, log: options.log, pickedIds, studyDates });
 }
 
 /**

@@ -1,23 +1,28 @@
 import { describe, expect, it } from "vitest";
 import type { Topic } from "@/lib/schemas/preferences";
 import { addDays } from "./dates";
-import { balanceTopics, topicOfTheDay } from "./topic-mix";
+import { balanceTopics, topicOfTheWeek } from "./topic-mix";
 
 const item = (id: string, ...topics: Topic[]) => ({ id, topics });
 const ids = (list: { id: string }[]) => list.map((i) => i.id);
 
-describe("topicOfTheDay", () => {
+describe("topicOfTheWeek", () => {
   it("gives each domain its turn, whatever the order they were chosen in", () => {
-    const days = [0, 1, 2, 3].map((n) => addDays("2026-12-26", n));
-    const turns = days.map((d) => topicOfTheDay(["sport", "cinéma", "société"], d));
+    const days = [0, 1, 2, 3].map((n) => addDays("2026-12-28", 7 * n));
+    const turns = days.map((d) => topicOfTheWeek(["sport", "cinéma", "société"], d));
     expect(new Set(turns.slice(0, 3))).toEqual(new Set(["sport", "cinéma", "société"]));
     expect(turns[3]).toBe(turns[0]);
-    expect(days.map((d) => topicOfTheDay(["société", "sport", "cinéma"], d))).toEqual(turns);
+    expect(days.map((d) => topicOfTheWeek(["société", "sport", "cinéma"], d))).toEqual(turns);
+  });
+
+  it("stays on the same domain from Monday to Sunday", () => {
+    const week = [0, 1, 2, 3, 4, 5, 6].map((n) => topicOfTheWeek(["sport", "cinéma", "société"], addDays("2026-12-28", n)));
+    expect(new Set(week).size).toBe(1);
   });
 
   it("handles dates before the start and no domain", () => {
-    expect(topicOfTheDay(["sport", "cinéma"], "2025-12-31")).toBeDefined();
-    expect(topicOfTheDay([], "2026-12-26")).toBeUndefined();
+    expect(topicOfTheWeek(["sport", "cinéma"], "2025-12-31")).toBeDefined();
+    expect(topicOfTheWeek([], "2026-12-26")).toBeUndefined();
   });
 });
 

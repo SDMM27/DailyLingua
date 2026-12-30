@@ -11,12 +11,14 @@ import { DemoNotice } from "@/components/ui/primitives";
 import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
 import { Cover } from "@/components/voyage/cover";
 import { QuietRow } from "@/components/voyage/quiet-row";
+import { WeekChip } from "@/components/voyage/week-chip";
 import { CafeScene, UnitScene } from "@/components/voyage/scenes";
 import { BookIcon, CardsIcon, CompassIcon, FlameIcon, PenIcon, PlayIcon, SlidersIcon } from "@/components/icons";
 import { appendPicks } from "@/lib/domain/content-pick";
 import { CONTENT_TYPE_LABELS } from "@/lib/domain/labels";
 import { CUSTOM_LESSON_LEVELS } from "@/lib/schemas/custom-lesson";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
+import type { Language } from "@/lib/schemas/common";
 import { getPushConfig } from "@/lib/push/server";
 import { dayPart, formatLongDate, toDateKey } from "@/lib/domain/dates";
 import { languageInfo } from "@/lib/domain/languages";
@@ -127,7 +129,8 @@ export default async function DashboardPage() {
 
   const streak = computeStreak(studyDates, today, studyWeekdays);
 
-  const dueWords = dueToday(vocabulary, today, vocabularyLists).length;
+  const dueVocabulary = dueToday(vocabulary, today, vocabularyLists);
+  const dueWords = dueVocabulary.length;
   // Everything to do besides the main action, one line each: the reviews in the order of the primary
   // language's stage (learning-path.ts). Only the first ones show; the rest opens on demand.
   const moduleRows: Record<PathModule, Row[]> = {
@@ -180,7 +183,17 @@ export default async function DashboardPage() {
     ...(unassessed ? [{ key: "level", href: "/niveau", icon: SlidersIcon, title: "Évalue ton niveau", hint: "Un test court par langue" }] : []),
   ];
   const doneMinutes = mission ? completedMinutes(mission, new Set(progress?.completedActivityIds)) : 0;
-  const sceneLanguage = mainRow?.language ?? mission?.sessions[0]?.language ?? (goalsForDate(preferences.goals, today)[0] ?? preferences.goals[0]).language;
+  const pathLanguages = new Set(pathRows.map((row) => row.language));
+  const todays = goalsForDate(preferences.goals, today);
+  // The language of the main action: with no mission yet, the first one that gets a content.
+  const sceneLanguage =
+    mainRow?.language ?? mission?.sessions[0]?.language ?? (todays.find((g) => !pathLanguages.has(g.language)) ?? todays[0] ?? preferences.goals[0]).language;
+
+  // A language on the beginner path follows its units: only the others have a week.
+  const weekChip = (language: Language) => {
+    const goal = preferences.goals.find((g) => g.language === language);
+    return goal && !pathLanguages.has(language) ? <WeekChip goal={goal} studyDates={studyDates} today={today} /> : null;
+  };
 
   const session = mission?.sessions[0];
   const missionDone = mission !== null && doneMinutes >= missionMinutes(mission);
@@ -190,7 +203,7 @@ export default async function DashboardPage() {
       {/* The first screen holds the day, whatever the height of the phone: the picture gives up its height.
           Taken off the height: the page's own paddings, with the tab bar. */}
       <div className="flex min-h-[calc(100dvh-7.25rem-env(safe-area-inset-bottom))] flex-col md:min-h-0">
-        <header className="flex min-h-11 items-center justify-between gap-4">
+        <header className="flex min-h-11 flex-wrap items-center justify-between gap-4">
           <p className="text-sm font-semibold text-ink-soft">
             <span lang={sceneLanguage} className={languageStyle(sceneLanguage).text}>
               {languageInfo(sceneLanguage).greetings[greetingPart]}
@@ -223,6 +236,7 @@ export default async function DashboardPage() {
           ) : mission && session ? (
             <Hero
               picture={<Cover topics={session.content.topics} />}
+              badge={weekChip(session.language)}
               title={session.content.title}
               titleLang={session.language}
               text={`${CONTENT_TYPE_LABELS[session.content.type]} · ${session.content.source.name} · ${missionMinutes(mission)} min aujourd’hui`}
@@ -237,7 +251,7 @@ export default async function DashboardPage() {
           ) : (
             // Reading the contents to choose from takes several queries: the rest of the page does not wait for it.
             <Suspense fallback={<HeroLoading />}>
-              <TodayContent />
+              <TodayContent weekChip={weekChip} dueWords={(language) => dueVocabulary.filter((word) => word.language === language).length} />
             </Suspense>
           )}
         </section>
@@ -285,8 +299,8 @@ type Row = ComponentProps<typeof QuietRow> & { key: string };
 /** Makes a scene fill the space the screen leaves it. */
 const FILL = "absolute inset-0 !h-full";
 
-/** The content proposed first today (a video whenever there is one at the learner's level), ready to start in one tap. */
-async function TodayContent() {
+/** The main act of the day: its content ready to start in one tap, the learner's own lesson, their choice, or the words of the week. */
+async function TodayContent({ weekChip, dueWords }: { weekChip: (language: Language) => ReactNode; dueWords: (language: Language) => number }) {
   const repo = await getRepository();
   const proposals = await repo.listContentChoices().catch((error: unknown) => {
     console.warn("home: no content choices:", error);
@@ -295,11 +309,43 @@ async function TodayContent() {
   const first = proposals[0];
   if (!first) return <PrepareHero />;
   const [content] = first.options;
+  const badge = weekChip(first.language);
+  const words = dueWords(first.language);
+  if (first.act === "lesson") {
+    const lesson = await ownLesson(first.language);
+    if (lesson) return <Hero picture={<Cover topics={content.topics} />} badge={badge} other {...lesson} />;
+  }
+  if (first.act === "recall" && words > 0) {
+    return (
+      <Hero
+        picture={<CafeScene className={FILL} />}
+        badge={badge}
+        title="Retour sur ta semaine"
+        text={`${plural(words, "mot")} à revoir avant de passer à autre chose.`}
+        href="/vocabulaire"
+        action="Réviser"
+        other
+      />
+    );
+  }
+  if (first.act === "free" && first.options.length > 1) {
+    return (
+      <Hero
+        picture={<Cover topics={content.topics} />}
+        badge={badge}
+        title="Aujourd’hui, c’est toi qui choisis"
+        text="Prends ce qui te fait envie."
+        href="/mission"
+        action="Choisir"
+      />
+    );
+  }
   // The contents shown here are the ones the mission is written on.
   const params = appendPicks(new URLSearchParams({ direct: "1" }), proposals.map((p) => p.options[0].id));
   return (
     <Hero
       picture={<Cover topics={content.topics} />}
+      badge={badge}
       title={content.title}
       titleLang={first.language}
       text={`${CONTENT_TYPE_LABELS[content.type]} · ${content.sourceName} · ${content.durationMinutes} min · ${content.difficulty}`}
@@ -309,6 +355,22 @@ async function TodayContent() {
       other
     />
   );
+}
+
+/** The learner's own lesson as the act of the day, or null where none can be written for them. */
+async function ownLesson(language: Language): Promise<Pick<ComponentProps<typeof Hero>, "title" | "text" | "href" | "action"> | null> {
+  const repo = await getRepository();
+  const [preferences, today] = await Promise.all([requirePreferences(), getToday()]);
+  const goal = preferences.goals.find((g) => g.language === language);
+  if (!goal || !repo.canCreateLessons || repo.isGuest || !CUSTOM_LESSON_LEVELS.includes(goal.level)) return null;
+  const lessons = await repo.listCustomLessons().catch(() => []);
+  const mine = lessons.filter((l) => l.language === language);
+  if (mine.some((l) => l.finishedAt && toDateKey(new Date(l.finishedAt), preferences.timeZone) === today)) {
+    return { title: "Ta leçon est terminée", text: "C’est fait pour aujourd’hui." };
+  }
+  const open = mine.find((l) => !l.finished);
+  if (open) return { title: open.title ?? open.subject, text: "Ta leçon t’attend, sur le sujet que tu as choisi.", href: `/lecon/${open.id}`, action: "Ouvrir ma leçon" };
+  return { title: "Ta leçon, sur un sujet que tu aimes", text: "Choisis le sujet : tu reçois une histoire vraie à ton niveau.", href: "/lecon", action: "Choisir mon sujet" };
 }
 
 function PrepareHero({ demo = false }: { demo?: boolean }) {
@@ -346,6 +408,7 @@ function Tile({ row: { href, title, hint } }: { row: Row }) {
 /** The one thing to do now, under its picture. Without `href`, there is nothing to start. */
 function Hero({
   picture,
+  badge,
   title,
   titleLang,
   text,
@@ -355,6 +418,8 @@ function Hero({
   other = false,
 }: {
   picture: ReactNode;
+  /** Shown on the picture: where the learner is in the week. */
+  badge?: ReactNode;
   title: string;
   titleLang?: string;
   text: string;
@@ -366,7 +431,10 @@ function Hero({
 }) {
   return (
     <>
-      <div className="relative -mx-4 min-h-36 flex-1 overflow-hidden [@media(max-height:620px)]:min-h-20 sm:mx-0 sm:rounded-3xl md:min-h-72">{picture}</div>
+      <div className="relative -mx-4 min-h-36 flex-1 overflow-hidden [@media(max-height:620px)]:min-h-20 sm:mx-0 sm:rounded-3xl md:min-h-72">
+        {picture}
+        {badge}
+      </div>
       <h1 lang={titleLang} dir="auto" className="mt-4 [@media(max-height:620px)]:mt-3 line-clamp-3 [@media(max-height:620px)]:line-clamp-2 font-serif text-[1.65rem] leading-[1.15] font-semibold tracking-tight text-balance">
         {title}
       </h1>

@@ -158,20 +158,27 @@ export function diversePicks(ranked: readonly CandidateContent[], size = 3, rese
 }
 
 /**
- * Puts the best-ranked video first when the learner accepts videos: watching is the heart of the day at
- * every level. `ranked`: best first, already without the used contents. A video more than one level away from
- * the level aimed at never goes first, nor one outside the learner's domains (unless its domains are not known) or
- * about politics they did not choose. The order of the others does not change.
+ * Puts first the content that leads the day: the best-ranked one of the act's `types`, or a video when there
+ * is none (watching is the heart of the week at every level). One of the week's domain comes before the others.
+ * `ranked`: best first, already without the used contents. A content more than one level away from the level
+ * aimed at never leads, nor one outside the learner's domains (unless its domains are not known), about
+ * politics they did not choose, or of a type they left out. The order of the others does not change.
  */
-export function videoFirst(
+export function leadFirst(
   ranked: readonly CandidateContent[],
-  options: Pick<RankOptions, "level" | "difficulty" | "contentTypes" | "interests">,
+  types: readonly ContentType[],
+  options: Pick<RankOptions, "level" | "difficulty" | "contentTypes" | "interests" | "featuredTopic">,
 ): CandidateContent[] {
-  if (!options.contentTypes.includes("video")) return [...ranked];
   const levels = wantedLevels(options.level, options.difficulty);
   const interests = options.interests ?? [];
   const suits = ({ topics }: CandidateContent) =>
     interests.length === 0 || topics.length === 0 || (topics.some((t) => interests.includes(t)) && !isUnwantedPolitics(topics, interests));
-  const video = ranked.find((c) => c.type === "video" && levels.includes(c.difficulty) && suits(c));
-  return video ? [video, ...ranked.filter((c) => c.id !== video.id)] : [...ranked];
+  for (const wanted of [types, ["video"] as const]) {
+    const leads = ranked.filter(
+      (c) => (wanted as readonly ContentType[]).includes(c.type) && options.contentTypes.includes(c.type) && levels.includes(c.difficulty) && suits(c),
+    );
+    const lead = leads.find((c) => options.featuredTopic && c.topics.includes(options.featuredTopic)) ?? leads[0];
+    if (lead) return [lead, ...ranked.filter((c) => c.id !== lead.id)];
+  }
+  return [...ranked];
 }

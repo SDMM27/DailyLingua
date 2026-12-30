@@ -4,7 +4,8 @@ import { loadFrequencyRanks } from "@/lib/frequency";
 import { checkStress } from "@/lib/stress";
 import { wantedLevels } from "@/lib/domain/levels";
 import { goalsForDate } from "@/lib/domain/schedule";
-import { isUnwantedPolitics, topicOfTheDay } from "@/lib/domain/topic-mix";
+import { isUnwantedPolitics, topicOfTheWeek } from "@/lib/domain/topic-mix";
+import { ACT_TYPES, weekStep, type WeekAct } from "@/lib/domain/week-plan";
 import { splitBudget, totalMinutes } from "@/lib/domain/time-budget";
 import type { CefrLevel, ContentType, DateKey, Language } from "@/lib/schemas/common";
 import {
@@ -31,7 +32,7 @@ import type { UnitProgress } from "@/lib/schemas/unit";
 import { onPath } from "@/lib/units/path";
 import { GenerationError } from "./errors";
 import { chooseProductionMode, planActivities, productionActivityKind, productionTargetLength } from "./plan-activities";
-import { diversePicks, rankCandidates, videoFirst, type ContentOption } from "./select-contents";
+import { diversePicks, rankCandidates, leadFirst, type ContentOption } from "./select-contents";
 import { createTemplateGenerator } from "./template-generator";
 import { validateGeneratedMission, type ValidatedSession } from "./validate";
 
@@ -122,6 +123,8 @@ export interface GenerateMissionInput {
    * longer usable the mission fails with `CHOICE_UNAVAILABLE`: another content is never used in silence.
    */
   choices?: Partial<Record<Language, string>>;
+  /** Days the learner studied: they tell the act of the day. Unknown: the calendar does. */
+  studyDates?: readonly DateKey[];
 }
 
 export type FrequencyLoader = (language: Language) => Promise<FrequencyRanks>;
@@ -171,7 +174,7 @@ function rankOptions(o: PoolOptions) {
     now: o.now,
     frequency: o.frequency ? { language: o.goal.language, ranks: o.frequency } : undefined,
     interests: o.topic ? [o.topic, ...o.goal.topics] : o.goal.topics,
-    featuredTopic: o.topic ?? topicOfTheDay(o.goal.topics, o.date),
+    featuredTopic: o.topic ?? topicOfTheWeek(o.goal.topics, o.date),
   };
 }
 
@@ -222,22 +225,34 @@ async function loadFeatured(store: Pick<MissionStore, "listCandidates">, o: Pool
 }
 
 /**
- * Videos at the learner's levels, read on their own: the newest contents of a language are mostly articles
- * and may hold none. An extra: when they cannot be read, the proposals go without them.
+ * Contents that can lead the act at the learner's levels, read on their own: the newest contents of a language
+ * are mostly articles and may hold none. Those of the week's domain and of the learner's domains are read apart,
+ * so that an older one that suits is found. An extra: when they cannot be read, the proposals go without them.
  */
-async function loadVideos(store: Pick<MissionStore, "listCandidates">, o: PoolOptions, log: (message: string) => void): Promise<CandidateContent[]> {
-  if (!o.goal.contentTypes.includes("video")) return [];
+async function loadLeads(
+  store: Pick<MissionStore, "listCandidates">,
+  o: PoolOptions,
+  act: WeekAct,
+  log: (message: string) => void,
+): Promise<CandidateContent[]> {
   const levels = wantedLevels(o.goal.level, o.preferences.difficulty);
+  const { featuredTopic, interests } = rankOptions(o);
+  // Each group on its own: podcasts published daily must not hide the videos.
+  const groups = [ACT_TYPES[act], ...(ACT_TYPES[act].includes("video") ? [] : [["video"] as const])]
+    .map((types) => types.filter((t) => o.goal.contentTypes.includes(t)))
+    .filter((types) => types.length > 0);
+  const scopes = [undefined, ...(interests.length > 0 ? [interests] : []), ...(featuredTopic ? [[featuredTopic]] : [])];
   try {
-    const found = await store.listCandidates(o.goal.language, {
-      contentTypes: ["video"],
-      levels,
-      declaredSourceIds: o.declaredSourceIds,
-      limit: CANDIDATE_POOL,
-    });
-    return found.filter((c) => c.type === "video");
+    const found = await Promise.all(
+      groups.flatMap((contentTypes) =>
+        scopes.map((topics) =>
+          store.listCandidates(o.goal.language, { contentTypes, levels, ...(topics && { topics }), declaredSourceIds: o.declaredSourceIds, limit: CANDIDATE_POOL }),
+        ),
+      ),
+    );
+    return found.flat();
   } catch (error) {
-    log(`generation: no videos in ${o.goal.language}: ${describeError(error).message}`);
+    log(`generation: no content for ${act} in ${o.goal.language}: ${describeError(error).message}`);
     return [];
   }
 }
@@ -415,7 +430,7 @@ export function describeError(error: unknown): { reason: string; message: string
   return { reason: "error", message: error instanceof Error ? error.message : String(error) };
 }
 
-type DayInput = Pick<GenerateMissionInput, "userId" | "date" | "store" | "log" | "loadFrequency">;
+type DayInput = Pick<GenerateMissionInput, "userId" | "date" | "store" | "log" | "loadFrequency" | "studyDates">;
 
 /**
  * The goals of the day that get an authentic content: worked on that weekday and not on the beginner
@@ -494,6 +509,8 @@ const PROPOSAL_WINDOW = 12;
 
 export interface ContentProposal {
   language: Language;
+  /** The act of the day in the week of this language. */
+  act: WeekAct;
   /** Best first: the first one is the recommended choice, or the content the learner picked. */
   options: ContentOption[];
   /** The first option was picked by the learner in the reading list. */
@@ -516,20 +533,21 @@ export async function proposeContents(
   const pickedIds = input.pickedIds ?? [];
   const startedAt = (input.now ?? (() => new Date()))();
   const { pools, poolOptions, excludeIds } = await loadDayPools(input, preferences, todays, startedAt, pickedIds);
-  const videos = new Map(
+  const actOf = (goal: Preferences["goals"][number]) => weekStep(goal.days, input.studyDates, input.date).act;
+  const leads = new Map(
     await Promise.all(
-      [...poolOptions].map(async ([language, options]) => [language, await loadVideos(input.store, options, input.log ?? (() => {}))] as const),
+      [...poolOptions].map(async ([language, options]) => [language, await loadLeads(input.store, options, actOf(options.goal), input.log ?? (() => {}))] as const),
     ),
   );
   return todays.flatMap((goal) => {
     const usable = pools.get(goal.language);
     const options = poolOptions.get(goal.language);
     if (!usable || !options) return [];
-    const pool = [...new Map([...usable, ...(videos.get(goal.language) ?? [])].map((c) => [c.id, c])).values()];
+    const pool = [...new Map([...usable, ...(leads.get(goal.language) ?? [])].map((c) => [c.id, c])).values()];
     const pickedId = pickedIds.findLast((id) => !excludeIds.has(id) && pool.some((c) => c.id === id));
     const picked = pool.find((c) => c.id === pickedId);
     const ranking = rankOptions(options);
-    const all = videoFirst(rankCandidates(pool, { ...ranking, limit: pool.length }), ranking);
+    const all = leadFirst(rankCandidates(pool, { ...ranking, limit: pool.length }), ACT_TYPES[actOf(goal)], ranking);
     const featured = all.find((c) => isFeatured(c, options));
     const proposed = diversePicks(all.slice(0, PROPOSAL_WINDOW), PROPOSALS, featured);
     const picks = picked ? [picked, ...proposed.filter((c) => c.id !== picked.id)].slice(0, PROPOSALS) : proposed;
@@ -537,6 +555,7 @@ export async function proposeContents(
     return [
       {
         language: goal.language,
+        act: actOf(goal),
         options: picks.map(({ id, type, title, sourceName, difficulty, durationMinutes, topics }) => ({
           id, type, title, sourceName, difficulty, durationMinutes, topics,
         })),
@@ -606,7 +625,8 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
           ...poolOptions.get(goal.language)!, // set with its pool
           minutes: shares[index].minutes,
           pool: pools.get(goal.language) ?? [],
-          productionMode: chooseProductionMode(date, goal.days, preferences.goals.indexOf(goal)),
+          productionMode:
+            weekStep(goal.days, input.studyDates, date).act === "speak" ? "spoken" : chooseProductionMode(date, goal.days, preferences.goals.indexOf(goal)),
           chosenId: input.choices?.[goal.language],
           dueWords: dueWords.get(goal.language),
         }),

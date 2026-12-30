@@ -13,7 +13,7 @@ import { GenerationError } from "./errors";
 import { productionTargetLength } from "./plan-activities";
 import { buildRanks } from "@/lib/domain/frequency";
 import { buildUserMessage } from "./prompt";
-import { topicOfTheDay } from "@/lib/domain/topic-mix";
+import { topicOfTheWeek } from "@/lib/domain/topic-mix";
 import { buildSessionRequest, CHOICE_UNAVAILABLE, generateMission, planSession, proposeContents, type MissionStore, type PlannedSession } from "./generate-mission";
 import { createTemplateGenerator } from "./template-generator";
 
@@ -758,6 +758,42 @@ describe("content choice", () => {
     expect(it1.options[0].id).toBe("it-1");
   });
 
+  it("follows the week: a podcast to listen to, a text on lesson day, and a video when there is neither", async () => {
+    const goal = { ...preferences.goals[0], days: [1, 2, 3, 4, 5, 6, 7], contentTypes: ["article" as const, "video" as const, "podcast" as const] };
+    const all = [content("it", 1), content("it", 2, { type: "video" }), content("it", 3, { type: "podcast" })];
+    const lead = async (studyDates: string[], pool = all) => {
+      const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools: { it: pool } });
+      const [it] = await proposeContents({ userId: "u1", date: "2026-10-14", store, now: () => NOW, studyDates });
+      return [it.act, it.options[0].type];
+    };
+    expect(await lead([])).toEqual(["watch", "video"]);
+    expect(await lead(["2026-10-12"])).toEqual(["listen", "podcast"]);
+    expect(await lead(["2026-10-12", "2026-10-13"])).toEqual(["lesson", "article"]);
+    expect(await lead(["2026-10-12"], all.slice(0, 2))).toEqual(["listen", "video"]);
+  });
+
+  it("puts the video of the week's domain before a better ranked one", async () => {
+    const goal = { ...preferences.goals[0], topics: ["sport", "cinéma"] as Topic[], contentTypes: ["article" as const, "video" as const] };
+    const week = topicOfTheWeek(goal.topics, "2026-10-13")!;
+    const other = week === "sport" ? "cinéma" : "sport";
+    const it1 = content("it", 1, { type: "video", topics: [other], difficulty: "B1" });
+    const it2 = content("it", 2, { type: "video", topics: [week], difficulty: "B2", publishedAt: "2026-09-01T08:00:00Z" });
+    const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools: { it: [it1, it2] } });
+    const [it] = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW });
+    expect(it.options[0].id).toBe("it-2");
+  });
+
+  it("asks to speak on the speaking day", async () => {
+    const goal = { ...preferences.goals[0], days: [1, 2, 3, 4, 5, 6, 7] };
+    const days = ["2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15"];
+    for (const date of ["2026-10-16", "2026-10-17"]) {
+      const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools });
+      const generator = aiGenerator();
+      await generateMission({ userId: "u1", date, store, generator, now: () => NOW, studyDates: days });
+      expect(generator.requests[0].sessions[0].productionMode).toBe("spoken");
+    }
+  });
+
   it("proposes nothing without preferences", async () => {
     const { store } = memoryStore({ prefs: null, pools });
     expect(await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW })).toEqual([]);
@@ -831,7 +867,8 @@ describe("content choice", () => {
     const quiz = content("ru", 0, { title: "mousquetaires", difficulty: "C1", topics: ["culture"], publishedAt: "2026-12-25T11:45:00Z" });
     const recommended: string[] = [];
     let sportDays = 0;
-    for (const day of ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]) {
+    // One day in each of six weeks: every domain gets its week twice.
+    for (const day of ["2026-12-26", "2027-01-02", "2027-01-09", "2027-01-16", "2027-01-23", "2027-01-30"]) {
       const fresh = (n: number, overrides: Partial<CandidateContent>) =>
         content("ru", n, { publishedAt: `${day}T06:00:00Z`, sourceName: `S${n}`, ...overrides });
       // Many C1 contents, so that a B2 one is out of the best ranked.
@@ -839,7 +876,7 @@ describe("content choice", () => {
       const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools: { ru: [quiz, fresh(1, { difficulty: "B2", topics: ["sport"] }), ...others] } });
       const [ru] = await proposeContents({ userId: "u1", date: day, store, now: () => new Date(`${day}T15:00:00Z`) });
       recommended.push(ru.options[0].id);
-      if (topicOfTheDay(goal.topics, day) === "sport") {
+      if (topicOfTheWeek(goal.topics, day) === "sport") {
         sportDays++;
         expect(ru.options.map((o) => o.id)).toContain("ru-1");
       }

@@ -4,7 +4,7 @@ import { fetchPreferences } from "@/lib/data/supabase-repository";
 import type { ContentLicensePolicy } from "@/lib/schemas/content";
 import { dateKeySchema, languageSchema, type Language } from "@/lib/schemas/common";
 import { topicSchema, type Topic } from "@/lib/schemas/preferences";
-import { candidateContentSchema } from "@/lib/schemas/generation";
+import { candidateContentSchema, generatedProductionModeSchema } from "@/lib/schemas/generation";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { SessionNotFoundError, SessionReplacementInProgressError, SessionReplacementLimitError } from "./errors";
 import type { MissionStore } from "./generate-mission";
@@ -157,7 +157,7 @@ export function createSupabaseMissionStore(
       const { data, error } = await client
         .from("mission_sessions")
         .select(
-          "mission_id, position, language, missions!inner ( mission_date ), mission_activities ( estimated_minutes )",
+          "mission_id, position, language, mode:production->>mode, missions!inner ( mission_date ), mission_activities ( estimated_minutes )",
         )
         .eq("id", sessionId)
         .eq("user_id", userId)
@@ -170,6 +170,7 @@ export function createSupabaseMissionStore(
         language: languageSchema.parse(data.language),
         position: data.position,
         minutes: data.mission_activities.reduce((sum, a) => sum + a.estimated_minutes, 0),
+        productionMode: generatedProductionModeSchema.safeParse(data.mode).data ?? null,
       };
     },
 
