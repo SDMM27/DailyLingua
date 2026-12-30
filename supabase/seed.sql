@@ -175,25 +175,25 @@ declare
     {
       "language": "it",
       "content": {
-        "title": "La pausa caffè, un rito che cambia",
-        "type": "podcast",
+        "title": "La Storia Della Pizza in Italia In Pochi Minuti",
+        "type": "video",
         "language": "it",
         "source": {
-          "name": "Il Post",
-          "homepage": "https://www.ilpost.it/podcasts/"
+          "name": "Italiano Automatico",
+          "homepage": "https://www.youtube.com/"
         },
-        "url": "https://www.ilpost.it/podcasts/",
-        "topics": ["société", "gastronomie"],
-        "difficulty": "B2",
-        "durationMinutes": 4,
-        "summary": "Un court épisode sur l'évolution du café au bar en Italie : prix, habitudes, et ce que le rituel dit du quotidien.",
+        "url": "https://www.youtube.com/watch?v=BNF7uSEayzk",
+        "topics": ["gastronomie", "histoire"],
+        "difficulty": "B1",
+        "durationMinutes": 5,
+        "summary": "D'où vient la pizza, et comment elle est devenue un symbole de l'Italie.",
         "transcriptAvailable": false
       },
       "activities": [
         {
-          "id": "it-listen",
-          "kind": "listening",
-          "title": "Écouter l'extrait (4 min)",
+          "id": "it-watch",
+          "kind": "watching",
+          "title": "Regarder la vidéo",
           "estimatedMinutes": 4
         },
         {
@@ -304,6 +304,7 @@ begin
     ('Arzamas', 'https://arzamas.academy'),
     ('ПостНаука', 'https://postnauka.org'),
     ('Il Post', 'https://www.ilpost.it'),
+    ('Italiano Automatico', 'https://www.youtube.com/'),
     ('Rai Radio 3', 'https://www.raiplaysound.it'),
     ('Медуза', 'https://meduza.io'),
     ('Focus', 'https://www.focus.it');
