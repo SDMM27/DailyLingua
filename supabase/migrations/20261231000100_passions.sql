@@ -39,11 +39,14 @@ create table public.lesson_ideas (
 
 alter table public.lesson_ideas enable row level security;
 revoke all on public.lesson_ideas from anon, authenticated;
-grant select on public.lesson_ideas to authenticated;
+grant select, delete on public.lesson_ideas to authenticated;
 grant select, insert, update, delete on public.lesson_ideas to service_role;
 
 create policy "lesson_ideas: owner reads" on public.lesson_ideas
   for select to authenticated using (user_id = (select auth.uid()));
+
+create policy "lesson_ideas: owner removes" on public.lesson_ideas
+  for delete to authenticated using (user_id = (select auth.uid()));
 
 -- One row per request to the model, kept without a link to a person once the account is deleted.
 create table public.lesson_idea_requests (

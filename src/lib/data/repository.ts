@@ -92,7 +92,7 @@ import { buildMockHistory, buildMockStudyDates } from "./mock/history";
 import { buildMockMission } from "./mock/mission";
 import { MOCK_PREFERENCES } from "./mock/preferences";
 import { buildMockCustomLesson } from "./mock/custom-lesson";
-import type { LessonIdea, LessonIdeasResult, Passion } from "@/lib/schemas/passion";
+import type { LessonIdea, LessonIdeasResult, Passion, RequestLessonIdeasInput } from "@/lib/schemas/passion";
 import { MOCK_PASSIONS, buildMockLessonIdeas } from "./mock/passions";
 import { buildMockAlphabetCards } from "./mock/alphabet";
 import { buildMockGrammarCards } from "./mock/grammar";
@@ -337,8 +337,8 @@ export interface DailyLinguaRepository {
   removePassion(id: string): Promise<void>;
   /** The saved ideas for a language, or null when there are none or the passions changed since. */
   getLessonIdeas(language: Language): Promise<LessonIdea[] | null>;
-  /** Draws new ideas from the passions, and saves them. */
-  requestLessonIdeas(language: Language): Promise<LessonIdeasResult>;
+  /** The saved ideas when they still match, otherwise (or with `more`) new ones, which are saved. */
+  requestLessonIdeas(input: RequestLessonIdeasInput): Promise<LessonIdeasResult>;
 
   /** Latest placement test (completed or skipped) of each of the user's languages that has one. */
   listPlacementTests(): Promise<PlacementSummary[]>;

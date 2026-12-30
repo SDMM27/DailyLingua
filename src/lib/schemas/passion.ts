@@ -30,7 +30,11 @@ export const lessonIdeaSchema = z.object({
 export type LessonIdea = z.infer<typeof lessonIdeaSchema>;
 export const lessonIdeasSchema = z.array(lessonIdeaSchema).min(1);
 
-export const requestLessonIdeasInputSchema = z.object({ language: languageSchema });
+export const requestLessonIdeasInputSchema = z.object({
+  language: languageSchema,
+  /** Asks for other ideas; otherwise the saved ones are given when they still match the shelf. */
+  more: z.boolean().default(false),
+});
 export type RequestLessonIdeasInput = z.infer<typeof requestLessonIdeasInputSchema>;
 
 export const lessonIdeasResultSchema = z.discriminatedUnion("status", [

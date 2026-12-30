@@ -16,17 +16,17 @@ const REFUSALS: Record<Exclude<LessonIdeasResult["status"], "ready">, string> = 
   guest: "Crée ton compte pour recevoir des idées.",
   level: "Les leçons sur mesure commencent au niveau B1.",
   empty: "Ajoute d’abord une passion à ton étagère.",
-  limit: "Tu as déjà reçu beaucoup d’idées. Reviens demain pour de nouvelles.",
+  limit: "Tu as déjà reçu beaucoup d’idées. Reviens un peu plus tard pour de nouvelles.",
   unavailable: "Les idées ne sont pas arrivées. Réessaie dans un instant.",
 };
 
-async function requestIdeas(language: Language): Promise<{ ideas: LessonIdea[] } | { error: string }> {
+async function requestIdeas(language: Language, more: boolean): Promise<{ ideas: LessonIdea[] } | { error: string }> {
   try {
     const response = await fetch("/api/lesson-ideas", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ language }),
-      signal: AbortSignal.timeout(60_000),
+      body: JSON.stringify({ language, more }),
+      signal: AbortSignal.timeout(110_000),
     });
     if (!response.ok) return { error: FAILED };
     const result = lessonIdeasResultSchema.parse(await response.json());
@@ -58,24 +58,29 @@ export function IdeaList({
   const asked = useRef(false);
   const info = languageInfo(language);
 
-  const search = useCallback(async () => {
-    const result = await requestIdeas(language);
-    setSearching(false);
-    if ("error" in result) setError(result.error);
-    else setIdeas(result.ideas);
-  }, [language]);
+  const search = useCallback(
+    async (other: boolean) => {
+      const result = await requestIdeas(language, other);
+      setSearching(false);
+      if ("error" in result) return setError(result.error);
+      setIdeas(result.ideas);
+      // So that « Back » finds the page with these ideas.
+      router.refresh();
+    },
+    [language, router],
+  );
 
   useEffect(() => {
     // Once, even when React mounts twice in development: each request is counted.
     if (initial !== null || asked.current) return;
     asked.current = true;
-    void search();
+    void search(false);
   }, [initial, search]);
 
   function more() {
     setError(null);
     setSearching(true);
-    void search();
+    void search(ideas !== null);
   }
 
   async function open(idea: LessonIdea) {

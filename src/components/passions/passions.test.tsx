@@ -89,7 +89,11 @@ describe("IdeaList", () => {
     expect(screen.getByRole("status").textContent).toContain("Je feuillette ton étagère");
     expect(await screen.findByText("Titolo Elbe")).toBeTruthy();
     expect(screen.getByText(/^Surprise/)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/lesson-ideas", expect.objectContaining({ body: JSON.stringify({ language: "it", more: false }) }));
+    expect(refresh).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "D’autres histoires" }));
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/lesson-ideas", expect.objectContaining({ body: JSON.stringify({ language: "it", more: true }) }));
+    await screen.findByText("Titolo Elbe");
   });
 
   it("starts the lesson of an idea, and links to one that exists", async () => {

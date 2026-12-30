@@ -52,7 +52,7 @@ import type {
 } from "@/lib/schemas/custom-lesson";
 import type { LessonIdeasRequest } from "@/lib/generation/lesson-ideas";
 import { samePassions } from "@/lib/domain/passions";
-import { PASSION_LIMITS, lessonIdeasSchema, type LessonIdea, type LessonIdeasResult, type Passion } from "@/lib/schemas/passion";
+import { PASSION_LIMITS, lessonIdeasSchema, type LessonIdea, type LessonIdeasResult, type Passion, type RequestLessonIdeasInput } from "@/lib/schemas/passion";
 import type { StartCustomLessonRequest } from "@/lib/generation/custom-lesson-service";
 import type { GradeAssessmentOutcome } from "@/lib/assessment/grade-assessment";
 import { AssessmentNotFoundError } from "@/lib/assessment/supabase-store";
@@ -1304,10 +1304,26 @@ export function createSupabaseRepository(
     return { ...result, saved: Boolean(data?.length) };
   }
 
+  const SAME_LESSON_MS = 24 * 60 * 60 * 1000;
+
   async function createCustomLesson({ language, subject }: CreateCustomLessonInput): Promise<CreateCustomLessonResult> {
     if (!options.startCustomLesson) return { status: "unavailable" };
     const goal = (await getPreferences())?.goals.find((g) => g.language === language);
     if (!goal) throw new UserFacingError("Cette langue ne fait pas partie de tes langues.");
+    // A second tap from an older page must not pay for the same lesson again.
+    const { data: same, error } = await client
+      .from("custom_lessons")
+      .select("id, status, created_at")
+      .eq("user_id", userId)
+      .eq("language", language)
+      .eq("subject", subject)
+      .neq("status", "failed")
+      .gte("created_at", new Date(Date.now() - SAME_LESSON_MS).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (error) throw new Error(`Supabase (leçons sur mesure) : ${error.message}`);
+    const existing = same.find((row) => row.status === "ready" || !isAbandoned(row.created_at));
+    if (existing) return { status: "started", id: existing.id };
     return options.startCustomLesson({ userId, isGuest: Boolean(options.isGuest), language, subject, level: goal.level });
   }
 
@@ -1376,15 +1392,23 @@ export function createSupabaseRepository(
     return data;
   }
 
+  /** The saved ideas quote the passions: they go with the one removed or reworded. */
+  async function forgetLessonIdeas(): Promise<void> {
+    const { error } = await client.from("lesson_ideas").delete().eq("user_id", userId);
+    if (error) throw new Error(`Supabase (idées de leçons) : ${error.message}`);
+  }
+
   async function updatePassion({ id, label }: Passion): Promise<void> {
     const { data, error } = await client.from("passions").update({ label }).eq("id", id).eq("user_id", userId).select("id");
     if (error) throw passionError(error);
     if (data.length === 0) throw new UserFacingError("Cette passion n’est plus sur ton étagère.");
+    await forgetLessonIdeas();
   }
 
   async function removePassion(id: string): Promise<void> {
     const { error } = await client.from("passions").delete().eq("id", id).eq("user_id", userId);
     if (error) throw passionError(error);
+    await forgetLessonIdeas();
   }
 
   async function getLessonIdeas(language: Language): Promise<LessonIdea[] | null> {
@@ -1393,12 +1417,15 @@ export function createSupabaseRepository(
       listPassions(),
     ]);
     if (error) throw new Error(`Supabase (idées de leçons) : ${error.message}`);
-    if (!data || !samePassions(data.passions, passions.map((p) => p.label))) return null;
+    if (!data || !samePassions(data.passions, passions.slice(0, PASSION_LIMITS.count).map((p) => p.label))) return null;
     return lessonIdeasSchema.parse(data.ideas);
   }
 
-  async function requestLessonIdeas(language: Language): Promise<LessonIdeasResult> {
+  async function requestLessonIdeas({ language, more }: RequestLessonIdeasInput): Promise<LessonIdeasResult> {
     if (!options.suggestLessonIdeas) return { status: "unavailable" };
+    // The browser may show an older page (« Back »): what was already paid for is given again.
+    const saved = more ? null : await getLessonIdeas(language);
+    if (saved) return { status: "ready", ideas: saved };
     const goal = (await getPreferences())?.goals.find((g) => g.language === language);
     if (!goal) throw new UserFacingError("Cette langue ne fait pas partie de tes langues.");
     const [passions, { data: past, error }] = await Promise.all([

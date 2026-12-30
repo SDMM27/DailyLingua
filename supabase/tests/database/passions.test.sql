@@ -3,7 +3,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(22);
 
 insert into auth.users (instance_id, id, aud, role, email) values
   ('00000000-0000-0000-0000-000000000000', 'a0000000-0000-4000-8000-0000000000dd', 'authenticated', 'authenticated', 'pa-a@test.invalid'),
@@ -43,10 +43,18 @@ select set_config('request.jwt.claims', '{"sub": "b0000000-0000-4000-8000-000000
 select is((select count(*)::int from public.passions), 0, 'B does not see the passions of A');
 select is((select count(*)::int from public.lesson_ideas), 0, 'nor their ideas');
 delete from public.passions;
+delete from public.lesson_ideas;
 update public.custom_lessons set feedback = 'not_for_me';
 reset role;
-select is((select label from public.passions), 'Napoléon à Elbe', 'nor remove them');
-select is((select feedback from public.custom_lessons where subject = 'Pompéi'), 'more', 'nor answer for A');
+select is((select label from public.passions where user_id = 'a0000000-0000-4000-8000-0000000000dd'), 'Napoléon à Elbe', 'nor remove them');
+select is((select count(*)::int from public.lesson_ideas where user_id = 'a0000000-0000-4000-8000-0000000000dd'), 1, 'nor remove their ideas');
+select is((select feedback from public.custom_lessons where subject = 'Pompéi' and user_id = 'a0000000-0000-4000-8000-0000000000dd'), 'more', 'nor answer for A');
+
+select set_config('request.jwt.claims', '{"sub": "a0000000-0000-4000-8000-0000000000dd", "role": "authenticated"}', true);
+set local role authenticated;
+delete from public.lesson_ideas;
+select is((select count(*)::int from public.lesson_ideas), 0, 'A can remove their own ideas');
+reset role;
 
 select * from finish();
 rollback;

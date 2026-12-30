@@ -14,7 +14,7 @@ export async function handleLessonIdeas(request: Request, { getRepository }: Les
   const parsed = requestLessonIdeasInputSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Langue inconnue." }, { status: 400 });
   try {
-    return Response.json(await repo.requestLessonIdeas(parsed.data.language));
+    return Response.json(await repo.requestLessonIdeas(parsed.data));
   } catch (error) {
     if (error instanceof UserFacingError) return Response.json({ error: error.message }, { status: 400 });
     console.error(error instanceof Error ? error.message : "lesson ideas failed");

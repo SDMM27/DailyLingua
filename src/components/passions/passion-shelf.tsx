@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { addPassion, removePassion, updatePassion } from "@/app/actions/passions";
 import type { ActionResult } from "@/app/actions/result";
 import { callAction } from "@/components/app-update/call-action";
@@ -245,7 +245,8 @@ function EditFields({
 /** A native modal: it keeps the focus inside, closes with Escape and gives the focus back. */
 function BottomSheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Before the element leaves the page: a dialog removed while open does not give the focus back.
+  useLayoutEffect(() => {
     const element = dialog.current;
     element?.showModal();
     return () => element?.close();

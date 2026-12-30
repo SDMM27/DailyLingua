@@ -17,7 +17,7 @@ describe("handleLessonIdeas", () => {
   it("answers with the outcome", async () => {
     const { response, requestLessonIdeas } = await call({ language: "it" });
     expect(await response.json()).toEqual({ status: "limit" });
-    expect(requestLessonIdeas).toHaveBeenCalledWith("it");
+    expect(requestLessonIdeas).toHaveBeenCalledWith({ language: "it", more: false });
   });
   it("refuses the demo and an unknown language", async () => {
     expect((await call({ language: "it" }, { isDemo: true })).response.status).toBe(403);

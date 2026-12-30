@@ -358,7 +358,7 @@ function LessonReader({
             </ul>
           </>
         )}
-        <Link href="/passions/idees" className="mt-4 mr-7 inline-flex min-h-11 items-center text-[15px] font-medium text-ink-soft underline underline-offset-4">
+        <Link href={`/passions/idees?langue=${language}`} className="mt-4 mr-7 inline-flex min-h-11 items-center text-[15px] font-medium text-ink-soft underline underline-offset-4">
           D’après mes passions
         </Link>
         <Link href="/lecon" className="mt-4 inline-flex min-h-11 items-center text-[15px] font-medium text-ink-soft underline underline-offset-4">
