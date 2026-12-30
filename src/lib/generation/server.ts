@@ -1,5 +1,7 @@
 import "server-only";
+import { after } from "next/server";
 import type { DateKey } from "@/lib/schemas/common";
+import type { CreateCustomLessonResult } from "@/lib/schemas/custom-lesson";
 import type { VocabularyTranslationResult } from "@/lib/schemas/vocabulary";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { gradeAssessment, type GradeAssessmentOutcome } from "@/lib/assessment/grade-assessment";
@@ -8,10 +10,13 @@ import { createSupabaseAssessmentStore } from "@/lib/assessment/supabase-store";
 import { createClaudeAssessmentGrader } from "./assessment-grading";
 import {
   readAssessmentGradingConfig,
+  readCustomLessonConfig,
   readGuestDailyMissionCap,
   readVocabularyTranslationConfig,
   readWritingFeedbackConfig,
 } from "./config";
+import { createSupabaseCustomLessonStore, startCustomLesson, type StartCustomLessonRequest } from "./custom-lesson-service";
+import { createLessonWriterDeps } from "./write-custom-lesson";
 import type { ContentProposal, GenerateMissionOutcome } from "./generate-mission";
 import { createContentProposer, createMissionPreparer, createSessionReplacer } from "./preparer";
 import type { Language } from "@/lib/schemas/common";
@@ -136,6 +141,23 @@ export function wordLookup(): ((input: LookUpWordRequest) => Promise<LookUpWordO
     lookUpWord(input, {
       store: createSupabaseVocabularyTranslationStore(createSupabaseAdminClient()),
       explain: createClaudeWordExplainer({ apiKeys: config.apiKeys, model: config.model }),
+      log: console.warn,
+    });
+}
+
+/**
+ * Starts a lesson on a chosen subject, or null when the feature is off (see `readCustomLessonConfig`). The
+ * writing goes on after the response, within the `maxDuration` of the route. Same rule on the user's id.
+ */
+export function customLessonStarter(): ((input: StartCustomLessonRequest) => Promise<CreateCustomLessonResult>) | null {
+  const config = readCustomLessonConfig();
+  if (!config.enabled) return null;
+  return (input) =>
+    startCustomLesson(input, {
+      store: createSupabaseCustomLessonStore(createSupabaseAdminClient()),
+      writer: createLessonWriterDeps({ ...config, log: console.warn }),
+      cap: config.monthlyCap,
+      later: after,
       log: console.warn,
     });
 }

@@ -207,6 +207,46 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"custom_lesson_usage": {
+                  Row: {
+                    "cost_usd": number | null,"created_at": string,"lesson_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cost_usd"?: number | null,"created_at"?: string,"lesson_id": string
+                  }
+                  Update: {
+                    "cost_usd"?: number | null,"created_at"?: string,"lesson_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"custom_lessons": {
+                  Row: {
+                    "created_at": string,"finished_at": string | null,"id": string,"language": string,"lesson": Json | null,"level": string,"opinion": string | null,"status": string,"step": string,"subject": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"finished_at"?: string | null,"id"?: string,"language": string,"lesson"?: Json | null,"level": string,"opinion"?: string | null,"status"?: string,"step"?: string,"subject": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"finished_at"?: string | null,"id"?: string,"language"?: string,"lesson"?: Json | null,"level"?: string,"opinion"?: string | null,"status"?: string,"step"?: string,"subject"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "custom_lessons_language_fkey"
+      columns: ["language"]
+isOneToOne: false
+      referencedRelation: "languages"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "custom_lessons_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"feedback": {
                   Row: {
                     "app_version": string | null,"category": string,"created_at": string,"id": string,"message": string,"page": string | null,"user_id": string
@@ -768,6 +808,9 @@ isOneToOne: false
 { Args: { "p_budget_minutes": number,"p_max_attempts"?: number,"p_mission_date": string,"p_stale_after"?: string,"p_user_id": string }; Returns: {
               "claimed": boolean,"mission_id": string,"status": string
             }[]
+                           },
+"claim_custom_lesson":
+{ Args: { "p_cap": number,"p_language": string,"p_level": string,"p_subject": string,"p_user_id": string }; Returns: string
                            },
 "claim_vocabulary_translation":
 { Args: { "p_day": string,"p_limit": number,"p_terms": number,"p_user_id": string }; Returns: boolean
