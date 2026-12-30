@@ -18,7 +18,7 @@ import type { Language } from "@/lib/schemas/common";
 function PrivacyLink() {
   return (
     <p className="text-center text-sm">
-      <Link href="/confidentialite" className="inline-flex min-h-11 items-center underline underline-offset-4 opacity-80">
+      <Link href="/confidentialite" className="inline-flex min-h-11 items-center underline underline-offset-4">
         Politique de confidentialité
       </Link>
     </p>
