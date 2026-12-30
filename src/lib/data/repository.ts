@@ -13,6 +13,7 @@ import {
   replaceSession,
   reserveGuestMission,
   vocabularyTranslator,
+  wordLookup,
   writingFeedbackReviewer,
 } from "@/lib/generation/server";
 import { addDays, toDateKey } from "@/lib/domain/dates";
@@ -62,11 +63,13 @@ import {
   type NewVocabularyListInput,
   type RetentionStats,
   type ReviewInput,
+  type LookUpWordInput,
   type TranslateVocabularyInput,
   type UpdateVocabularyListInput,
   type VocabularyItem,
   type VocabularyList,
   type VocabularyTranslationResult,
+  type WordLookupResult,
 } from "@/lib/schemas/vocabulary";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -298,6 +301,8 @@ export interface DailyLinguaRepository {
    * day's quota is used up; `unavailable`: off, or the model failed.
    */
   suggestTranslations(input: TranslateVocabularyInput): Promise<VocabularyTranslationResult>;
+  /** Dictionary form and meaning of a word touched in a text; nothing is saved. Same outcomes and quota as above. */
+  lookUpWord(input: LookUpWordInput): Promise<WordLookupResult>;
 
   /** Latest placement test (completed or skipped) of each of the user's languages that has one. */
   listPlacementTests(): Promise<PlacementSummary[]>;
@@ -480,6 +485,9 @@ export function createMockRepository(): DailyLinguaRepository {
     async suggestTranslations() {
       return { status: "unavailable" };
     },
+    async lookUpWord() {
+      return { status: "unavailable" };
+    },
     async listPlacementTests() {
       // One completed test, to show the screen as it looks once a level was assessed.
       const language = MOCK_PREFERENCES.goals[0];
@@ -557,6 +565,7 @@ export const getRepository = cache(async (): Promise<DailyLinguaRepository> => {
     reviewWriting: writingFeedbackReviewer(),
     gradeAssessment: assessmentGrader(),
     translateVocabulary: vocabularyTranslator(),
+    lookUpWord: wordLookup(),
   });
 });
 

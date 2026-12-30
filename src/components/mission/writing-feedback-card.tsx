@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TappableText } from "@/components/vocabulary/word-lookup";
 import type { Language } from "@/lib/schemas/common";
 import {
   CORRECTION_CATEGORY_LABELS,
@@ -86,7 +87,9 @@ export function WritingFeedbackCard({
                     →
                   </span>
                   <span className="sr-only"> corrigé en </span>
-                  <span className="font-semibold">{correction.corrected}</span>
+                  <span className="font-semibold">
+                    <TappableText language={language} text={correction.corrected} />
+                  </span>
                 </p>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">{correction.explanation}</p>
                 {correctionAction?.(i)}
@@ -103,7 +106,7 @@ export function WritingFeedbackCard({
             <p className="mt-2 text-[13px] leading-relaxed text-muted">Version masquée.</p>
           ) : (
             <p lang={language} className="mt-2 font-serif leading-relaxed whitespace-pre-wrap">
-              {feedback.nativeVersion}
+              <TappableText language={language} text={feedback.nativeVersion} />
             </p>
           )}
         </div>

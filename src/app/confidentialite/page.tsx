@@ -96,7 +96,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Anthropic</strong> : rédaction des exercices de la mission, correction de tes textes et traduction des
-            mots que tu importes. Pour les
+            mots que tu importes ou que tu touches dans une mission. Pour les
             exercices, le modèle reçoit le titre, l’accroche, le média, le type, le niveau habituel et la durée des
             contenus proposés, ainsi que ton niveau, ton niveau visé, ton objectif libre s’il est renseigné, tes
             centres d’intérêt, le temps prévu et la date. Pour la correction, il reçoit le texte que tu as écrit, la
@@ -104,7 +104,8 @@ export default function PrivacyPage() {
             reçoit tes réponses aux questions et le texte que tu écris, avec les questions, les réponses attendues, la
             consigne, la langue et le niveau du bilan, de la même façon que pour les productions écrites. Pour la traduction, il reçoit les mots
             que tu demandes à traduire automatiquement (sans leur exemple ni le reste de ton vocabulaire) et leur
-            langue, et seulement si ton compte est complet. Il ne reçoit jamais ton adresse e-mail, ni le reste de
+            langue, et seulement si ton compte est complet. Quand tu touches un mot dans une mission, il reçoit ce mot,
+            la phrase où il se trouve et la langue, aux mêmes conditions. Il ne reçoit jamais ton adresse e-mail, ni le reste de
             ton vocabulaire, ni tes réponses aux quiz des missions. Anthropic n’utilise pas les données reçues par son API pour
             entraîner ses modèles.
           </li>

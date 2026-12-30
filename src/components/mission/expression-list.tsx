@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, PlusIcon } from "@/components/icons";
+import { TappableText } from "@/components/vocabulary/word-lookup";
 import type { Language } from "@/lib/schemas/common";
 import type { Expression } from "@/lib/schemas/mission";
 
@@ -28,7 +29,7 @@ export function ExpressionList({
               </p>
               <p className="text-sm text-ink-soft">{e.translation}</p>
               <p lang={language} className="mt-1.5 font-serif-italic text-[15px] text-ink-soft italic">
-                {e.example}
+                <TappableText language={language} text={e.example} />
               </p>
               {e.note && <p className="mt-1 text-xs text-muted">{e.note}</p>}
             </div>

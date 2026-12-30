@@ -182,7 +182,9 @@ describe("MissionView", () => {
       expect(actions.setActivityDone).toHaveBeenCalledWith({ activityId: "ru-read", done: true });
 
       const quiz = screen.getAllByRole("group").filter((g) => g.tagName === "FIELDSET");
-      await user.click(within(quiz[0]).getAllByRole("button")[1]);
+      await user.click(within(quiz[0]).getByRole("button", { name: "Потому что в городе в среднем теплее" }));
+      // Answered, the options are texts whose words can be touched.
+      expect(within(quiz[0]).getByRole("button", { name: "теплее" })).toBeTruthy();
       expect(actions.answerQuestion).toHaveBeenCalledWith({
         sessionId: "ru-session",
         questionId: "ru-q1",
