@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { addPassion, removePassion, updatePassion } from "@/app/actions/passions";
 import type { ActionResult } from "@/app/actions/result";
 import { callAction } from "@/components/app-update/call-action";
@@ -35,6 +35,12 @@ export function PassionShelf({ initial, canEdit }: { initial: Passion[]; canEdit
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; removed?: string } | null>(null);
   const empty = passions.length === 0;
+  const status = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // The button that opened the sheet may be gone (book removed, first book added).
+    if (notice && document.activeElement === document.body) status.current?.focus();
+  }, [notice]);
 
   function open(next: Sheet) {
     setError(null);
@@ -99,7 +105,7 @@ export function PassionShelf({ initial, canEdit }: { initial: Passion[]; canEdit
 
   return (
     <>
-      <div role="status">
+      <div role="status" ref={status} tabIndex={-1} className="outline-none">
         {notice && (
           <div className="mb-6 flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-surface-sunk py-1 pr-3 pl-4 text-sm wrap-anywhere">
             {notice.text}

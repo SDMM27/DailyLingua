@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildLessonIdeasMessage, pickIdeas, suggestLessonIdeas, type LessonIdeasRequest, type WireLessonIdeas } from "./lesson-ideas";
+import { areInFrench, buildLessonIdeasMessage, pickIdeas, suggestLessonIdeas, type LessonIdeasRequest, type WireLessonIdeas } from "./lesson-ideas";
 
-const wireIdea = (article: string, passion: number, surprise = false) => ({ article, passion, surprise, subject_fr: `Sujet ${article}` });
+const wireIdea = (article: string, passion: number, surprise = false) => ({ article, passion, surprise, subject_fr: `Sujet ${article} et la suite` });
 const WIRE: WireLessonIdeas = { ideas: [wireIdea("A", 1), wireIdea("B", 1), wireIdea("C", 2), wireIdea("D", 1, true), wireIdea("E", 2, true)] };
 const all = new Map(["A", "B", "C", "D", "E"].map((title) => [title, title]));
 const REQUEST: LessonIdeasRequest = { userId: "u", isGuest: false, language: "it", level: "B1", passions: ["Napoléon", "Les pieuvres"], past: [] };
@@ -18,15 +18,15 @@ function setup({ claimed = true, output = WIRE as unknown, articles = all } = {}
 describe("pickIdeas", () => {
   it("keeps two close ideas from two passions, then one surprise", () => {
     expect(pickIdeas(WIRE, REQUEST.passions, all).map((i) => [i.subject, i.passion, i.surprise])).toEqual([
-      ["Sujet A", "Napoléon", false],
-      ["Sujet C", "Les pieuvres", false],
-      ["Sujet D", "Napoléon", true],
+      ["Sujet A et la suite", "Napoléon", false],
+      ["Sujet C et la suite", "Les pieuvres", false],
+      ["Sujet D et la suite", "Napoléon", true],
     ]);
   });
   it("leaves out ideas without an article, on the same article or from an unknown passion", () => {
     const wire = { ideas: [wireIdea("X", 1), wireIdea("A", 1), wireIdea("B", 1), wireIdea("C", 9)] };
     const articles = new Map([["A", "Same"], ["B", "Same"], ["C", "C"]]);
-    expect(pickIdeas(wire, REQUEST.passions, articles).map((i) => i.subject)).toEqual(["Sujet A"]);
+    expect(pickIdeas(wire, REQUEST.passions, articles).map((i) => i.subject)).toEqual(["Sujet A et la suite"]);
   });
 });
 
@@ -45,7 +45,24 @@ describe("buildLessonIdeasMessage", () => {
   });
 });
 
+describe("areInFrench", () => {
+  it.each([
+    [["Ватерлоо, последняя ставка Наполеона", "Le poulpe Paul et le football"], false],
+    [["La battaglia di Marengo", "Il fine settimana nero di Imola", "La tomba di Pompei", "Il caffè di Moriondo"], false],
+    [["La batalla de Waterloo", "El pulpo Paul y el fútbol"], false],
+    [["Ayrton Senna face à Alain Prost", "Gilles Villeneuve", "Napoléon à Elbe", "Le moteur Wankel"], true],
+  ])("%j: %s", (subjects, expected) => {
+    expect(areInFrench(subjects)).toBe(expected);
+  });
+});
+
 describe("suggestLessonIdeas", () => {
+  it("asks again when the subjects are not in French", async () => {
+    const { run, parse } = setup();
+    parse.mockResolvedValueOnce({ parsed_output: { ideas: [{ ...wireIdea("A", 1), subject_fr: "Ватерлоо" }] }, stop_reason: "end_turn" });
+    expect((await run()).status).toBe("ready");
+    expect(parse).toHaveBeenCalledTimes(2);
+  });
   it("saves the ideas with the passions they come from", async () => {
     const { run, store } = setup();
     const result = await run();
