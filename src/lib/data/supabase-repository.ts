@@ -40,6 +40,15 @@ import {
   type AssessmentAnswers,
   type AssessmentGradingResult,
 } from "@/lib/schemas/assessment";
+import { customLessonSchema, customLessonSummarySchema } from "@/lib/schemas/custom-lesson";
+import type {
+  CreateCustomLessonInput,
+  CreateCustomLessonResult,
+  CustomLesson,
+  CustomLessonSummary,
+  SaveLessonOpinionInput,
+} from "@/lib/schemas/custom-lesson";
+import type { StartCustomLessonRequest } from "@/lib/generation/custom-lesson-service";
 import type { GradeAssessmentOutcome } from "@/lib/assessment/grade-assessment";
 import { AssessmentNotFoundError } from "@/lib/assessment/supabase-store";
 import { MISSION_READY_MESSAGE, missionRequestSchema, type MissionRequest } from "@/lib/schemas/mission-request";
@@ -310,6 +319,11 @@ function toProductionEntry(row: ProductionSessionRow): ProductionEntry | null {
   });
 }
 
+/** The server gives up on a lesson after five minutes: past six, nobody is writing it any more. */
+function isAbandoned(createdAt: string): boolean {
+  return Date.now() - Date.parse(createdAt) > 6 * 60_000;
+}
+
 /** Unwraps a Supabase response: a failed query is an error, never an empty result. */
 function unwrap<T>(result: { data: T; error: { message: string } | null }, what: string): NonNullable<T> {
   if (result.error) throw new Error(`Supabase (${what}) : ${result.error.message}`);
@@ -392,6 +406,8 @@ export function createSupabaseRepository(
     translateVocabulary?: ((input: TranslateVocabularyRequest) => Promise<VocabularyTranslationResult>) | null;
     /** Looks up a word touched in a text (service role, server only). Absent: translation is off. */
     lookUpWord?: ((input: LookUpWordRequest) => Promise<LookUpWordOutcome>) | null;
+    /** Has a lesson on a chosen subject written (service role, server only). Absent: the feature is off. */
+    startCustomLesson?: ((input: StartCustomLessonRequest) => Promise<CreateCustomLessonResult>) | null;
   } = {},
 ): DailyLinguaRepository {
   const contentPolicy = options.contentPolicy ?? readContentLicensePolicy();
@@ -1281,6 +1297,53 @@ export function createSupabaseRepository(
     return { ...result, saved: Boolean(data?.length) };
   }
 
+  async function createCustomLesson({ language, subject }: CreateCustomLessonInput): Promise<CreateCustomLessonResult> {
+    if (!options.startCustomLesson) return { status: "unavailable" };
+    const goal = (await getPreferences())?.goals.find((g) => g.language === language);
+    if (!goal) throw new UserFacingError("Cette langue ne fait pas partie de tes langues.");
+    return options.startCustomLesson({ userId, isGuest: Boolean(options.isGuest), language, subject, level: goal.level });
+  }
+
+  async function listCustomLessons(): Promise<CustomLessonSummary[]> {
+    const rows = unwrap(
+      await client
+        .from("custom_lessons")
+        .select("id, language, level, subject, status, title:lesson->>title, finished_at, created_at")
+        .eq("user_id", userId)
+        .neq("status", "failed")
+        .order("created_at", { ascending: false })
+        .limit(30),
+      "leçons sur mesure",
+    );
+    return rows
+      .filter((row) => row.status === "ready" || !isAbandoned(row.created_at))
+      .map((row) => customLessonSummarySchema.parse({ ...row, finished: row.finished_at !== null }));
+  }
+
+  async function getCustomLesson(id: string): Promise<CustomLesson | null> {
+    const { data: row, error } = await client.from("custom_lessons").select("*").eq("id", id).eq("user_id", userId).maybeSingle();
+    if (error) throw new Error(`Supabase (leçon sur mesure) : ${error.message}`);
+    if (!row) return null;
+    return customLessonSchema.parse({
+      ...row,
+      status: row.status === "preparing" && isAbandoned(row.created_at) ? "failed" : row.status,
+      content: row.lesson,
+      opinion: row.opinion ?? "",
+      finished: row.finished_at !== null,
+    });
+  }
+
+  async function saveLessonOpinion({ id, opinion, finished }: SaveLessonOpinionInput): Promise<void> {
+    const { data, error } = await client
+      .from("custom_lessons")
+      .update({ opinion, ...(finished && { finished_at: new Date().toISOString() }) })
+      .eq("id", id)
+      .eq("user_id", userId)
+      .select("id");
+    if (error) throw new Error(`Supabase (leçon sur mesure) : ${error.message}`);
+    if (data.length === 0) throw new UserFacingError("Cette leçon n’existe plus.");
+  }
+
   async function reviewVocabulary(input: ReviewInput): Promise<VocabularyItem> {
     const { data: row, error } = await client
       .from("vocabulary_items")
@@ -2078,6 +2141,11 @@ export function createSupabaseRepository(
     canTranslateVocabulary: Boolean(options.translateVocabulary),
     suggestTranslations,
     lookUpWord,
+    canCreateLessons: Boolean(options.startCustomLesson),
+    createCustomLesson,
+    listCustomLessons,
+    getCustomLesson,
+    saveLessonOpinion,
     listPlacementTests,
     recordPlacementTest,
     sendFeedback,

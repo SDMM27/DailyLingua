@@ -130,6 +130,13 @@ export default async function ReadingPage({
         </DemoNotice>
       )}
 
+      {repository.canCreateLessons && (
+        <Link href="/lecon" className="mb-8 block rounded-3xl bg-ink p-5 text-paper sm:p-6">
+          <span className="block font-serif text-xl font-semibold">Leçon sur mesure</span>
+          <span className="mt-1 block text-[15px] leading-relaxed opacity-80">Apprends avec un sujet que tu aimes. Dis-moi lequel.</span>
+        </Link>
+      )}
+
       {languages.length > 1 && (
         <nav aria-label="Filtrer par langue" className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <ul className="flex gap-2 sm:flex-wrap">

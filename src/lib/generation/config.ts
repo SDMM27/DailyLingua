@@ -105,6 +105,39 @@ export function readVocabularyTranslationConfig(
   return { enabled: true, apiKeys, model: source.VOCABULARY_TRANSLATION_MODEL?.trim() || DEFAULT_MISSION_MODEL };
 }
 
+export type CustomLessonConfig =
+  | { enabled: true; apiKeys: string[]; model: string; monthlyCap: number; youtubeKey: string | null }
+  | { enabled: false };
+
+/** Lessons on a chosen subject need a stronger model: the small one adds facts of its own (trial of 2026-12-30). */
+export const DEFAULT_CUSTOM_LESSON_MODEL = "claude-sonnet-5-6";
+const DEFAULT_CUSTOM_LESSON_CAP = 25;
+
+/**
+ * « Leçon sur mesure »: on as soon as ANTHROPIC_API_KEY is set, except on the production deployment,
+ * where CUSTOM_LESSONS=on is needed while the feature is being tried. CUSTOM_LESSON_MONTHLY_CAP: lessons all
+ * users together may create per calendar month. YOUTUBE_API_KEY (optional): without it, no video.
+ */
+export function readCustomLessonConfig(source: Record<string, string | undefined> = process.env): CustomLessonConfig {
+  const apiKeys = readApiKeys(source);
+  const setting = source.CUSTOM_LESSONS?.trim() || (source.VERCEL_ENV === "production" ? "off" : "on");
+  if (setting !== "on" && setting !== "off") {
+    throw new Error(`CUSTOM_LESSONS invalide : « ${setting} » (valeurs : on, off).`);
+  }
+  const monthlyCap = Number(source.CUSTOM_LESSON_MONTHLY_CAP?.trim() || DEFAULT_CUSTOM_LESSON_CAP);
+  if (!Number.isInteger(monthlyCap) || monthlyCap < 0) {
+    throw new Error("CUSTOM_LESSON_MONTHLY_CAP invalide : un nombre entier est attendu.");
+  }
+  if (setting === "off" || !apiKeys.length) return { enabled: false };
+  return {
+    enabled: true,
+    apiKeys,
+    model: source.CUSTOM_LESSON_MODEL?.trim() || DEFAULT_CUSTOM_LESSON_MODEL,
+    monthlyCap,
+    youtubeKey: source.YOUTUBE_API_KEY?.trim() || null,
+  };
+}
+
 export type ContentTopicsConfig = { enabled: true; apiKeys: string[]; model: string } | { enabled: false };
 
 /**

@@ -57,6 +57,7 @@ export default function PrivacyPage() {
           <li>Tes missions, ta progression et tes réponses aux quiz.</li>
           <li>Les textes que tu écris pour les productions écrites, leurs corrections et les cartes d’erreurs à revoir.</li>
           <li>Ton vocabulaire, tes listes de mots et tes révisions.</li>
+          <li>Tes leçons sur mesure : le sujet que tu choisis, la leçon écrite et l’avis que tu y donnes.</li>
           <li>Les retours que tu envoies depuis l’app.</li>
           <li>
             Si tu actives les rappels : leurs heures, le jour du dernier envoi et, pour chaque appareil, l’adresse et
@@ -96,7 +97,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Anthropic</strong> : rédaction des exercices de la mission, correction de tes textes et traduction des
-            mots que tu importes ou que tu touches dans une mission. Pour les
+            mots que tu importes ou que tu touches dans une mission ou une leçon. Pour les
             exercices, le modèle reçoit le titre, l’accroche, le média, le type, le niveau habituel et la durée des
             contenus proposés, ainsi que ton niveau, ton niveau visé, ton objectif libre s’il est renseigné, tes
             centres d’intérêt, le temps prévu et la date. Pour la correction, il reçoit le texte que tu as écrit, la
@@ -104,8 +105,9 @@ export default function PrivacyPage() {
             reçoit tes réponses aux questions et le texte que tu écris, avec les questions, les réponses attendues, la
             consigne, la langue et le niveau du bilan, de la même façon que pour les productions écrites. Pour la traduction, il reçoit les mots
             que tu demandes à traduire automatiquement (sans leur exemple ni le reste de ton vocabulaire) et leur
-            langue, et seulement si ton compte est complet. Quand tu touches un mot dans une mission, il reçoit ce mot,
-            la phrase où il se trouve et la langue, aux mêmes conditions. Il ne reçoit jamais ton adresse e-mail, ni le reste de
+            langue, et seulement si ton compte est complet. Quand tu touches un mot dans un texte, il reçoit ce mot,
+            la phrase où il se trouve et la langue, aux mêmes conditions. Pour une leçon sur mesure, il reçoit le sujet que tu
+            écris, la langue et ton niveau, mais pas l’avis que tu donnes à la fin. Il ne reçoit jamais ton adresse e-mail, ni le reste de
             ton vocabulaire, ni tes réponses aux quiz des missions. Anthropic n’utilise pas les données reçues par son API pour
             entraîner ses modèles.
           </li>
@@ -120,7 +122,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Microsoft (Azure Speech)</strong> : lecture à voix haute. Quand tu touches « Écouter » sur un mot de
-            ton vocabulaire ou de l’alphabet, ou sur la version corrigée d’un de tes textes, le texte à lire et sa langue sont
+            ton vocabulaire ou de l’alphabet, sur la version corrigée d’un de tes textes ou sur un chapitre de leçon, le texte à lire et sa langue sont
             envoyés par notre serveur, sans ton nom, ton adresse e-mail, ton adresse IP ni ton compte. La version corrigée reprend ce
             que tu as écrit ou dit : si tu y as mis des informations personnelles, elles en font partie. Les mots à reconnaître à
             l’oreille dans le test de l’alphabet passent aussi par ce service. Rien n’est envoyé tant que tu ne demandes pas
@@ -130,7 +132,13 @@ export default function PrivacyPage() {
             <strong>Google (YouTube)</strong> : le lecteur vidéo n’est chargé que lorsque tu touches « lecture »
             (ou « Écouter », pour l’épreuve de compréhension orale du bilan, quand elle porte sur un extrait de
             vidéo), depuis youtube-nocookie.com. À partir de là, Google reçoit ton adresse IP et les données de lecture, selon
-            ses propres règles ; rien ne lui est envoyé avant (pas de miniature, pas de cookie).
+            ses propres règles ; rien ne lui est envoyé avant (pas de miniature, pas de cookie). Pour une leçon sur mesure, notre
+            serveur lui envoie une recherche tirée de ton sujet, sans rien qui t’identifie.
+          </li>
+          <li>
+            <strong>Wikimedia (Wikipédia)</strong> : sources et images des leçons sur mesure. Notre serveur lui envoie des
+            recherches tirées de ton sujet, sans rien qui t’identifie. Quand tu lis une leçon, ses images viennent directement de
+            Wikimedia, qui reçoit alors ton adresse IP.
           </li>
           <li>
             <strong>Éditeurs de podcasts et leurs hébergeurs</strong> : le son d’un épisode n’est chargé que lorsque tu

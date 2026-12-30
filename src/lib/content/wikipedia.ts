@@ -3,7 +3,9 @@
  * base of a custom lesson.
  */
 import { z } from "zod";
+import { languageInfo } from "@/lib/domain/languages";
 import type { Language } from "@/lib/schemas/common";
+import type { LessonImage } from "@/lib/schemas/custom-lesson";
 
 export interface SourcePassage {
   /** Short id the model cites: "S1", "S2"… */
@@ -58,8 +60,12 @@ async function request(language: Language, params: Record<string, string>, retri
 }
 
 /** Beginnings of words, so that inflected forms still match (« Наполеона » and « Наполеоном »). */
-function stems(text: string): Set<string> {
+function stems(text: string, language: Language): Set<string> {
   const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  // Without spaces between words, pairs of characters stand for them.
+  if (languageInfo(language).unspaced) {
+    return new Set(words.flatMap((run) => Array.from({ length: Math.max(1, run.length - 1) }, (_, i) => run.slice(i, i + 2))));
+  }
   return new Set(words.filter((w) => w.length > 3).map((w) => w.slice(0, 5)));
 }
 
@@ -82,14 +88,15 @@ export async function findPassages(language: Language, queries: readonly string[
     }),
   );
 
-  const wanted = stems(queries.join(" "));
+  const minPassage = languageInfo(language).denseScript ? LIMITS.minPassage / 3 : LIMITS.minPassage;
+  const wanted = stems(queries.join(" "), language);
   const candidates = articles.flatMap(({ title, extract }, article) =>
     extract
       .split(/\n+/)
       .map((text) => text.trim())
-      .filter((text) => text.length >= LIMITS.minPassage && !text.startsWith("="))
+      .filter((text) => text.length >= minPassage && !text.startsWith("="))
       .map((text, position) => {
-        const own = stems(text);
+        const own = stems(text, language);
         const hits = [...wanted].filter((stem) => own.has(stem)).length;
         // The introduction sets the scene even when it repeats few of the words searched.
         return { title, text: text.slice(0, LIMITS.maxPassage), article, position, score: hits + (position < 2 ? 2 : 0) };
@@ -114,4 +121,68 @@ const flat = (text: string) => text.normalize("NFC").replace(/\u0301/g, "").repl
 /** Whether `quote` is really written in the passage it claims to come from. */
 export function isQuotedFrom(quote: string, passage: SourcePassage | undefined): boolean {
   return passage !== undefined && flat(quote).length >= 15 && flat(passage.text).includes(flat(quote));
+}
+
+const pageImagesSchema = z.object({
+  query: z.object({ pages: z.record(z.string(), z.object({ title: z.string(), pageimage: z.string().optional() })) }),
+});
+const metadataValue = z.object({ value: z.coerce.string() }).optional();
+const imageInfoSchema = z.object({
+  query: z.object({
+    pages: z.record(
+      z.string(),
+      z.object({
+        title: z.string(),
+        imageinfo: z
+          .array(
+            z.object({
+              thumburl: z.string().optional(),
+              descriptionurl: z.string(),
+              extmetadata: z.object({ Artist: metadataValue, LicenseShortName: metadataValue }).optional(),
+            }),
+          )
+          .optional(),
+      }),
+    ),
+  }),
+});
+
+const plainText = (html: string) =>
+  html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(amp|quot|#0?39|nbsp|lt|gt);/g, (_, name: string) => ({ amp: "&", quot: '"', nbsp: " ", lt: "<", gt: ">" })[name] ?? "'")
+    .replace(/\s+/g, " ")
+    .trim();
+/** Locator maps, flags, logos and diagrams say nothing about the story. */
+const NOT_A_PICTURE = /\.svg$|(^|[_\W])(location|relief|locator|map|flag|logo|coat_of_arms|icon)([_\W]|$)/i;
+const fileKey = (name: string) => name.replace(/^[^:]+:/, "").replaceAll("_", " ");
+
+/** The main picture of each article, when its licence is free and known. Keyed by article title. */
+export async function findImages(language: Language, articles: readonly string[]): Promise<Map<string, LessonImage>> {
+  const { query } = pageImagesSchema.parse(
+    await api(language, { prop: "pageimages", piprop: "name", pilicense: "free", pilimit: "10", titles: articles.join("|") }),
+  );
+  const files = Object.values(query.pages).flatMap((page) =>
+    page.pageimage && !NOT_A_PICTURE.test(page.pageimage) ? [{ article: page.title, file: page.pageimage }] : [],
+  );
+  if (files.length === 0) return new Map();
+  const info = imageInfoSchema.parse(
+    await api(language, {
+      prop: "imageinfo",
+      iiprop: "url|extmetadata",
+      iiurlwidth: "1000",
+      iiextmetadatafilter: "Artist|LicenseShortName",
+      titles: files.map(({ file }) => `File:${file}`).join("|"),
+    }),
+  );
+  const byFile = new Map(Object.values(info.query.pages).map((page) => [fileKey(page.title), page.imageinfo?.[0]]));
+  return new Map(
+    files.flatMap(({ article, file }): [string, LessonImage][] => {
+      const found = byFile.get(fileKey(`File:${file}`));
+      const licence = plainText(found?.extmetadata?.LicenseShortName?.value ?? "");
+      if (!found?.thumburl?.startsWith("https://upload.wikimedia.org/") || !found.descriptionurl.startsWith("https://") || !licence) return [];
+      const credit = plainText(found.extmetadata?.Artist?.value ?? "").slice(0, 120) || "Auteur non précisé";
+      return [[article, { url: found.thumburl, page: found.descriptionurl, credit, licence }]];
+    }),
+  );
 }
