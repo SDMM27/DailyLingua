@@ -6,15 +6,17 @@ import { useState, useSyncExternalStore } from "react";
 import { savePreferences } from "@/app/actions/preferences";
 import { skipPlacementTest } from "@/app/actions/placement";
 import { ArrowRightIcon, PlusIcon } from "@/components/icons";
-import { languageStyle } from "@/components/ui/language-style";
-import { Card, Eyebrow, Spinner } from "@/components/ui/primitives";
+import { accentVars } from "@/components/ui/language-style";
+import { MarketScene } from "@/components/voyage/scenes";
+import { Eyebrow, Spinner } from "@/components/ui/primitives";
 import { ALPHABET_SCRIPT_NAMES } from "@/lib/domain/alphabet";
+import { topicLabel } from "@/lib/domain/labels";
 import { DEFAULT_LANGUAGE_TASTES } from "@/lib/domain/default-preferences";
 import { languageInfo, nameWithArticle } from "@/lib/domain/languages";
 import { ALL_WEEKDAYS } from "@/lib/domain/schedule";
 import type { AlphabetScript } from "@/lib/schemas/alphabet";
 import { CEFR_LEVELS, type CefrLevel, type Language } from "@/lib/schemas/common";
-import { preferencesSchema } from "@/lib/schemas/preferences";
+import { TOPICS, preferencesSchema, type Topic } from "@/lib/schemas/preferences";
 
 const MAX_LANGUAGES = 4;
 /** Languages shown first, when they are available. */
@@ -38,6 +40,8 @@ const LEVEL_CHOICES: readonly { level: CefrLevel; title: string; hint: string }[
 export interface OnboardingStart {
   script?: AlphabetScript;
   unit?: { id: string; number: number };
+  /** Titles of the first units, to show where the path leads. */
+  preview?: string[];
 }
 
 interface Entry {
@@ -46,7 +50,7 @@ interface Entry {
   minutes: number;
 }
 
-type Step = "language" | "level" | "time" | "done";
+type Step = "language" | "level" | "topics" | "time" | "done";
 
 const subscribeNever = () => () => {};
 /** The time zone of this device; null on the server, where it is unknown. */
@@ -80,16 +84,21 @@ export function OnboardingWizard({
   languages,
   starts,
   persist,
+  initialLanguage,
 }: {
   languages: readonly Language[];
   starts: Partial<Record<Language, OnboardingStart>>;
   persist: boolean;
+  /** Already chosen on the public page: the first question is then the level. */
+  initialLanguage?: Language;
 }) {
   const router = useRouter();
   const timeZone = useSyncExternalStore(subscribeNever, deviceTimeZone, () => null);
-  const [step, setStep] = useState<Step>("language");
+  const [step, setStep] = useState<Step>(initialLanguage ? "level" : "language");
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [language, setLanguage] = useState<Language | null>(null);
+  const [language, setLanguage] = useState<Language | null>(initialLanguage ?? null);
+  // Asked once: the tastes of a person do not change with the language.
+  const [topics, setTopics] = useState<Topic[]>([]);
   const [level, setLevel] = useState<CefrLevel | null>(null);
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES);
   const [query, setQuery] = useState("");
@@ -113,11 +122,12 @@ export function OnboardingWizard({
       : popular;
 
   const name = (code: Language) => languageInfo(code).nameFr.toLowerCase();
-  const segments = ["language", "level", "time"] as const;
+  const segments = entries.length === 0 ? (["language", "level", "topics", "time"] as const) : (["language", "level", "time"] as const);
 
   function back() {
     setMessage(null);
-    if (step === "time") setStep("level");
+    if (step === "time") setStep(entries.length === 0 ? "topics" : "level");
+    else if (step === "topics") setStep("level");
     else if (step === "level") setStep("language");
     else if (step === "language" && entries.length > 0) {
       // Back to the time question of the last added language, with its answers.
@@ -153,7 +163,7 @@ export function OnboardingWizard({
         purpose: "general",
         weight: e.minutes,
         days: [...ALL_WEEKDAYS],
-        topics: DEFAULT_LANGUAGE_TASTES.topics,
+        topics: topics.length > 0 ? topics : DEFAULT_LANGUAGE_TASTES.topics,
         contentTypes: DEFAULT_LANGUAGE_TASTES.contentTypes,
       })),
       dailyMinutes: Math.min(120, all.reduce((sum, e) => sum + e.minutes, 0)),
@@ -219,14 +229,29 @@ export function OnboardingWizard({
             href: "/",
             text: "Ta mission du jour est réglée sur ton niveau : des contenus et des exercices à ta mesure.",
           };
+    const preview = start?.preview ?? [];
     return (
-      <div>
+      <div className="voyage" style={accentVars(first)}>
+        <div className="-mx-4 -mt-6 mb-6 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-3xl">
+          <MarketScene />
+        </div>
         <Eyebrow className="mb-2">C’est prêt</Eyebrow>
-        <h1 className="font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight">Et maintenant ?</h1>
-        <Card className="mt-6">
-          <p className={`font-serif text-5xl font-semibold ${languageStyle(first).text}`}>A1</p>
-          <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">{action.text}</p>
-        </Card>
+        <h1 className="font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight">
+          {preview.length > 0 ? "Tes premières étapes" : "Et maintenant ?"}
+        </h1>
+        {preview.length > 0 && (
+          <ol className="mt-5 space-y-3">
+            {preview.map((title, index) => (
+              <li key={title} className="flex items-center gap-4">
+                <span className="grid h-12 w-10 shrink-0 place-items-center rounded-t-full rounded-b-lg bg-tint font-serif text-lg font-semibold" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span className="font-serif text-lg font-semibold">{title}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="mt-5 text-[15px] leading-relaxed text-ink-soft">{action.text}</p>
         <div className="mt-6 space-y-3">
           <Link href={action.href} className={primaryButton}>
             {action.label}
@@ -241,7 +266,7 @@ export function OnboardingWizard({
   }
 
   const canGoBack = step !== "language" || entries.length > 0;
-  const stepIndex = segments.indexOf(step);
+  const stepIndex = (segments as readonly Step[]).indexOf(step);
 
   return (
     <div>
@@ -345,7 +370,35 @@ export function OnboardingWizard({
             ))}
           </ul>
           <div className="mt-6">
-            <button type="button" disabled={!level} onClick={() => setStep("time")} className={primaryButton}>
+            <button type="button" disabled={!level} onClick={() => setStep(entries.length === 0 ? "topics" : "time")} className={primaryButton}>
+              Continuer
+            </button>
+          </div>
+        </section>
+      )}
+
+      {step === "topics" && (
+        <section>
+          <h1 className="font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight text-balance">Qu’est-ce qui te passionne ?</h1>
+          <p className="mt-3 mb-5 text-[15px] text-ink-soft">Tes lectures partiront de là. Choisis-en autant que tu veux.</p>
+          <div role="group" aria-label="Sujets" className="grid grid-cols-2 gap-2.5">
+            {TOPICS.map((topic) => {
+              const chosen = topics.includes(topic);
+              return (
+                <button
+                  key={topic}
+                  type="button"
+                  aria-pressed={chosen}
+                  onClick={() => setTopics(chosen ? topics.filter((t) => t !== topic) : [...topics, topic])}
+                  className={`min-h-14 rounded-2xl border px-4 text-start font-semibold ${chosen ? "border-ink bg-ink text-paper" : "border-line bg-surface"}`}
+                >
+                  {topicLabel(topic)}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-6">
+            <button type="button" onClick={() => setStep("time")} className={primaryButton}>
               Continuer
             </button>
           </div>

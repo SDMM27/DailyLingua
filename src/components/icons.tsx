@@ -158,3 +158,31 @@ export const PhoneIcon = (p: IconProps) => (
     <path d="M10.5 18.5h3" />
   </Icon>
 );
+
+export const PathIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 20c0-5 10-5 10-9S9 8 9 4" />
+    <circle cx="7" cy="20.5" r="1.5" />
+    <circle cx="9" cy="3.5" r="1.5" />
+  </Icon>
+);
+
+export const CompassIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+  </Icon>
+);
+
+export const PersonIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21c1-5 4-7 8-7s7 2 8 7" />
+  </Icon>
+);
+
+export const CloseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Icon>
+);

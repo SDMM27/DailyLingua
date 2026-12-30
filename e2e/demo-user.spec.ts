@@ -15,10 +15,9 @@ test.beforeAll(() => {
 // Labels of src/components/layout/nav-items.ts.
 const TABS = [
   { label: "Aujourd'hui", path: "/" },
-  { label: "Mission", path: "/mission" },
-  { label: "Contenus", path: "/lire" },
-  { label: "Mots", path: "/vocabulaire" },
-  { label: "Réglages", path: "/preferences" },
+  { label: "Chemin", path: "/chemin" },
+  { label: "Explorer", path: "/lire" },
+  { label: "Moi", path: "/moi" },
 ];
 
 test("the demo account walks through every tab of the bottom bar", async ({ page }) => {

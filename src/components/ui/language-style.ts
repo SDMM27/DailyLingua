@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { type Accent, languageInfo } from "@/lib/domain/languages";
 import type { Language } from "@/lib/schemas/common";
 
@@ -25,4 +26,9 @@ const ACCENT_STYLE: Record<Accent, AccentStyle> = {
 
 export function languageStyle(language: Language): AccentStyle {
   return ACCENT_STYLE[languageInfo(language).accent];
+}
+
+/** For a `.voyage` element (globals.css): the language's colour, from which the scene's shades derive. */
+export function accentVars(language: Language): CSSProperties {
+  return { "--accent": `var(--${languageInfo(language).accent})` } as CSSProperties;
 }

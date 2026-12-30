@@ -18,16 +18,16 @@ interface ViewProps<K extends UnitItem["kind"]> {
 }
 
 export const PRIMARY_BUTTON =
-  "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 text-[15px] font-semibold text-paper disabled:opacity-40";
+  "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-6 text-[17px] font-bold text-paper disabled:opacity-40";
 export const SECONDARY_BUTTON =
-  "inline-flex min-h-12 w-full items-center justify-center rounded-full border border-line px-6 text-[15px] font-semibold text-ink-soft hover:bg-surface-sunk";
+  "inline-flex min-h-13 w-full items-center justify-center rounded-2xl border border-line px-6 text-[15px] font-semibold text-ink-soft hover:bg-surface-sunk";
 
 export const KIND_LABELS: Record<UnitItem["kind"], string> = {
   mcq: "Choisis la bonne réponse",
   listen_mcq: "Écoute et choisis",
   order: "Remets les mots dans l’ordre",
   cloze: "Complète la phrase",
-  type: "Écris en italien",
+  type: "Écris ta réponse",
   match: "Associe les paires",
 };
 

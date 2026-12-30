@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { FIRST_PHRASE_AUDIO } from "@/lib/domain/first-phrases";
 import type { Database } from "@/lib/supabase/database.types";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
@@ -17,6 +18,8 @@ export const PUBLIC_PATHS = [
   "/confidentialite",
   "/api/cron",
   "/api/health",
+  // Only the clips of the first exercise on /decouvrir, not the other recordings.
+  ...FIRST_PHRASE_AUDIO,
 ];
 
 export function isPublic(pathname: string): boolean {

@@ -1,27 +1,29 @@
 import type { ComponentType, SVGProps } from "react";
-import { BookIcon, CardsIcon, NewspaperIcon, SlidersIcon, SunIcon } from "@/components/icons";
+import { CompassIcon, PathIcon, PersonIcon, SunIcon } from "@/components/icons";
 
 export interface NavItem {
-  href: "/" | "/mission" | "/lire" | "/vocabulaire" | "/preferences";
+  href: "/" | "/chemin" | "/lire" | "/moi";
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
+  /** Other pages that belong to this tab: it stays lit there. */
+  sections: readonly string[];
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Aujourd'hui", icon: SunIcon },
-  { href: "/mission", label: "Mission", icon: BookIcon },
-  { href: "/lire", label: "Contenus", icon: NewspaperIcon },
-  { href: "/vocabulaire", label: "Mots", icon: CardsIcon },
-  { href: "/preferences", label: "Réglages", icon: SlidersIcon },
+  { href: "/", label: "Aujourd'hui", icon: SunIcon, sections: ["/mission"] },
+  { href: "/chemin", label: "Chemin", icon: PathIcon, sections: ["/alphabet", "/pinyin", "/grammaire", "/niveau"] },
+  { href: "/lire", label: "Explorer", icon: CompassIcon, sections: ["/lecon", "/passions"] },
+  { href: "/moi", label: "Moi", icon: PersonIcon, sections: ["/progres", "/vocabulaire", "/productions", "/historique", "/preferences"] },
 ];
 
-/** Screens shown before the app proper (sign-in, first run): no navigation. */
+/** Screens shown before the app proper (sign-in, first run) and the full-screen lesson: no navigation. */
 export function hidesNavigation(pathname: string): boolean {
-  return pathname === "/connexion" || pathname === "/bienvenue" || pathname === "/decouvrir";
+  return ["/connexion", "/bienvenue", "/decouvrir"].includes(pathname) || pathname.startsWith("/parcours/");
 }
 
-export function isActive(pathname: string, href: string): boolean {
-  // The custom lessons are reached from the contents.
-  if (href === "/lire" && (isActive(pathname, "/lecon") || isActive(pathname, "/passions"))) return true;
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+const isUnder = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
+
+export function isActive(pathname: string, item: NavItem): boolean {
+  if (item.href === "/" ? pathname === "/" : isUnder(pathname, item.href)) return true;
+  return item.sections.some((section) => isUnder(pathname, section));
 }

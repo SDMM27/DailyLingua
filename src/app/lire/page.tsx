@@ -3,7 +3,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { loadPathRows } from "@/components/mission/path-mission";
 import { ContentItem } from "@/components/reading/content-item";
-import { languageStyle } from "@/components/ui/language-style";
+import { accentVars, languageStyle } from "@/components/ui/language-style";
+import { MarketScene } from "@/components/voyage/scenes";
 import { Card, DemoNotice, PageHeader } from "@/components/ui/primitives";
 import { getRepository, getToday, requirePreferences, type DailyLinguaRepository } from "@/lib/data/repository";
 import { appendPicks, missionPickHref, readPicks } from "@/lib/domain/content-pick";
@@ -16,7 +17,7 @@ import type { CefrLevel, ContentType, Language } from "@/lib/schemas/common";
 import type { ContentListItem } from "@/lib/schemas/content";
 import { TOPICS, topicSchema, type Preferences, type Topic } from "@/lib/schemas/preferences";
 
-export const metadata: Metadata = { title: "Lire, regarder, écouter" };
+export const metadata: Metadata = { title: "Explorer" };
 
 /** Items per language when every language is shown, and when one is selected. */
 const PER_LANGUAGE_ALL = 8;
@@ -82,6 +83,7 @@ export default async function ReadingPage({
   const parsedTheme = topicSchema.safeParse(theme);
   const selectedTheme = parsedTheme.success ? parsedTheme.data : undefined;
   const allLevels = niveau === ALL_LEVELS;
+  const filtered = Boolean(selectedType || selectedTheme || allLevels);
   const filters: ReadingFilters = { langue: selected, type: selectedType?.value, theme: selectedTheme, allLevels, picks };
   // By default each language shows the levels its missions draw from: the learner's level and its neighbours.
   const shown = selected ? preferences.goals.filter((g) => g.language === selected) : preferences.goals;
@@ -119,10 +121,7 @@ export default async function ReadingPage({
 
   return (
     <>
-      <PageHeader eyebrow="Contenus authentiques" title="Lire, regarder, écouter">
-        Les dernières parutions de sources fiables dans tes langues. Tu lis ou écoutes chez l’éditeur ; les
-        vidéos YouTube se regardent aussi ici, et les podcasts s’écoutent ici quand l’éditeur le permet. Seuls le titre, une courte accroche et le lien sont repris.
-      </PageHeader>
+      <PageHeader title="Explorer">De vrais articles, vidéos et podcasts, à ton niveau.</PageHeader>
 
       {repository.isDemo && (
         <DemoNotice>
@@ -131,9 +130,16 @@ export default async function ReadingPage({
       )}
 
       {repository.canCreateLessons && (
-        <Link href="/lecon" className="mb-8 block rounded-3xl bg-ink p-5 text-paper sm:p-6">
-          <span className="block font-serif text-xl font-semibold">Leçon sur mesure</span>
-          <span className="mt-1 block text-[15px] leading-relaxed opacity-80">Apprends avec un sujet que tu aimes. Dis-moi lequel.</span>
+        <Link
+          href="/lecon"
+          className="voyage mb-8 block overflow-hidden rounded-3xl bg-flood text-on-flood"
+          style={accentVars(selected ?? languages[0])}
+        >
+          <MarketScene />
+          <span className="block p-5">
+            <span className="block font-serif text-2xl leading-tight font-semibold">Crée une leçon sur ce que tu aimes</span>
+            <span className="mt-1 block text-[15px]">Dis-moi un sujet, la leçon s’écrit pour toi.</span>
+          </span>
         </Link>
       )}
 
@@ -154,6 +160,10 @@ export default async function ReadingPage({
         </nav>
       )}
 
+      {/* Closed by default: the contents come first. A filter in use keeps it open. */}
+      <details open={filtered} className="mb-4">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Filtrer</summary>
+        <div className="pt-2">
       <nav aria-label="Filtrer par niveau" className="-mx-4 mb-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <ul className="flex gap-2 sm:flex-wrap">
           <FilterChip href={readingHref({ ...filters, allLevels: false })} active={!allLevels} label="À mon niveau" />
@@ -195,6 +205,9 @@ export default async function ReadingPage({
           ))}
         </ul>
       </nav>
+
+        </div>
+      </details>
 
       {items.length === 0 ? (
         <Card className="text-center">
@@ -255,6 +268,7 @@ export default async function ReadingPage({
         <Link href="/lire/sources" className="underline underline-offset-2 hover:text-ink">
           Sources et licences
         </Link>
+        <span className="mt-2 block">Tu lis ou écoutes chez l’éditeur : seuls le titre, une courte accroche et le lien sont repris ici.</span>
       </p>
     </>
   );
