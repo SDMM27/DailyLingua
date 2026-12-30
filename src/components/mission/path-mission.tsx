@@ -42,7 +42,7 @@ export async function loadPathRows(repo: DailyLinguaRepository, goals: Preferenc
   });
 }
 
-function rowHref(row: PathRow): string {
+export function rowHref(row: PathRow): string {
   if (row.kind === "unit") return `/parcours/${row.language}/${row.unitId}`;
   return `${row.kind === "pinyin" ? "/pinyin" : "/alphabet"}?langue=${row.language}`;
 }

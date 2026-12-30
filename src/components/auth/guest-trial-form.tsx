@@ -3,6 +3,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
+import type { Language } from "@/lib/schemas/common";
 import type { Database } from "@/lib/supabase/database.types";
 import { Feedback, SubmitButton } from "./auth-fields";
 import { guestSignInErrorMessage } from "./guest-sign-in-error";
@@ -18,10 +19,13 @@ export function GuestTrialForm({
   supabaseUrl,
   supabaseKey,
   turnstileSiteKey,
+  language,
 }: {
   supabaseUrl: string;
   supabaseKey: string;
   turnstileSiteKey?: string;
+  /** Language already chosen on the public page: the first-run screen starts from it. */
+  language?: Language;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
@@ -53,7 +57,7 @@ export function GuestTrialForm({
       return;
     }
     // The session cookies are set: the server sees the guest on the next request.
-    startNavigation(() => router.push("/bienvenue"));
+    startNavigation(() => router.push(language ? `/bienvenue?langue=${language}` : "/bienvenue"));
   }
 
   const waitingForCaptcha = Boolean(turnstileSiteKey) && !captchaToken;

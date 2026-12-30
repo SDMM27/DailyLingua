@@ -9,7 +9,7 @@ import { unitNumber, unitsFor } from "@/lib/units";
 export const metadata: Metadata = { title: "Bienvenue" };
 
 /** First run: a new account has no language yet, the user chooses theirs here. */
-export default async function WelcomePage() {
+export default async function WelcomePage({ searchParams }: { searchParams: Promise<{ langue?: string }> }) {
   const repo = await getRepository();
   if (await repo.getPreferences()) redirect("/");
   const languages = await repo.listAvailableLanguages();
@@ -23,8 +23,11 @@ export default async function WelcomePage() {
     starts[language] = {
       script: alphabet?.script,
       unit: unit ? { id: unit.id, number: unitNumber(unit) } : undefined,
+      preview: unitsFor(language).slice(0, 3).map((entry) => entry.title.fr),
     };
   }
 
-  return <OnboardingWizard languages={languages} starts={starts} persist={!repo.isDemo} />;
+  const { langue } = await searchParams;
+  const chosen = languages.find((language) => language === langue);
+  return <OnboardingWizard languages={languages} starts={starts} persist={!repo.isDemo} initialLanguage={chosen} />;
 }

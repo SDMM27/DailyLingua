@@ -60,14 +60,20 @@ test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ p
   const { errors } = collectErrors(page);
   await signIn(page, EMAIL, PASSWORD);
 
-  const start = page.getByRole("link", { name: "Commencer le parcours" });
+  const start = page.getByRole("link", { name: "Commencer", exact: true });
   await expect(start).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await start.click();
 
   await page.getByRole("button", { name: "Commencer", exact: true }).click();
   const byId = new Map(unit.items.map((item) => [item.id, item]));
-  for (const lesson of unit.lessons) {
+  for (const [number, lesson] of unit.lessons.entries()) {
+    // Each lesson ends on its own screen, where the learner may stop.
+    if (number > 0) {
+      await expect(page.getByRole("heading", { name: `Leçon ${number} terminée !` })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await page.getByRole("button", { name: "Leçon suivante" }).click();
+    }
     for (const step of lesson.steps) {
       if (step.step === "test") continue;
       if (step.step === "dialogue") {
@@ -96,12 +102,17 @@ test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ p
   await expect(page.getByText("10 / 10 au test")).toBeVisible();
   await expect(page.getByText(/mots de l’unité sont entrés dans/)).toBeVisible();
 
-  // Progress is stored: the home page no longer offers the (only) unit, and the words are in « Mes mots ».
+  // Progress is stored: the home page offers the next unit, and the words are in « Mes mots ».
   // Saving the test refreshes the page data: a full page load during that request makes WebKit log
   // « Load failed ». Wait for it to end, so that `errors` only holds real ones.
   await page.waitForLoadState("networkidle");
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /le parcours/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Au café");
+  await page.waitForLoadState("networkidle");
+  await page.goto("/chemin");
+  await expect(page.getByRole("link", { name: /1\. Saluer.*Terminé/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /2\. Au café.*Tu es ici/ })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
   await page.waitForLoadState("networkidle");
   await page.goto("/vocabulaire");
   await expect(page.getByText("piacere", { exact: true }).first()).toBeVisible();

@@ -95,9 +95,10 @@ export function ExerciseRunner({
       {feedback ? (
         <div
           role="status"
-          className={`space-y-3 rounded-3xl border p-5 ${feedback.verdict === "correct" ? "border-success bg-success-soft" : "border-danger bg-danger-soft"}`}
+          className={`voyage-sheet pb-safe fixed inset-x-0 bottom-0 z-40 mx-auto max-h-[80dvh] max-w-3xl overflow-y-auto rounded-t-[1.75rem] border-t-2 shadow-[0_-12px_32px_-16px_rgba(0,0,0,0.35)] ${feedback.verdict === "correct" ? "border-success bg-success-soft" : "border-danger bg-danger-soft"}`}
         >
-          <p className="font-semibold">
+          <div className="space-y-3 p-5">
+          <p className="font-serif text-2xl font-semibold">
             {feedback.verdict === "correct" ? "Bravo !" : feedback.verdict === "retry" ? "Pas tout à fait. Essaie encore." : "Ce n’est pas ça."}
           </p>
           {feedback.nearMiss && expected && (
@@ -120,6 +121,7 @@ export function ExerciseRunner({
           {feedback.verdict === "retry" ? (
             <button
               type="button"
+              autoFocus
               className={PRIMARY_BUTTON}
               onClick={() => {
                 setFeedback(null);
@@ -128,15 +130,18 @@ export function ExerciseRunner({
               Réessayer
             </button>
           ) : (
-            <button type="button" className={PRIMARY_BUTTON} onClick={advance}>
+            <button type="button" autoFocus className={PRIMARY_BUTTON} onClick={advance}>
               Continuer
             </button>
           )}
+          </div>
         </div>
       ) : (
+        <div className="sticky bottom-0 z-10 -mx-4 bg-paper/95 px-4 py-3">
         <button type="submit" disabled={answer === null} className={PRIMARY_BUTTON}>
           {testMode ? (position + 1 >= queue.length ? "Terminer le test" : "Valider") : "Vérifier"}
         </button>
+        </div>
       )}
       {!feedback && wrongMark && <p className="sr-only">Les éléments faux sont marqués en pointillés.</p>}
     </form>

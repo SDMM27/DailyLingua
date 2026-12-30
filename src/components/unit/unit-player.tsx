@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { recordUnitStep, submitUnitTest } from "@/app/actions/units";
-import { ProgressBar } from "@/components/ui/primitives";
+import { CloseIcon } from "@/components/icons";
+import { accentVars } from "@/components/ui/language-style";
+import { CafeScene, UnitScene } from "@/components/voyage/scenes";
 import { firstOpenStep, flatSteps, segmentLine, stepItems, stepValidated, unitStarted, type UnitAttempt } from "@/lib/domain/units";
+import { languageInfo } from "@/lib/domain/languages";
 import type { Gloss, SituationUnit, Unit, UnitItem, UnitProgress, UnitStep } from "@/lib/schemas/unit";
 import { ExerciseRunner } from "./exercise-runner";
 import { ClipButton, PRIMARY_BUTTON, SECONDARY_BUTTON, useClip } from "./item-view";
 import { PinyinContext, PinyinLine } from "./pinyin-context";
+import { Celebration } from "./celebration";
 
 const STEP_LABELS: Record<UnitStep, string> = {
   dialogue: "Dialogue",
@@ -18,6 +22,9 @@ const STEP_LABELS: Record<UnitStep, string> = {
   conversation: "Conversation",
   test: "Test final",
 };
+
+/** Key phrases recalled at the end of a lesson. */
+const PHRASES_PER_LESSON = 3;
 
 type TestResult = { score: number; total: number; passed: boolean; missed: string[]; wordsAdded: number };
 
@@ -33,6 +40,7 @@ export function UnitPlayer({
   sources = [],
   pronunciation = {},
   pinyin,
+  streak = null,
 }: {
   unit: Unit;
   /** Shown as « unité N » (`unitNumber`). */
@@ -45,10 +53,12 @@ export function UnitPlayer({
   pronunciation?: Record<string, string>;
   /** A language written with characters: `pronunciation` is then pinyin (switch « Pinyin », shown from the start or not). */
   pinyin?: { shownByDefault: boolean };
+  /** Days in a row once today is counted; null when the learner hides it or nothing is saved. */
+  streak?: number | null;
 }) {
   const bilan = unit.kind === "assessment";
   const steps = useMemo(() => flatSteps(unit), [unit]);
-  const [screen, setScreen] = useState<"intro" | "step" | "result">("intro");
+  const [screen, setScreen] = useState<"intro" | "step" | "lesson" | "result">("intro");
   const [index, setIndex] = useState(() => firstOpenStep(unit, progress));
   const [phase, setPhase] = useState<"info" | "items">("info");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -61,6 +71,12 @@ export function UnitPlayer({
   const current = steps[index]!;
   const items = stepItems(unit, current.lesson, current.step);
 
+  // Every step is its own screen: it starts at the top.
+  // (Braces: recent browsers return a promise from scrollTo, which React would take for a clean-up.)
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen, index, phase]);
+
   function goTo(next: number) {
     setIndex(next);
     setPhase("info");
@@ -72,7 +88,11 @@ export function UnitPlayer({
       const { lesson, step } = current;
       recordUnitStep({ unitId: unit.id, lesson, step }).then((saved) => setSaveError(saved.ok ? null : saved.error));
     }
-    if (index + 1 < steps.length) goTo(index + 1);
+    const next = steps[index + 1];
+    if (!next) return;
+    goTo(index + 1);
+    // A lesson is a session: it ends on what was learned, and the learner may stop there.
+    if (next.lesson !== current.lesson) setScreen("lesson");
   }
 
   function finishTest(answers: { itemId: string; answer: string }[]) {
@@ -94,8 +114,13 @@ export function UnitPlayer({
 
   if (screen === "intro") {
     return (
-      <div className="space-y-7">
-        <Back />
+      <div className="voyage space-y-7" style={accentVars(unit.language)}>
+        <div className="relative -mx-4 -mt-6 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-3xl">
+          <UnitScene unitId={unit.id} number={number} />
+          <div className="absolute top-3 left-3 rounded-full bg-paper">
+            <Close />
+          </div>
+        </div>
         <header>
           <p className="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">{bilan ? "Parcours · fin du niveau A1" : `Parcours · unité ${number}`}</p>
           <h1 className="mt-2 font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight">{unit.title.fr}</h1>
@@ -136,16 +161,73 @@ export function UnitPlayer({
     );
   }
 
+  if (screen === "lesson" && !bilan) {
+    // `index` is already on the first step of the next lesson.
+    const finished = Number(current.lesson.slice(1)) - 1;
+    const phrases = unit.keyPhrases.slice((finished - 1) * PHRASES_PER_LESSON, finished * PHRASES_PER_LESSON);
+    return (
+      <div className="voyage space-y-6" style={accentVars(unit.language)}>
+        <Celebration eyebrow={unit.title.fr} title={`Leçon ${finished} terminée !`} streak={streak} />
+        {saveError && (
+          <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm">
+            {saveError}
+          </p>
+        )}
+        <section>
+          <h2 className="font-serif text-xl font-semibold">À garder en tête</h2>
+          <ul className="mt-1">
+            {phrases.map((phrase) => (
+              <li key={phrase.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
+                <span className="min-w-0 flex-1">
+                  <span lang={unit.language} className="block font-serif text-[17px]">
+                    {phrase.text}
+                  </span>
+                  <span className="block text-sm text-ink-soft">{phrase.translation.fr}</span>
+                </span>
+                <ClipButton path={phrase.audio} label={`Écouter : ${phrase.text}`} />
+              </li>
+            ))}
+          </ul>
+        </section>
+        <div className="space-y-3">
+          <button type="button" className={PRIMARY_BUTTON} onClick={() => setScreen("step")}>
+            Leçon suivante
+          </button>
+          <Link href="/" className={SECONDARY_BUTTON}>
+            M’arrêter là pour aujourd’hui
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (screen === "result" && result) {
     return (
-      <div className="space-y-6">
-        <p className="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">{unit.title.fr}</p>
-        <h1 className="font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight">
-          {bilan ? (result.passed ? "Niveau A1 confirmé !" : "Pas encore") : result.passed ? "Unité réussie !" : "Presque !"}
-        </h1>
+      <div className="voyage space-y-6" style={accentVars(unit.language)}>
+        {result.passed ? (
+          <Celebration eyebrow={unit.title.fr} title={bilan ? "Niveau A1 confirmé !" : "Unité réussie !"} streak={streak} />
+        ) : (
+          <>
+            <p className="text-sm font-semibold text-ink-soft">{unit.title.fr}</p>
+            <h1 className="font-serif text-[2rem] leading-[1.1] font-semibold tracking-tight">{bilan ? "Pas encore" : "Presque !"}</h1>
+          </>
+        )}
         <p className="text-lg">
           {result.score} / {result.total} {bilan ? "au bilan" : "au test"} {result.passed ? "" : `(il en faut 8 pour ${bilan ? "confirmer le niveau" : "valider"})`}
         </p>
+        {!bilan && result.passed && (
+          <section className="space-y-2">
+            <h2 className="font-serif text-xl font-semibold">Ce que tu sais faire maintenant</h2>
+            <ul className="space-y-1.5 text-[17px]">
+              {unit.canDo.map((entry) => (
+                <li key={entry.id} className="flex gap-2">
+                  <span aria-hidden="true">✓</span>
+                  {entry.text.fr}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {bilan && result.passed && (
           <p className="rounded-3xl border border-line bg-surface p-5 text-[15px]">
             Tu as terminé le parcours débutant. Tes missions te proposent maintenant de vrais contenus dans la langue.
@@ -198,26 +280,26 @@ export function UnitPlayer({
               {bilan ? "Repasser le bilan" : "Repasser le test"}
             </button>
           )}
-          <Link href="/" className={result.passed ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
-            Retour à l’accueil
+          <Link href={`/chemin?langue=${unit.language}`} className={result.passed ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
+            {result.passed ? "Continuer mon chemin" : "Revenir au chemin"}
           </Link>
+          {result.passed && <ShareButton text={shareText(unit)} />}
         </div>
       </div>
     );
   }
 
   const isTest = current.step === "test";
+  const lessonSteps = steps.filter((step) => step.lesson === current.lesson);
   const hasInfo = ["dialogue", "key_phrases", "grammar", "conversation"].includes(current.step);
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
-          <Back />
-          <span className="text-xs text-muted">
-            {bilan ? "Bilan A1" : `Leçon ${current.lesson.slice(1)} · ${STEP_LABELS[current.step]}`}
-          </span>
+    <div className="voyage space-y-6" style={accentVars(unit.language)}>
+      <div>
+        <div className="-ml-2 flex items-center gap-3">
+          <Close />
+          <LessonProgress total={lessonSteps.length} position={lessonSteps.indexOf(current)} />
         </div>
-        <ProgressBar value={index / steps.length} label={`Étape ${index + 1} sur ${steps.length}`} />
+        <p className="mt-1 text-sm text-ink-soft">{bilan ? "Bilan A1" : `Leçon ${current.lesson.slice(1)} · ${STEP_LABELS[current.step]}`}</p>
       </div>
       {saveError && (
         <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm">
@@ -227,6 +309,11 @@ export function UnitPlayer({
 
       {hasInfo && phase === "info" ? (
         <>
+          {current.step === "dialogue" && unit.id.endsWith("-cafe") && (
+            <div className="-mx-4 overflow-hidden sm:mx-0 sm:rounded-3xl">
+              <CafeScene height={170} />
+            </div>
+          )}
           {current.step === "dialogue" && !bilan && <DialogueView
               unit={unit}
               pronunciation={pronunciation}
@@ -256,9 +343,11 @@ export function UnitPlayer({
               </p>
             </section>
           )}
-          <button type="button" className={PRIMARY_BUTTON} onClick={() => (items.length > 0 ? setPhase("items") : completeStep())}>
-            Continuer
-          </button>
+          <div className="sticky bottom-0 z-10 -mx-4 bg-paper/95 px-4 py-3">
+            <button type="button" className={PRIMARY_BUTTON} onClick={() => (items.length > 0 ? setPhase("items") : completeStep())}>
+              Continuer
+            </button>
+          </div>
         </>
       ) : (
         <>
@@ -302,11 +391,39 @@ function missedSources(missed: readonly string[], unit: Unit, sources: readonly 
   return sources.filter((source) => ids.has(source.id));
 }
 
-function Back() {
+/** Leaves the lesson; every validated step is already saved. */
+function Close() {
   return (
-    <Link href="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-soft">
-      ← Accueil
+    <Link href="/" aria-label="Quitter la leçon" className="grid size-11 shrink-0 place-items-center rounded-full">
+      <CloseIcon width={24} height={24} />
     </Link>
+  );
+}
+
+/** One segment per step of the lesson: short enough to see the end of it. */
+function LessonProgress({ total, position }: { total: number; position: number }) {
+  return (
+    <div role="progressbar" aria-label={`Étape ${position + 1} sur ${total}`} aria-valuemin={1} aria-valuemax={total} aria-valuenow={position + 1} className="flex flex-1 gap-1.5">
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= position ? "bg-[var(--accent)]" : "bg-line"}`} />
+      ))}
+    </div>
+  );
+}
+
+const shareText = (unit: Unit) => `Je viens de terminer « ${unit.title.fr} » en ${languageInfo(unit.language).nameFr.toLowerCase()} avec Daily Lingua.`;
+
+const never = () => () => {};
+
+/** Opens the phone's share sheet; absent where the browser has none. */
+function ShareButton({ text }: { text: string }) {
+  const available = useSyncExternalStore(never, () => typeof navigator.share === "function", () => false);
+  if (!available) return null;
+  return (
+    // Closing the share sheet rejects the promise: nothing to report.
+    <button type="button" className={SECONDARY_BUTTON} onClick={() => void navigator.share({ text }).catch(() => {})}>
+      Partager ma réussite
+    </button>
   );
 }
 

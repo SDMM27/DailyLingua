@@ -16,8 +16,9 @@ export function TopBar() {
         </Link>
         <nav aria-label="Navigation principale">
           <ul className="flex gap-1">
-            {NAV_ITEMS.map(({ href, label }) => {
-              const active = isActive(pathname, href);
+            {NAV_ITEMS.map((item) => {
+              const { href, label } = item;
+              const active = isActive(pathname, item);
               return (
                 <li key={href}>
                   <Link

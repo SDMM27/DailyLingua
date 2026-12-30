@@ -9,6 +9,18 @@ test("a visitor without account sees the teaser on the home page", async ({ page
   await page.goto("/");
   await expect(page).toHaveURL(/\/decouvrir$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  // A first sentence, before any account.
+  await page.getByRole("button", { name: "Essayer en une minute" }).click();
+  for (const word of ["Un", "caffè", "e", "un", "cornetto", "per", "favore"]) {
+    await page.getByRole("button", { name: word, exact: true }).and(page.locator(":enabled")).first().click();
+  }
+  await page.getByRole("button", { name: "Vérifier" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Bravo" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: "Continuer", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ta première commande !");
   await expect(page.getByRole("button", { name: "Essayer sans compte" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

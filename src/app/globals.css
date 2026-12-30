@@ -107,6 +107,9 @@
   --color-success-soft: var(--success-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-flood: var(--flood);
+  --color-on-flood: var(--on-flood);
+  --color-tint: var(--tint);
   --font-sans: var(--font-inter);
   --font-serif: var(--font-literata);
   --font-serif-italic: var(--font-literata-italic);
@@ -146,6 +149,97 @@
 
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
+}
+
+/*
+ * « Le voyage »: the illustrated scenes. A `.voyage` element sets `--accent` (the language's colour,
+ * `accentVars`) and every shade of the scene is derived from it, so any language gets its own street.
+ */
+.voyage {
+  --flood: color-mix(in srgb, var(--accent) 94%, #2a1206);
+  --on-flood: #fff8ee;
+  --tint: color-mix(in srgb, var(--accent) 16%, var(--paper));
+  --sky: color-mix(in srgb, var(--accent) 22%, #fbe6bd);
+  --wall: color-mix(in srgb, var(--accent) 74%, #ffc58f);
+  --wall2: color-mix(in srgb, var(--accent) 88%, #6d2b10);
+  --trim: #f7e6cc;
+  --card: #fffdf8;
+  --wood: #6d3b26;
+  --wood2: #4c2718;
+  --metal: #d9d3c7;
+  --metal2: #a39b8d;
+  --leaf: #57704a;
+  --glass: #86a9a6;
+  --light: #ffd98a;
+  --skin: #e8ad86;
+  --hair: #3a2119;
+  --sun: #ffe7ae;
+}
+
+@media (prefers-color-scheme: dark) {
+  .voyage {
+    --flood: color-mix(in srgb, var(--accent) 34%, #1a0c06);
+    --sky: color-mix(in srgb, var(--accent) 16%, #2a2030);
+    --wall: color-mix(in srgb, var(--accent) 52%, #2a140c);
+    --wall2: color-mix(in srgb, var(--accent) 36%, #24110a);
+    --trim: #cdb999;
+    --card: #ece3d3;
+    --wood: #4a281a;
+    --wood2: #2f180e;
+    --metal: #8d867b;
+    --metal2: #5f5a51;
+    --leaf: #3f5537;
+    --glass: #3f5f61;
+    --light: #ffcb6b;
+    --skin: #c98d69;
+    --hair: #1f100b;
+    --sun: #e9b869;
+  }
+}
+
+.voyage-sheet {
+  animation: voyage-rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+}
+
+.voyage-sunburst {
+  transform-origin: 195px 150px;
+  animation: voyage-bloom 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.voyage-petal {
+  opacity: 0;
+  animation: voyage-fall 3.6s ease-in forwards;
+}
+
+@keyframes voyage-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes voyage-bloom {
+  from {
+    transform: scale(0.2) rotate(-40deg);
+    opacity: 0;
+  }
+}
+
+@keyframes voyage-fall {
+  10% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(30px, 480px) rotate(420deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voyage-sheet,
+  .voyage-sunburst,
+  .voyage-petal {
+    animation: none;
+  }
 }
 
 /* « Leçon sur mesure »: the landscape that draws itself while the lesson is written. */

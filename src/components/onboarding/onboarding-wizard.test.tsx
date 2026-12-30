@@ -78,6 +78,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, /Je connais quelques bases/);
     await click(user, "Continuer");
+    await click(user, "Continuer"); // tastes: none chosen
     expect(screen.getByText(/Pour l’italien\./)).toBeTruthy();
   });
 
@@ -87,6 +88,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, /Je me débrouille/);
     await click(user, "Continuer");
+    await click(user, "Continuer"); // tastes: none chosen
     expect(screen.getByRole("button", { name: /20 minutes/ }).getAttribute("aria-pressed")).toBe("true");
     await click(user, /30 minutes/);
     await click(user, "Terminer");
@@ -108,6 +110,33 @@ describe("OnboardingWizard", () => {
     expect(replace).toHaveBeenCalledWith("/niveau/it?bienvenue=1");
   });
 
+  it("asks for the tastes once and applies them to every language", async () => {
+    const user = setup();
+    await click(user, /Russe/);
+    await click(user, "Continuer");
+    await click(user, /Je me débrouille/);
+    await click(user, "Continuer");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Qu’est-ce qui te passionne ?");
+    await click(user, "Histoire");
+    await click(user, "Cinéma");
+    await click(user, "Histoire");
+    await click(user, "Continuer");
+    await click(user, /Ajouter une autre langue/);
+    await click(user, /Espagnol/);
+    await click(user, "Continuer");
+    await click(user, /Je me débrouille/);
+    await click(user, "Continuer");
+    await click(user, "Terminer");
+    expect(savePreferences.mock.calls[0][0].goals.map((g: { topics: string[] }) => g.topics)).toEqual([["cinéma"], ["cinéma"]]);
+  });
+
+  it("starts from the level when the language is already chosen", async () => {
+    render(<OnboardingWizard languages={LANGUAGES} starts={STARTS} persist initialLanguage="es" />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Où en es-tu en espagnol ?");
+    await click(userEvent.setup(), "← Retour");
+    expect(screen.getByRole("button", { name: /Espagnol/ }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("maps each answer to a level, one above as the target", async () => {
     const cases: [RegExp, string, string][] = [
       [/Je n’y connais rien/, "A1", "A2"],
@@ -121,6 +150,7 @@ describe("OnboardingWizard", () => {
       await click(user, "Continuer");
       await click(user, answer);
       await click(user, "Continuer");
+      await click(user, "Continuer"); // tastes: none chosen
       await click(user, "Terminer");
       expect(savePreferences.mock.lastCall?.[0].goals[0]).toMatchObject({ level, targetLevel: target });
       cleanup();
@@ -133,6 +163,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, /Je n’y connais rien/);
     await click(user, "Continuer");
+    await click(user, "Continuer"); // tastes: none chosen
     await click(user, /10 minutes/);
     await click(user, /Ajouter une autre langue/);
     expect(screen.queryByRole("button", { name: /Russe/ })).toBeNull();
@@ -160,6 +191,7 @@ describe("OnboardingWizard", () => {
       await click(user, "Continuer");
       await click(user, /Je n’y connais rien/);
       await click(user, "Continuer");
+      if (name.source === "Russe") await click(user, "Continuer"); // tastes, once
       await click(user, /Ajouter une autre langue/);
     }
     await click(user, /Espagnol/);
@@ -175,6 +207,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, /Je n’y connais rien/);
     await click(user, "Continuer");
+    await click(user, "Continuer"); // tastes: none chosen
     await click(user, /Ajouter une autre langue/);
     await click(user, "← Retour");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Combien de temps par jour ?");
@@ -187,6 +220,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, /Je n’y connais rien/);
     await click(user, "Continuer");
+    await click(user, "Continuer"); // tastes: none chosen
     await click(user, "Terminer");
     expect(skipPlacementTest).toHaveBeenCalledWith({ language: "ru" });
     expect(replace).not.toHaveBeenCalled();
@@ -201,6 +235,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, /Je n’y connais rien/);
     await click(user, "Continuer");
+    await click(user, "Continuer"); // tastes: none chosen
     await click(user, "Terminer");
     expect(screen.getByRole("link", { name: /Commencer l’unité 1/ }).getAttribute("href")).toBe("/parcours/it/it-unit-1");
   });
@@ -211,6 +246,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, /Je n’y connais rien/);
     await click(user, "Continuer");
+    await click(user, "Continuer"); // tastes: none chosen
     await click(user, "Terminer");
     expect(screen.getByRole("link", { name: /Voir ma mission du jour/ }).getAttribute("href")).toBe("/");
   });
@@ -222,6 +258,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, /Je me débrouille/);
     await click(user, "Continuer");
+    await click(user, "Continuer"); // tastes: none chosen
     await click(user, "Terminer");
     expect(screen.getByRole("alert").textContent).toBe("Oups");
     expect(replace).not.toHaveBeenCalled();
@@ -233,6 +270,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, /Je me débrouille/);
     await click(user, "Continuer");
+    await click(user, "Continuer"); // tastes: none chosen
     await click(user, "Terminer");
     expect(screen.getByText("Mode démonstration : rien n’est enregistré.")).toBeTruthy();
     expect(savePreferences).not.toHaveBeenCalled();

@@ -1,41 +1,39 @@
-import { Fragment, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
-import { AlphabetPreview } from "@/components/dashboard/alphabet-preview";
-import { GrammarPreview } from "@/components/dashboard/grammar-preview";
 import { AssessmentInviteCard } from "@/components/assessment/assessment-invite-card";
 import { InstallBanner } from "@/components/install/install-banner";
-import { MissionSummaryCard } from "@/components/dashboard/mission-summary-card";
-import { MissionProgressRail } from "@/components/mission/mission-progress-rail";
-import { RestDayCard } from "@/components/mission/rest-day-card";
 import { ReminderBanner } from "@/components/reminders/reminder-banner";
-import { ReviewPreview } from "@/components/dashboard/review-preview";
-import { WeekCard } from "@/components/dashboard/week-card";
-import { PathMission, loadPathRows } from "@/components/mission/path-mission";
-import { languageStyle } from "@/components/ui/language-style";
-import { ArrowRightIcon, CheckIcon, HistoryIcon, PenIcon, SlidersIcon } from "@/components/icons";
-import { Card, DemoNotice, Eyebrow } from "@/components/ui/primitives";
+import { loadPathRows, rowHref } from "@/components/mission/path-mission";
+import { accentVars, languageStyle } from "@/components/ui/language-style";
+import { DemoNotice } from "@/components/ui/primitives";
+import { QuietRow } from "@/components/voyage/quiet-row";
+import { CafeScene, MarketScene, UnitScene } from "@/components/voyage/scenes";
+import { BookIcon, CardsIcon, CompassIcon, FlameIcon, PenIcon, PlayIcon, SlidersIcon } from "@/components/icons";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import { getPushConfig } from "@/lib/push/server";
-import { addDays, dayPart, diffInDays, formatLongDate, toDateKey } from "@/lib/domain/dates";
+import { dayPart, formatLongDate, toDateKey } from "@/lib/domain/dates";
 import { languageInfo } from "@/lib/domain/languages";
 import { alphabetLanguages } from "@/lib/alphabets";
 import { readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy";
 import { readAssessmentDraftPolicy, visibleDossiers } from "@/lib/assessment/policy";
 import { assessmentInvite } from "@/lib/domain/assessment";
-import { isAlphabetComplete } from "@/lib/domain/alphabet";
+import { ALPHABET_SCRIPT_NAMES, isAlphabetComplete } from "@/lib/domain/alphabet";
 import { isPinyinComplete } from "@/lib/domain/pinyin";
 import { visiblePinyinCourse } from "@/lib/pinyin";
 import { LEARNING_PATHS, pathInvites, pathStage, type PathModule } from "@/lib/domain/learning-path";
 import { grammarLanguages } from "@/lib/grammar/courses";
 import { readGrammarDraftPolicy, visibleGrammarPoints } from "@/lib/grammar/policy";
-import { dueItems, dueToday, upcomingReviews } from "@/lib/domain/spaced-repetition";
+import { dueItems, dueToday } from "@/lib/domain/spaced-repetition";
 import { goalsForDate } from "@/lib/domain/schedule";
-import { computeStreak, recentDays } from "@/lib/domain/stats";
-import { completedMinutes } from "@/lib/domain/time-budget";
+import { computeStreak } from "@/lib/domain/stats";
+import { completedMinutes, missionMinutes } from "@/lib/domain/time-budget";
 
-const FRENCH_GREETINGS = { morning: "Bonjour", afternoon: "Bonjour", evening: "Bonsoir" } as const;
+/** Secondary actions shown under the main one; the others open on demand. */
+const ROWS_SHOWN = 2;
+
+const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
 
 export default async function DashboardPage() {
   await connection(); // depends on today's date
@@ -46,9 +44,8 @@ export default async function DashboardPage() {
   const push = repo.isDemo ? null : await getPushConfig();
   const reminder = push && (await repo.getReminder().catch(() => null));
   const greetingPart = dayPart(new Date(), preferences.timeZone);
-  const [mission, history, studyDates, vocabulary, vocabularyLists, correctionCards, grammarCards, alphabetCards, placements, guestTrial] = await Promise.all([
+  const [mission, studyDates, vocabulary, vocabularyLists, correctionCards, grammarCards, alphabetCards, placements, guestTrial] = await Promise.all([
     repo.getMission(today),
-    repo.getHistory(),
     repo.getStudyDates(),
     repo.listVocabulary(),
     repo.listVocabularyLists(),
@@ -120,167 +117,176 @@ export default async function DashboardPage() {
   const studyWeekdays = new Set(preferences.goals.flatMap((g) => g.days));
   const progress = mission ? await repo.getMissionProgress(mission) : null;
 
-  const weekStart = addDays(today, -6);
-  const stats = {
-    streak: computeStreak(studyDates, today, studyWeekdays),
-    daysStudied: new Set(studyDates).size,
-    wordsKnown: vocabulary.filter((v) => v.status === "known").length,
-    weekMinutes: history
-      .filter((h) => diffInDays(weekStart, h.date) >= 0)
-      .reduce((sum, h) => sum + h.completedMinutes, 0),
-  };
+  const streak = computeStreak(studyDates, today, studyWeekdays);
 
-  // The module cards, in the order of the primary language's stage (see learning-path.ts).
-  const moduleCards: Record<PathModule, ReactNode> = {
+  const dueWords = dueToday(vocabulary, today, vocabularyLists).length;
+  // Everything to do besides the main action, one line each: the reviews in the order of the primary
+  // language's stage (learning-path.ts). Only the first ones show; the rest opens on demand.
+  const moduleRows: Record<PathModule, ReactNode[]> = {
     errors:
-      dueErrors > 0 && (
-        <Link
-          href="/productions#revoir"
-          className="flex items-center gap-3 rounded-3xl border border-line bg-surface px-5 py-4 transition-colors hover:bg-surface-sunk"
-        >
-          <span className="min-w-0 flex-1">
-            <Eyebrow>Erreurs</Eyebrow>
-            <span className="mt-1 block font-semibold">
-              {dueErrors} erreur{dueErrors > 1 ? "s" : ""} à revoir
-            </span>
-            <span className="text-xs text-muted">Des passages corrigés dans tes textes, à retravailler.</span>
-          </span>
-          <ArrowRightIcon width={16} height={16} className="text-muted" />
-        </Link>
-      ),
-    grammar: grammarLanguage && <GrammarPreview dueCount={dueGrammar.length} language={grammarLanguage} />,
-    alphabet: alphabetPreviews.map((preview) => <AlphabetPreview key={preview.language} {...preview} />),
-    vocabulary: (
-      <ReviewPreview
-        items={upcomingReviews(vocabulary, vocabularyLists).slice(0, 4)}
-        dueCount={dueToday(vocabulary, today, vocabularyLists).length}
-        today={today}
+      dueErrors > 0
+        ? [<QuietRow key="errors" href="/productions#revoir" icon={PenIcon} title={`${plural(dueErrors, "erreur")} à revoir`} hint="Des passages corrigés dans tes textes" />]
+        : [],
+    grammar: grammarLanguage
+      ? [
+          <QuietRow
+            key="grammar"
+            href={`/grammaire?langue=${grammarLanguage}`}
+            icon={BookIcon}
+            title={dueGrammar.length > 0 ? `${plural(dueGrammar.length, "fiche")} de grammaire à revoir` : "Une fiche de grammaire"}
+            hint="Une règle, quelques exercices"
+          />,
+        ]
+      : [],
+    alphabet: alphabetPreviews.map(({ language, script, dueCount }) => (
+      <QuietRow
+        key={`alphabet-${language}`}
+        href={`/alphabet?langue=${language}`}
+        icon={BookIcon}
+        title={dueCount > 0 ? `${plural(dueCount, "groupe")} de lettres à revoir` : `Apprendre à lire ${ALPHABET_SCRIPT_NAMES[script]}`}
+        hint={languageInfo(language).nameFr}
       />
-    ),
+    )),
+    vocabulary:
+      dueWords > 0 ? [<QuietRow key="words" href="/vocabulaire" icon={CardsIcon} title={`${plural(dueWords, "mot")} à revoir`} hint="Une révision courte" />] : [],
   };
-  const orderedModules = LEARNING_PATHS[primaryStage].modules.map((name) => (
-    <Fragment key={name}>{moduleCards[name]}</Fragment>
-  ));
+  const [mainRow, ...otherRows] = pathOnly && !mission ? pathRows : [undefined, ...pathRows];
+  const rows: ReactNode[] = [
+    ...otherRows.flatMap((row) =>
+      row
+        ? [
+            <QuietRow
+              key={`path-${row.language}`}
+              href={rowHref(row)}
+              icon={PlayIcon}
+              title={row.kind === "unit" ? `${languageInfo(row.language).nameFr} : ${row.title}` : row.label}
+              hint={row.kind === "unit" ? (row.bilan ? "Bilan du niveau A1" : `Unité ${row.order}`) : languageInfo(row.language).nameFr}
+            />,
+          ]
+        : [],
+    ),
+    ...LEARNING_PATHS[primaryStage].modules.flatMap((name) => moduleRows[name]),
+    ...(repo.canCreateLessons
+      ? [<QuietRow key="lesson" href="/lecon" icon={CompassIcon} title="Une leçon sur ce que tu aimes" hint="Choisis le sujet, la leçon s’écrit" />]
+      : []),
+    ...(unassessed ? [<QuietRow key="level" href="/niveau" icon={SlidersIcon} title="Évalue ton niveau" hint="Un test court par langue" />] : []),
+  ];
+  const doneMinutes = mission ? completedMinutes(mission, new Set(progress?.completedActivityIds)) : 0;
+  const sceneLanguage = mainRow?.language ?? mission?.sessions[0]?.language ?? preferences.goals[0].language;
 
   return (
-    // Desktop: the mission column, and a quieter rail for reviews, the week and the shortcuts
-    // (docs/refonte/maquettes/hybride/option-a.html). Phone: one column, the rail below.
-    <div data-wide className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-14">
-      <div className="min-w-0 space-y-8">
-      <header>
-        <Eyebrow className="mb-2">{formatLongDate(today)}</Eyebrow>
-        <h1 className="font-serif text-[2.1rem] leading-[1.08] font-semibold tracking-tight sm:text-5xl">
-          {preferences.goals.map(({ language }) => (
-            <span key={language} lang={language} className={`block ${languageStyle(language).text}`}>
-              {languageInfo(language).greetings[greetingPart]}.
-            </span>
-          ))}
-        </h1>
-        {/* A beginner cannot read the greeting yet: it is translated, the first word learned. */}
-        {preferences.goals.some((g) => g.level === "A1") && (
-          <p className="mt-2 text-sm text-muted">« {FRENCH_GREETINGS[greetingPart]} »</p>
+    <div className="voyage" style={accentVars(sceneLanguage)}>
+      <header className="flex min-h-11 items-center justify-between gap-4">
+        <p className="text-sm font-semibold text-ink-soft first-letter:uppercase">{formatLongDate(today)}</p>
+        {preferences.showStreak && streak > 0 && (
+          <Link href="/moi" className="inline-flex min-h-11 items-center gap-1.5 font-semibold">
+            <FlameIcon className="text-[var(--accent)]" />
+            {plural(streak, "jour")}
+          </Link>
         )}
       </header>
 
-      <InstallBanner />
-      {push && reminder && <ReminderBanner publicKey={push.publicKey} endpoints={reminder.endpoints} />}
-
-      {repo.isDemo && (
-        <DemoNotice>
-          Données de démonstration : les contenus citent de vraies sources, mais titres et exercices sont
-          fictifs. Rien n’est encore enregistré.
-        </DemoNotice>
-      )}
-
-      {pathOnly && !mission ? (
-        <PathMission rows={pathRows} primary />
-      ) : mission ? (
-        <MissionSummaryCard
-          mission={mission}
-          doneMinutes={completedMinutes(mission, new Set(progress?.completedActivityIds))}
-        />
-      ) : restDay ? (
-        <RestDayCard />
-      ) : (
-        <Card>
-          <Eyebrow>Mission du jour</Eyebrow>
-          <p className="mt-2 font-serif text-lg">La mission de ce matin n’est pas encore prête.</p>
-          {!repo.isDemo && (
-            <Link
+      <section className="-mx-4 sm:mx-0" aria-label="À faire aujourd’hui">
+        <div className="overflow-hidden sm:rounded-3xl">
+          {mainRow?.kind === "unit" ? <UnitScene unitId={mainRow.unitId} number={mainRow.order} /> : mission ? <MarketScene /> : <CafeScene height={232} />}
+        </div>
+        <div className="px-4 pt-6 sm:px-0">
+          <p lang={sceneLanguage} className={`font-semibold ${languageStyle(sceneLanguage).text}`}>
+            {languageInfo(sceneLanguage).greetings[greetingPart]}
+          </p>
+          {mainRow ? (
+            <Hero
+              title={mainRow.kind === "unit" ? mainRow.title : mainRow.label}
+              text={
+                mainRow.kind !== "unit"
+                  ? "On commence par là : les dialogues sont écrits avec ces signes."
+                  : mainRow.bilan
+                    ? "Dix questions pour confirmer ton niveau A1."
+                    : `Unité ${mainRow.order} · ${languageInfo(mainRow.language).nameFr}. Trois leçons courtes, tu t’arrêtes quand tu veux.`
+              }
+              href={rowHref(mainRow)}
+              action={mainRow.kind === "unit" && mainRow.started ? "Continuer" : "Commencer"}
+            />
+          ) : mission ? (
+            <Hero
+              title={mission.sessions[0]?.content.title ?? "Ta mission du jour"}
+              titleLang={mission.sessions[0]?.language}
+              text={`Mission du jour · ${mission.sessions.map((s) => languageInfo(s.language).nameFr).join(", ")} · ${missionMinutes(mission)} min`}
               href="/mission"
-              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-paper"
-            >
-              Préparer ma mission
-              <ArrowRightIcon width={14} height={14} />
-            </Link>
+              action={doneMinutes === 0 ? "Commencer la mission" : doneMinutes >= missionMinutes(mission) ? "Revoir la mission" : "Reprendre la mission"}
+            />
+          ) : restDay ? (
+            <Hero title="Jour de repos" text="Pas de mission aujourd’hui. Les révisions restent là si tu en as envie." />
+          ) : (
+            <Hero
+              title="Ta mission du jour"
+              text={repo.isDemo ? "La mission de ce matin n’est pas encore prête." : "Choisis ce que tu veux lire ou écouter, je prépare le reste."}
+              href={repo.isDemo ? undefined : "/mission"}
+              action="Préparer ma mission"
+            />
           )}
-        </Card>
+        </div>
+      </section>
+
+      {rows.length > 0 && (
+        <section aria-label="Aussi pour aujourd’hui" className="mt-6">
+          {rows.slice(0, ROWS_SHOWN)}
+          {rows.length > ROWS_SHOWN && (
+            <details>
+              <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-ink-soft underline underline-offset-4">
+                Voir le reste ({rows.length - ROWS_SHOWN})
+              </summary>
+              {rows.slice(ROWS_SHOWN)}
+            </details>
+          )}
+        </section>
       )}
 
-      {/* A beginner language next to content ones: its unit is its part of the mission. */}
-      {(!pathOnly || mission) && pathRows.length > 0 && <PathMission rows={pathRows} primary={false} />}
+      {/* After the day's work, not above it. */}
+      <div className="mt-8 space-y-4">
+        {guestTrial && <GuestTrialBanner trial={guestTrial} startedToday={mission !== null} />}
+        {assessmentInviteFor && <AssessmentInviteCard {...assessmentInviteFor} today={today} />}
+        <InstallBanner />
+        {push && reminder && <ReminderBanner publicKey={push.publicKey} endpoints={reminder.endpoints} />}
+        {repo.isDemo && (
+          <DemoNotice>
+            Données de démonstration : les contenus citent de vraies sources, mais titres et exercices sont
+            fictifs. Rien n’est encore enregistré.
+          </DemoNotice>
+        )}
+      </div>
+    </div>
+  );
+}
 
-      {/* After the mission, not above it: the day's work comes first, the account second. */}
-      {guestTrial && <GuestTrialBanner trial={guestTrial} startedToday={mission !== null} />}
-
-      {unassessed && (
+/** The one thing to do now. Without `href`, there is nothing to start. */
+function Hero({
+  title,
+  titleLang,
+  text,
+  href,
+  action,
+}: {
+  title: string;
+  titleLang?: string;
+  text: string;
+  href?: ComponentProps<typeof Link>["href"];
+  action?: string;
+}) {
+  return (
+    <>
+      <h1 lang={titleLang} className="mt-1 font-serif text-[2rem] leading-[1.12] font-semibold tracking-tight text-balance">
+        {title}
+      </h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{text}</p>
+      {href && (
         <Link
-          href="/niveau"
-          className="flex items-center gap-3 rounded-3xl border border-line bg-surface px-5 py-4 transition-colors hover:bg-surface-sunk"
+          href={href}
+          className="mt-5 flex min-h-14 w-full items-center justify-center rounded-2xl bg-[var(--accent)] px-5 text-[17px] font-bold text-paper transition-transform active:scale-[0.98] sm:max-w-sm"
         >
-          <span className="min-w-0 flex-1">
-            <Eyebrow>Niveau</Eyebrow>
-            <span className="mt-1 block font-semibold">Évalue ton niveau</span>
-            <span className="text-xs text-muted">Un test court par langue, pour des missions mieux ajustées.</span>
-          </span>
-          <ArrowRightIcon width={16} height={16} className="text-muted" />
+          {action}
         </Link>
       )}
-
-      {assessmentInviteFor && <AssessmentInviteCard {...assessmentInviteFor} today={today} />}
-      </div>
-
-      <aside aria-label="À côté de la mission" className="min-w-0 space-y-6 lg:border-l lg:border-line lg:pt-[4.5rem] lg:pl-10">
-      {mission && (
-        <div className="hidden lg:block">
-          <MissionProgressRail mission={mission} done={new Set(progress?.completedActivityIds)} />
-        </div>
-      )}
-
-      {orderedModules}
-
-      {/* Day one: a row of zeros says nothing yet; the week shows from the first day studied. */}
-      {stats.daysStudied > 0 && (
-        <WeekCard days={recentDays(studyDates, today)} stats={stats} showStreak={preferences.showStreak} />
-      )}
-
-      <nav aria-label="Raccourcis" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
-        {[
-          { href: "/historique" as const, label: "Historique", hint: `${history.length} missions`, icon: HistoryIcon },
-          { href: "/progres" as const, label: "Progrès", hint: "Semaine, parcours, badges", icon: CheckIcon },
-          { href: "/productions" as const, label: "Productions", hint: "Mes textes corrigés", icon: PenIcon },
-          { href: "/preferences" as const, label: "Préférences", hint: "Niveaux, temps, sujets", icon: SlidersIcon },
-        ].map(({ href, label, hint, icon: Icon }, i, all) => (
-          <Link
-            key={href}
-            href={href}
-            className={`group flex flex-col gap-3 rounded-3xl border border-line bg-surface p-4 transition-colors hover:bg-surface-sunk ${
-              // An odd last tile spans the row on a phone instead of leaving a hole.
-              i === all.length - 1 && all.length % 2 === 1 ? "col-span-2 sm:col-span-1 lg:col-span-1" : ""
-            }`}
-          >
-            <Icon className="text-ink-soft" />
-            <span>
-              <span className="flex items-center gap-1 font-semibold">
-                {label}
-                <ArrowRightIcon width={14} height={14} className="transition-transform group-hover:translate-x-0.5" />
-              </span>
-              <span className="text-xs text-muted">{hint}</span>
-            </span>
-          </Link>
-        ))}
-      </nav>
-      </aside>
-    </div>
+    </>
   );
 }

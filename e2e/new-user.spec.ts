@@ -79,7 +79,7 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   await page.getByLabel("Mot de passe").fill(PASSWORD);
   await page.getByRole("button", { name: "Créer mon compte" }).click();
 
-  // First run: one question per screen (language, level, time). « Je me débrouille » keeps the mission on
+  // First run: one question per screen (language, level, tastes, time). « Je me débrouille » keeps the mission on
   // authentic content (a beginner would follow the unit path instead) and sends the learner to the level test.
   await expect(page).toHaveURL(/\/bienvenue$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Quelle langue veux-tu apprendre ?");
@@ -87,6 +87,10 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   await page.getByRole("button", { name: "Continuer" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Où en es-tu en italien ?");
   await page.getByRole("button", { name: /Je me débrouille/ }).click();
+  await page.getByRole("button", { name: "Continuer" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Qu’est-ce qui te passionne ?");
+  await page.getByRole("button", { name: "Histoire" }).click();
+  await expectNoHorizontalOverflow(page);
   await page.getByRole("button", { name: "Continuer" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Combien de temps par jour ?");
   await expectNoHorizontalOverflow(page);
