@@ -58,6 +58,10 @@ export default function PrivacyPage() {
           <li>Les textes que tu écris pour les productions écrites, leurs corrections et les cartes d’erreurs à revoir.</li>
           <li>Ton vocabulaire, tes listes de mots et tes révisions.</li>
           <li>Tes leçons sur mesure : le sujet que tu choisis, la leçon écrite et l’avis que tu y donnes.</li>
+          <li>
+            Tes passions : ce que tu écris sur ton étagère, les idées de leçons qui en sont tirées, le nombre de demandes d’idées et
+            ton choix « Encore comme ça » ou « Pas pour moi ». N’y écris rien d’intime : ce n’est pas nécessaire.
+          </li>
           <li>Les retours que tu envoies depuis l’app.</li>
           <li>
             Si tu actives les rappels : leurs heures, le jour du dernier envoi et, pour chaque appareil, l’adresse et
@@ -107,7 +111,9 @@ export default function PrivacyPage() {
             que tu demandes à traduire automatiquement (sans leur exemple ni le reste de ton vocabulaire) et leur
             langue, et seulement si ton compte est complet. Quand tu touches un mot dans un texte, il reçoit ce mot,
             la phrase où il se trouve et la langue, aux mêmes conditions. Pour une leçon sur mesure, il reçoit le sujet que tu
-            écris, la langue et ton niveau, mais pas l’avis que tu donnes à la fin. Il ne reçoit jamais ton adresse e-mail, ni le reste de
+            écris, la langue et ton niveau, mais pas l’avis que tu donnes à la fin. Pour les idées
+            de leçons, il reçoit tes passions, les sujets de tes dernières leçons et ton choix à la fin de chacune, la langue et
+            ton niveau. Il ne reçoit jamais ton adresse e-mail, ni le reste de
             ton vocabulaire, ni tes réponses aux quiz des missions. Anthropic n’utilise pas les données reçues par son API pour
             entraîner ses modèles.
           </li>
@@ -137,7 +143,7 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Wikimedia (Wikipédia)</strong> : sources et images des leçons sur mesure. Notre serveur lui envoie des
-            recherches tirées de ton sujet, sans rien qui t’identifie. Quand tu lis une leçon, ses images viennent directement de
+            recherches tirées de ton sujet ou de tes idées de leçons, sans rien qui t’identifie. Quand tu lis une leçon, ses images viennent directement de
             Wikimedia, qui reçoit alors ton adresse IP.
           </li>
           <li>

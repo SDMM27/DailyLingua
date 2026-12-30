@@ -223,14 +223,14 @@ isOneToOne: false
                   ]
                 },"custom_lessons": {
                   Row: {
-                    "created_at": string,"finished_at": string | null,"id": string,"language": string,"lesson": Json | null,"level": string,"opinion": string | null,"status": string,"step": string,"subject": string,"user_id": string
+                    "created_at": string,"feedback": string | null,"finished_at": string | null,"id": string,"language": string,"lesson": Json | null,"level": string,"opinion": string | null,"status": string,"step": string,"subject": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"finished_at"?: string | null,"id"?: string,"language": string,"lesson"?: Json | null,"level": string,"opinion"?: string | null,"status"?: string,"step"?: string,"subject": string,"user_id": string
+                    "created_at"?: string,"feedback"?: string | null,"finished_at"?: string | null,"id"?: string,"language": string,"lesson"?: Json | null,"level": string,"opinion"?: string | null,"status"?: string,"step"?: string,"subject": string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"finished_at"?: string | null,"id"?: string,"language"?: string,"lesson"?: Json | null,"level"?: string,"opinion"?: string | null,"status"?: string,"step"?: string,"subject"?: string,"user_id"?: string
+                    "created_at"?: string,"feedback"?: string | null,"finished_at"?: string | null,"id"?: string,"language"?: string,"lesson"?: Json | null,"level"?: string,"opinion"?: string | null,"status"?: string,"step"?: string,"subject"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -241,6 +241,72 @@ isOneToOne: false
       referencedColumns: ["code"]
     },{
       foreignKeyName: "custom_lessons_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"passions": {
+                  Row: {
+                    "created_at": string,"id": string,"label": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"label": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"label"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "passions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lesson_ideas": {
+                  Row: {
+                    "created_at": string,"ideas": Json,"language": string,"passions": string[],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"ideas": Json,"language": string,"passions": string[],"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"ideas"?: Json,"language"?: string,"passions"?: string[],"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_ideas_language_fkey"
+      columns: ["language"]
+isOneToOne: false
+      referencedRelation: "languages"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "lesson_ideas_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lesson_idea_requests": {
+                  Row: {
+                    "created_at": string,"id": number,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_idea_requests_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -811,6 +877,9 @@ isOneToOne: false
                            },
 "claim_custom_lesson":
 { Args: { "p_cap": number,"p_language": string,"p_level": string,"p_subject": string,"p_user_id": string }; Returns: string
+                           },
+"claim_lesson_ideas":
+{ Args: { "p_daily": number,"p_monthly": number,"p_user_id": string }; Returns: boolean
                            },
 "claim_vocabulary_translation":
 { Args: { "p_day": string,"p_limit": number,"p_terms": number,"p_user_id": string }; Returns: boolean

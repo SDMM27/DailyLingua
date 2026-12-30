@@ -10,6 +10,7 @@ export function buildMockCustomLesson(): Extract<CustomLesson, { status: "ready"
     subject: "L’histoire de l’espresso",
     opinion: "",
     finished: false,
+    feedback: null,
     content: CONTENT,
   });
   if (lesson.status !== "ready") throw new Error("mock lesson not ready");

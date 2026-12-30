@@ -32,6 +32,10 @@ export default async function LessonsPage({ searchParams }: { searchParams: Prom
       {repository.isDemo && (
         <DemoNotice>Mode démonstration : la création est désactivée, mais tu peux ouvrir la leçon d’exemple.</DemoNotice>
       )}
+      <Link href="/passions" className="mb-8 block rounded-3xl bg-surface-sunk p-5">
+        <span className="block font-serif text-xl font-semibold">Mes passions</span>
+        <span className="mt-1 block text-[15px] leading-relaxed text-ink-soft">Dis ce que tu aimes, et reçois trois histoires vraies.</span>
+      </Link>
       {goals.length > 0 ? (
         <LessonStart
           languages={goals.map((goal) => goal.language)}

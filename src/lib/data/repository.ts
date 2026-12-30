@@ -9,6 +9,7 @@ import { readContentLicensePolicy } from "@/lib/content/policy";
 import {
   assessmentGrader,
   customLessonStarter,
+  lessonIdeasSuggester,
   prepareMission,
   proposeMissionContents,
   replaceSession,
@@ -77,6 +78,7 @@ import type {
   CreateCustomLessonResult,
   CustomLesson,
   CustomLessonSummary,
+  SaveLessonFeedbackInput,
   SaveLessonOpinionInput,
 } from "@/lib/schemas/custom-lesson";
 import { getSupabaseEnv } from "@/lib/supabase/env";
@@ -90,6 +92,8 @@ import { buildMockHistory, buildMockStudyDates } from "./mock/history";
 import { buildMockMission } from "./mock/mission";
 import { MOCK_PREFERENCES } from "./mock/preferences";
 import { buildMockCustomLesson } from "./mock/custom-lesson";
+import type { LessonIdea, LessonIdeasResult, Passion, RequestLessonIdeasInput } from "@/lib/schemas/passion";
+import { MOCK_PASSIONS, buildMockLessonIdeas } from "./mock/passions";
 import { buildMockAlphabetCards } from "./mock/alphabet";
 import { buildMockGrammarCards } from "./mock/grammar";
 import { buildMockCorrectionCards, buildMockProductions } from "./mock/productions";
@@ -323,6 +327,19 @@ export interface DailyLinguaRepository {
   /** Saves the opinion written at the end of a lesson; `finished` marks the lesson as done, for good. */
   saveLessonOpinion(input: SaveLessonOpinionInput): Promise<void>;
 
+  /** « Encore comme ça » or « Pas pour moi »: guides the next ideas. */
+  saveLessonFeedback(input: SaveLessonFeedbackInput): Promise<void>;
+
+  /** What the learner loves, in their own words, oldest first. */
+  listPassions(): Promise<Passion[]>;
+  addPassion(label: string): Promise<Passion>;
+  updatePassion(passion: Passion): Promise<void>;
+  removePassion(id: string): Promise<void>;
+  /** The saved ideas for a language, or null when there are none or the passions changed since. */
+  getLessonIdeas(language: Language): Promise<LessonIdea[] | null>;
+  /** The saved ideas when they still match, otherwise (or with `more`) new ones, which are saved. */
+  requestLessonIdeas(input: RequestLessonIdeasInput): Promise<LessonIdeasResult>;
+
   /** Latest placement test (completed or skipped) of each of the user's languages that has one. */
   listPlacementTests(): Promise<PlacementSummary[]>;
   /**
@@ -515,6 +532,17 @@ export function createMockRepository(): DailyLinguaRepository {
       return lesson.id === id ? lesson : null;
     },
     saveLessonOpinion: readOnly,
+    saveLessonFeedback: readOnly,
+    async listPassions() {
+      return MOCK_PASSIONS;
+    },
+    addPassion: readOnly,
+    updatePassion: readOnly,
+    removePassion: readOnly,
+    async getLessonIdeas() {
+      return buildMockLessonIdeas();
+    },
+    requestLessonIdeas: readOnly,
     async lookUpWord() {
       return { status: "unavailable" };
     },
@@ -597,6 +625,7 @@ export const getRepository = cache(async (): Promise<DailyLinguaRepository> => {
     translateVocabulary: vocabularyTranslator(),
     lookUpWord: wordLookup(),
     startCustomLesson: customLessonStarter(),
+    suggestLessonIdeas: lessonIdeasSuggester(),
   });
 });
 

@@ -82,6 +82,9 @@ export type CustomLessonStep = (typeof CUSTOM_LESSON_STEPS)[number];
 
 const base = z.object({ id: z.uuid(), language: languageSchema, level: cefrLevelSchema, subject: z.string() });
 
+export const lessonFeedbackSchema = z.enum(["more", "not_for_me"]);
+export type LessonFeedback = z.infer<typeof lessonFeedbackSchema>;
+
 export const customLessonSchema = z.discriminatedUnion("status", [
   base.extend({ status: z.literal("preparing"), step: z.enum(CUSTOM_LESSON_STEPS) }),
   base.extend({ status: z.literal("failed") }),
@@ -90,6 +93,7 @@ export const customLessonSchema = z.discriminatedUnion("status", [
     content: customLessonContentSchema,
     opinion: z.string(),
     finished: z.boolean(),
+    feedback: lessonFeedbackSchema.nullable(),
   }),
 ]);
 export type CustomLesson = z.infer<typeof customLessonSchema>;
@@ -107,3 +111,6 @@ export const saveLessonOpinionInputSchema = z.object({
   finished: z.boolean(),
 });
 export type SaveLessonOpinionInput = z.infer<typeof saveLessonOpinionInputSchema>;
+
+export const saveLessonFeedbackInputSchema = z.object({ id: z.uuid(), feedback: lessonFeedbackSchema });
+export type SaveLessonFeedbackInput = z.infer<typeof saveLessonFeedbackInputSchema>;
