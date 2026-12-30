@@ -710,10 +710,43 @@ describe("content choice", () => {
       ["es", ["es-1"]],
     ]);
     expect(proposals[0].options[0]).toEqual({
-      id: "it-1", type: "article", title: "Titre it 1", sourceName: "ANSA", difficulty: "B1", durationMinutes: 4,
+      id: "it-1", type: "article", title: "Titre it 1", sourceName: "ANSA", difficulty: "B1", durationMinutes: 4, topics: [],
     });
     // Reading only: nothing is claimed.
     expect(calls.claims).toEqual([]);
+  });
+
+  it("recommends a video first at every level, even when the newest contents hold none", async () => {
+    for (const level of ["A1", "A2", "B1", "B2", "C1", "C2"] as const) {
+      const goal = { ...preferences.goals[1], level, contentTypes: ["article", "podcast", "video"] as const };
+      const articles = Array.from({ length: 40 }, (_, i) => content("es", i, { difficulty: level }));
+      // One level away: a language may have no channel at the learner's exact level.
+      const near = level === "A1" ? "A2" : level === "C2" ? "C1" : level;
+      const all = [...articles, content("es", 99, { type: "video", difficulty: near, publishedAt: "2026-10-01T08:00:00Z" })];
+      const { store } = memoryStore({ prefs: { ...preferences, goals: [{ ...goal, contentTypes: [...goal.contentTypes] }] } });
+      store.listCandidates = async (_language, { contentTypes, topics, levels, limit }) =>
+        all
+          .filter((c) => !contentTypes || contentTypes.includes(c.type))
+          .filter((c) => !topics || c.topics.some((t) => topics.includes(t)))
+          .filter((c) => !levels || levels.includes(c.difficulty))
+          .slice(0, limit);
+      const [es] = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW });
+      expect(es.options[0].id).toBe("es-99");
+      expect(es.options.length).toBeGreaterThan(1);
+    }
+  });
+
+  it("never puts a video first for a learner who left videos out, nor one far from their level", async () => {
+    const video = content("it", 50, { type: "video", difficulty: "B1" });
+    const { store } = memoryStore({ pools: { ...pools, it: [...pools.it, video] } }); // articles only
+    const [it1] = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW });
+    expect(it1.options[0].type).toBe("article");
+    const hard = memoryStore({
+      prefs: { ...preferences, goals: [{ ...preferences.goals[0], contentTypes: ["article", "video"] }] },
+      pools: { it: [...pools.it, { ...video, difficulty: "C2" }] },
+    });
+    const [it2] = await proposeContents({ userId: "u1", date: "2026-10-13", store: hard.store, now: () => NOW });
+    expect(it2.options[0].type).toBe("article");
   });
 
   it("proposes nothing without preferences", async () => {

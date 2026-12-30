@@ -201,6 +201,14 @@
   animation: voyage-rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.05);
 }
 
+.voyage-step {
+  animation: voyage-step 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.voyage-pop {
+  animation: voyage-pop 0.4s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+
 .voyage-sunburst {
   transform-origin: 195px 150px;
   animation: voyage-bloom 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
@@ -214,6 +222,20 @@
 @keyframes voyage-rise {
   from {
     transform: translateY(100%);
+  }
+}
+
+@keyframes voyage-step {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+
+@keyframes voyage-pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
   }
 }
 
@@ -236,6 +258,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .voyage-sheet,
+  .voyage-step,
+  .voyage-pop,
   .voyage-sunburst,
   .voyage-petal {
     animation: none;

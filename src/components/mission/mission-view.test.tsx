@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildMockMission } from "@/lib/data/mock/mission";
-import { EMPTY_MISSION_PROGRESS } from "@/lib/schemas/mission";
+import { EMPTY_MISSION_PROGRESS, type Mission } from "@/lib/schemas/mission";
 import type { WritingFeedback } from "@/lib/schemas/writing-feedback";
 import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 import { AppUpdateBanner } from "@/components/app-update/app-update-banner";
@@ -42,6 +42,12 @@ const FEEDBACK: WritingFeedback = {
   strength: "Phrases claires.",
 };
 const LONG_TEXT = "Шум в городе мешает мне спать по ночам";
+
+/** The demo mission with its video as a podcast: every exercise on the page, no video session. */
+function pageMission(): Mission {
+  const mission = buildMockMission("2026-10-13");
+  return { ...mission, sessions: mission.sessions.map((s) => (s.content.type === "video" ? { ...s, content: { ...s.content, type: "podcast" as const } } : s)) };
+}
 
 // The phone strip and the desktop side column both show the progress: they must agree.
 const progress = () => {
@@ -87,7 +93,7 @@ describe("MissionView", () => {
 
   it("updates progress as activities are checked", async () => {
     const user = userEvent.setup();
-    render(<MissionView mission={buildMockMission("2026-10-13")} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
+    render(<MissionView mission={pageMission()} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
     expect(progress()).toHaveProperty("ariaValueNow", "0");
 
     await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
@@ -132,7 +138,7 @@ describe("MissionView", () => {
   });
 
   it("shows the no-transcript fallback and no quiz for the podcast", () => {
-    render(<MissionView mission={buildMockMission("2026-10-13")} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
+    render(<MissionView mission={pageMission()} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
     const italian = screen.getByRole("region", { name: "Italien" });
     expect(within(italian).getByText(/Pas de transcription accessible/)).toBeTruthy();
     expect(within(italian).queryByText("Compréhension")).toBeNull();

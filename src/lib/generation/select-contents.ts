@@ -1,5 +1,5 @@
 import { sourceTraits, type SourceTraits } from "@/lib/content/source-traits";
-import { targetLevel } from "@/lib/domain/levels";
+import { targetLevel, wantedLevels } from "@/lib/domain/levels";
 import { coveragePenalty, coverageTarget, lexicalCoverage, type FrequencyRanks } from "@/lib/domain/frequency";
 import type { CandidateContent } from "@/lib/schemas/generation";
 import { CEFR_LEVELS, type CefrLevel, type ContentType, type Language } from "@/lib/schemas/common";
@@ -132,7 +132,7 @@ export function rankCandidates(candidates: CandidateContent[], options: RankOpti
 }
 
 /** What the learner is shown to choose from: kept apart from the model's fields. */
-export type ContentOption = Pick<CandidateContent, "id" | "type" | "title" | "sourceName" | "difficulty" | "durationMinutes">;
+export type ContentOption = Pick<CandidateContent, "id" | "type" | "title" | "sourceName" | "difficulty" | "durationMinutes" | "topics">;
 
 /**
  * Picks `size` contents among ranked candidates (best first) so that the choice is a real one: the
@@ -155,4 +155,19 @@ export function diversePicks(ranked: readonly CandidateContent[], size = 3, rese
     picks.push(...rest.splice(best, 1));
   }
   return picks;
+}
+
+/**
+ * Puts the best-ranked video first when the learner accepts videos: watching is the heart of the day at
+ * every level. `ranked`: best first, already without the used contents. A video more than one level away from
+ * the level aimed at never goes first. The order of the others does not change.
+ */
+export function videoFirst(
+  ranked: readonly CandidateContent[],
+  options: Pick<RankOptions, "level" | "difficulty" | "contentTypes">,
+): CandidateContent[] {
+  if (!options.contentTypes.includes("video")) return [...ranked];
+  const levels = wantedLevels(options.level, options.difficulty);
+  const video = ranked.find((c) => c.type === "video" && levels.includes(c.difficulty));
+  return video ? [video, ...ranked.filter((c) => c.id !== video.id)] : [...ranked];
 }

@@ -32,7 +32,7 @@ const FURTHER_CONTENTS = 3;
 /** Contents read to choose them from. */
 const FURTHER_POOL = 30;
 
-export default async function MissionPage({ searchParams }: { searchParams: Promise<{ contenu?: string | string[] }> }) {
+export default async function MissionPage({ searchParams }: { searchParams: Promise<{ contenu?: string | string[]; direct?: string }> }) {
   await connection();
   const repo = await getRepository();
   const preferences = await requirePreferences();
@@ -59,7 +59,8 @@ export default async function MissionPage({ searchParams }: { searchParams: Prom
     const restDay = goalsForDate(preferences.goals, today).length === 0;
     const blocked = restDay || pathOnly || (guestTrial && !guestTrial.canStartToday);
     // `contenu`: the contents picked in the reading list (« Travailler sur ce contenu »).
-    const picks = readPicks((await searchParams).contenu);
+    const { contenu, direct } = await searchParams;
+    const picks = readPicks(contenu);
     // The contents to choose from; when they cannot be read, the mission is prepared without asking.
     const proposals = blocked
       ? []
@@ -74,7 +75,7 @@ export default async function MissionPage({ searchParams }: { searchParams: Prom
         <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour" />
         {trialBanner}
         {pathBlock}
-        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing key={picks.join()} proposals={proposals} pickMissing={pickMissing} />}
+        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing key={picks.join()} proposals={proposals} pickMissing={pickMissing} autoStart={direct === "1" && picks.length > 0} />}
       </>
     );
   }
@@ -172,6 +173,7 @@ export default async function MissionPage({ searchParams }: { searchParams: Prom
       furtherContents={furtherContents}
       reviewsLeft={reviewsLeft}
       musicStyles={preferences.musicStyles}
+      levels={Object.fromEntries(preferences.goals.map((g) => [g.language, g.level]))}
       speech={{
         consent: preferences.speechConsent,
         maxSeconds: Object.fromEntries(

@@ -92,8 +92,8 @@ describe("MissionPreparing", () => {
       {
         language: "it" as const,
         options: [
-          { id: "c1", type: "article" as const, title: "La pausa caffè", sourceName: "Il Post", difficulty: "B1" as const, durationMinutes: 5 },
-          { id: "c2", type: "podcast" as const, title: "Buongiorno, come stai ?", sourceName: "Slow Italian", difficulty: "A2" as const, durationMinutes: 3 },
+          { id: "c1", type: "article" as const, title: "La pausa caffè", sourceName: "Il Post", difficulty: "B1" as const, durationMinutes: 5, topics: [] },
+          { id: "c2", type: "podcast" as const, title: "Buongiorno, come stai ?", sourceName: "Slow Italian", difficulty: "A2" as const, durationMinutes: 3, topics: [] },
         ],
       },
     ];

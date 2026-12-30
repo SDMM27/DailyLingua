@@ -31,7 +31,7 @@ import type { UnitProgress } from "@/lib/schemas/unit";
 import { onPath } from "@/lib/units/path";
 import { GenerationError } from "./errors";
 import { chooseProductionMode, planActivities, productionActivityKind, productionTargetLength } from "./plan-activities";
-import { diversePicks, rankCandidates, type ContentOption } from "./select-contents";
+import { diversePicks, rankCandidates, videoFirst, type ContentOption } from "./select-contents";
 import { createTemplateGenerator } from "./template-generator";
 import { validateGeneratedMission, type ValidatedSession } from "./validate";
 
@@ -219,6 +219,27 @@ async function loadFeatured(store: Pick<MissionStore, "listCandidates">, o: Pool
     if (found.length > 0) return found;
   }
   return [];
+}
+
+/**
+ * Videos at the learner's levels, read on their own: the newest contents of a language are mostly articles
+ * and may hold none. An extra: when they cannot be read, the proposals go without them.
+ */
+async function loadVideos(store: Pick<MissionStore, "listCandidates">, o: PoolOptions, log: (message: string) => void): Promise<CandidateContent[]> {
+  if (!o.goal.contentTypes.includes("video")) return [];
+  const levels = wantedLevels(o.goal.level, o.preferences.difficulty);
+  try {
+    const found = await store.listCandidates(o.goal.language, {
+      contentTypes: ["video"],
+      levels,
+      declaredSourceIds: o.declaredSourceIds,
+      limit: CANDIDATE_POOL,
+    });
+    return found.filter((c) => c.type === "video");
+  } catch (error) {
+    log(`generation: no videos in ${o.goal.language}: ${describeError(error).message}`);
+    return [];
+  }
 }
 
 /** Candidates of a goal's language, or null when none is usable. */
@@ -495,13 +516,20 @@ export async function proposeContents(
   const pickedIds = input.pickedIds ?? [];
   const startedAt = (input.now ?? (() => new Date()))();
   const { pools, poolOptions, excludeIds } = await loadDayPools(input, preferences, todays, startedAt, pickedIds);
+  const videos = new Map(
+    await Promise.all(
+      [...poolOptions].map(async ([language, options]) => [language, await loadVideos(input.store, options, input.log ?? (() => {}))] as const),
+    ),
+  );
   return todays.flatMap((goal) => {
-    const pool = pools.get(goal.language);
+    const usable = pools.get(goal.language);
     const options = poolOptions.get(goal.language);
-    if (!pool || !options) return [];
+    if (!usable || !options) return [];
+    const pool = [...new Map([...usable, ...(videos.get(goal.language) ?? [])].map((c) => [c.id, c])).values()];
     const pickedId = pickedIds.findLast((id) => !excludeIds.has(id) && pool.some((c) => c.id === id));
     const picked = pool.find((c) => c.id === pickedId);
-    const all = rankCandidates(pool, { ...rankOptions(options), limit: pool.length });
+    const ranking = rankOptions(options);
+    const all = videoFirst(rankCandidates(pool, { ...ranking, limit: pool.length }), ranking);
     const featured = all.find((c) => isFeatured(c, options));
     const proposed = diversePicks(all.slice(0, PROPOSAL_WINDOW), PROPOSALS, featured);
     const picks = picked ? [picked, ...proposed.filter((c) => c.id !== picked.id)].slice(0, PROPOSALS) : proposed;
@@ -509,8 +537,8 @@ export async function proposeContents(
     return [
       {
         language: goal.language,
-        options: picks.map(({ id, type, title, sourceName, difficulty, durationMinutes }) => ({
-          id, type, title, sourceName, difficulty, durationMinutes,
+        options: picks.map(({ id, type, title, sourceName, difficulty, durationMinutes, topics }) => ({
+          id, type, title, sourceName, difficulty, durationMinutes, topics,
         })),
         ...(picked && { picked: true as const }),
       },
