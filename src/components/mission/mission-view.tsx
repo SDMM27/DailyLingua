@@ -12,6 +12,7 @@ import { setSpeechConsent } from "@/app/actions/speech";
 import { reviewWord } from "@/app/actions/vocabulary";
 import { callAction } from "@/components/app-update/call-action";
 import { CheckIcon } from "@/components/icons";
+import { WordLookupProvider } from "@/components/vocabulary/word-lookup";
 import { languageStyle } from "@/components/ui/language-style";
 import { Card, Eyebrow, LanguageTag, ProgressBar } from "@/components/ui/primitives";
 import { ACTIVITY_LABELS, topicLabel } from "@/lib/domain/labels";
@@ -184,6 +185,7 @@ export function MissionView({
   return (
     // Desktop: the mission, and the day's progress in a sticky side column. Phone: one column, with
     // the progress as a sticky strip at the top instead.
+    <WordLookupProvider enabled={persist}>
     <div data-wide className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-14">
       <div className="min-w-0 lg:max-w-[760px]">
       {header}
@@ -203,6 +205,8 @@ export function MissionView({
           {error}
         </p>
       )}
+
+      {persist && <p className="mb-6 text-sm text-muted">Un mot t’échappe ? Touche-le pour voir ce qu’il veut dire et le garder.</p>}
 
       <div className="space-y-12">
         {mission.sessions.map((session) => (
@@ -273,6 +277,7 @@ export function MissionView({
         <MissionProgressRail mission={mission} done={done} />
       </aside>
     </div>
+    </WordLookupProvider>
   );
 }
 

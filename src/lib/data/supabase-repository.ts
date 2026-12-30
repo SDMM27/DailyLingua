@@ -31,6 +31,7 @@ import {
 } from "@/lib/schemas/alphabet";
 import { grammarCardSchema, type GrammarCard, type RecordGrammarPracticeInput } from "@/lib/schemas/grammar";
 import { languageInfo } from "@/lib/domain/languages";
+import { stripStress } from "@/lib/domain/stress";
 import { cefrLevelSchema, dateKeySchema, languageSchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
 import {
   assessmentAnswersSchema,
@@ -86,11 +87,13 @@ import {
   type NewVocabularyListInput,
   type RetentionStats,
   type ReviewInput,
+  type LookUpWordInput,
   type TranslateVocabularyInput,
   type UpdateVocabularyListInput,
   type VocabularyItem,
   type VocabularyList,
   type VocabularyTranslationResult,
+  type WordLookupResult,
 } from "@/lib/schemas/vocabulary";
 import { normalizeTermKey } from "@/lib/domain/vocabulary-import";
 import { CHOICE_UNAVAILABLE, type ContentProposal, type GenerateMissionOutcome } from "@/lib/generation/generate-mission";
@@ -104,6 +107,7 @@ import {
   type WritingReviewState,
 } from "@/lib/schemas/writing-feedback";
 import type { TranslateVocabularyRequest } from "@/lib/generation/vocabulary-translation";
+import type { LookUpWordOutcome, LookUpWordRequest } from "@/lib/generation/word-lookup";
 import type {
   RequestWritingFeedbackInput,
   WritingFeedbackOutcome,
@@ -386,6 +390,8 @@ export function createSupabaseRepository(
     gradeAssessment?: ((input: { userId: string; assessmentId: string }) => Promise<GradeAssessmentOutcome>) | null;
     /** Suggests French translations for imported words (service role, server only). Absent: translation is off. */
     translateVocabulary?: ((input: TranslateVocabularyRequest) => Promise<VocabularyTranslationResult>) | null;
+    /** Looks up a word touched in a text (service role, server only). Absent: translation is off. */
+    lookUpWord?: ((input: LookUpWordRequest) => Promise<LookUpWordOutcome>) | null;
   } = {},
 ): DailyLinguaRepository {
   const contentPolicy = options.contentPolicy ?? readContentLicensePolicy();
@@ -1257,6 +1263,24 @@ export function createSupabaseRepository(
     }
   }
 
+  async function lookUpWord(input: LookUpWordInput): Promise<WordLookupResult> {
+    if (!options.lookUpWord) return { status: "unavailable" };
+    const result = await options.lookUpWord({ userId, isGuest: Boolean(options.isGuest), today: await getToday(), ...input });
+    if (result.status !== "ready") return result;
+    // The word may have been saved with or without its stress marks.
+    const { term } = result.lookup;
+    const terms = languageInfo(input.language).markStress ? [term, stripStress(term)] : [term];
+    const { data, error } = await client
+      .from("vocabulary_items")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("language", input.language)
+      .in("term", terms)
+      .limit(1);
+    if (error) console.error(`Supabase (mot déjà enregistré) : ${error.message}`);
+    return { ...result, saved: Boolean(data?.length) };
+  }
+
   async function reviewVocabulary(input: ReviewInput): Promise<VocabularyItem> {
     const { data: row, error } = await client
       .from("vocabulary_items")
@@ -2053,6 +2077,7 @@ export function createSupabaseRepository(
     importVocabulary,
     canTranslateVocabulary: Boolean(options.translateVocabulary),
     suggestTranslations,
+    lookUpWord,
     listPlacementTests,
     recordPlacementTest,
     sendFeedback,
