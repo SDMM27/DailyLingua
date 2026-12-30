@@ -743,10 +743,19 @@ describe("content choice", () => {
     expect(it1.options[0].type).toBe("article");
     const hard = memoryStore({
       prefs: { ...preferences, goals: [{ ...preferences.goals[0], contentTypes: ["article", "video"] }] },
-      pools: { it: [...pools.it, { ...video, difficulty: "C2" }] },
+      pools: { it: [...pools.it.filter((c) => c.type !== "video"), { ...video, difficulty: "C2" }] },
     });
     const [it2] = await proposeContents({ userId: "u1", date: "2026-10-13", store: hard.store, now: () => NOW });
     expect(it2.options[0].type).toBe("article");
+  });
+
+  it("does not put a video outside the learner's domains before a content of theirs", async () => {
+    const goal = { ...preferences.goals[0], topics: ["sport"] as Topic[], contentTypes: ["article" as const, "video" as const] };
+    const sport = content("it", 1, { topics: ["sport"] });
+    const politics = content("it", 2, { type: "video", topics: ["politique"] });
+    const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools: { it: [politics, sport] } });
+    const [it1] = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW });
+    expect(it1.options[0].id).toBe("it-1");
   });
 
   it("proposes nothing without preferences", async () => {

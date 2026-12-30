@@ -113,6 +113,7 @@ export function CatchPhrase({
               lang={language}
               dir="auto"
               value={text}
+              readOnly={busy !== null}
               maxLength={VOCABULARY_TRANSLATION_LIMITS.term}
               autoComplete="off"
               autoCapitalize="none"
@@ -133,7 +134,7 @@ export function CatchPhrase({
             <label htmlFor={`${id}-translation`} className="text-sm font-semibold">
               Ce que ça veut dire
             </label>
-            <input id={`${id}-translation`} value={translation} maxLength={200} autoComplete="off" onChange={(event) => setTranslation(event.target.value)} className={INPUT} />
+            <input id={`${id}-translation`} value={translation} readOnly={busy !== null} maxLength={200} autoComplete="off" onChange={(event) => setTranslation(event.target.value)} className={INPUT} />
             {persist && (
               <button
                 type="button"
@@ -158,7 +159,7 @@ export function CatchPhrase({
             >
               {busy === "save" ? "J’enregistre…" : "Garder"}
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="min-h-12 rounded-2xl px-4 font-semibold text-ink-soft">
+            <button type="button" onClick={() => setOpen(false)} disabled={busy !== null} className="disabled:opacity-40 min-h-12 rounded-2xl px-4 font-semibold text-ink-soft">
               Annuler
             </button>
           </div>
@@ -185,7 +186,7 @@ export function CatchPhrase({
                 type="button"
                 onClick={() => player.current?.playFrom(phrase.at! - REPLAY_BEFORE)}
                 aria-label={`Réécouter : ${phrase.text}`}
-                className="min-h-11 shrink-0 text-sm font-semibold underline underline-offset-4"
+                className="min-h-11 min-w-11 shrink-0 text-sm font-semibold underline underline-offset-4"
               >
                 {clockTime(phrase.at)}
               </button>

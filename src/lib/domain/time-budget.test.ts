@@ -184,7 +184,7 @@ describe("mission budget", () => {
   });
 
   it("computes progress from completed activities", () => {
-    const done = new Set(["ru-read", "it-listen", "unknown-id"]);
+    const done = new Set(["ru-read", "it-watch", "unknown-id"]);
     expect(completedMinutes(mission, done)).toBe(12);
     expect(missionProgress(mission, done)).toBeCloseTo(12 / 30);
     expect(missionProgress(mission, new Set())).toBe(0);

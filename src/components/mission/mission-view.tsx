@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   answerQuestion,
   requestWritingFeedback,
@@ -28,6 +28,7 @@ import type { MusicStyle } from "@/lib/schemas/music";
 import { completedMinutes, missionMinutes, sessionMinutes } from "@/lib/domain/time-budget";
 import type { LanguageSession, Mission, MissionProgress } from "@/lib/schemas/mission";
 import type { WritingFeedbackResult, WritingReviewState } from "@/lib/schemas/writing-feedback";
+import type { CaughtPhrase } from "./catch-phrase";
 import { ContentCard } from "./content-card";
 import { ExpressionList } from "./expression-list";
 import { FurtherBlock } from "./further-block";
@@ -98,7 +99,15 @@ export function MissionView({
   /** The learner's level per language; the content's level stands in for a missing one. */
   levels?: Partial<Record<Language, CefrLevel>>;
 }) {
-  const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(progress.completedActivityIds));
+  // A video session has no screen for a word quiz with no word due: its step is done from the start.
+  const [emptyRecalls] = useState(() =>
+    mission.sessions
+      .filter((session) => sessionVideo(session) && today !== undefined && !dueWords[session.language]?.length)
+      .flatMap((session) => session.activities)
+      .filter((a) => a.kind === "recall" && !progress.completedActivityIds.includes(a.id))
+      .map((a) => a.id),
+  );
+  const [done, setDone] = useState<ReadonlySet<string>>(() => new Set([...progress.completedActivityIds, ...emptyRecalls]));
   const [answers, setAnswers] = useState<Answers>(progress.answers);
   const [savedExpressions, setSavedExpressions] = useState<ReadonlySet<string>>(
     () => new Set(progress.savedExpressionIds),
@@ -107,7 +116,7 @@ export function MissionView({
   // The day starts on its video: the session opens by itself until it is finished.
   const [openSession, setOpenSession] = useState<string | null>(() => {
     const [first] = mission.sessions;
-    return sessionVideo(first) && first.activities.some((a) => !progress.completedActivityIds.includes(a.id)) ? first.id : null;
+    return sessionVideo(first) && first.activities.some((a) => !done.has(a.id)) ? first.id : null;
   });
 
   // A closed video session is unmounted: what was written, corrected and reviewed since the page loaded
@@ -117,7 +126,12 @@ export function MissionView({
   const [reviewedWords, setReviewedWords] = useState<ReadonlySet<string>>(new Set());
   const [hiddenWords, setHiddenWords] = useState<ReadonlySet<string>>(new Set());
 
+  const [caught, setCaught] = useState<Readonly<Record<string, readonly CaughtPhrase[]>>>({});
+  /** The session just closed: the focus goes back to its card. */
+  const [closedSession, setClosedSession] = useState<string | null>(null);
+
   function showSession(id: string | null) {
+    setClosedSession(openSession);
     setHiddenWords(reviewedWords);
     setOpenSession(id);
   }
@@ -149,6 +163,12 @@ export function MissionView({
       () => setDone((d) => toggle(d, activityId)),
     );
   }
+
+  useEffect(() => {
+    if (!persist) return;
+    // Best effort: a step that is not saved is found again on the next visit.
+    for (const activityId of emptyRecalls) void callAction(() => setActivityDone({ activityId, done: true }));
+  }, [persist, emptyRecalls]);
 
   async function handleRecallReviewed(item: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) {
     if (!persist) return;
@@ -277,6 +297,8 @@ export function MissionView({
           persist={persist}
           aiWritten={mission.exerciseSource === "ai"}
           error={error}
+          caught={caught[opened.id] ?? []}
+          onCaught={(phrase) => setCaught((all) => ({ ...all, [opened.id]: [...(all[opened.id] ?? []), phrase] }))}
           onComplete={handleComplete}
           onClose={() => showSession(null)}
         />
@@ -312,7 +334,7 @@ export function MissionView({
 
       <div className="space-y-12">
         {mission.sessions.map((session) => (
-          <SessionSection key={session.id} {...sectionProps(session)} onOpen={() => showSession(session.id)} />
+          <SessionSection key={session.id} {...sectionProps(session)} onOpen={() => showSession(session.id)} justClosed={closedSession === session.id} />
         ))}
 
         {finished && (
@@ -379,10 +401,14 @@ function SessionVideo({
   persist,
   aiWritten,
   error,
+  caught,
+  onCaught,
   onComplete,
   onClose,
   ...props
 }: SessionProps & {
+  caught: readonly CaughtPhrase[];
+  onCaught: (phrase: CaughtPhrase) => void;
   videoId: string;
   level: CefrLevel;
   persist: boolean;
@@ -405,6 +431,8 @@ function SessionVideo({
       answered={session.questions.every((q) => q.id in answers)}
       aiWritten={aiWritten}
       error={error}
+      caught={caught}
+      onCaught={onCaught}
       onComplete={onComplete}
       onClose={onClose}
       quiz={<Quiz language={language} questions={session.questions} answers={answers} onAnswer={props.onAnswer} />}
@@ -451,8 +479,22 @@ function SessionProduction({
 }
 
 /** The way into the video session, on the day's page. */
-function VideoCard({ session, finished, onOpen }: { session: LanguageSession; finished: boolean; onOpen: () => void }) {
+function VideoCard({
+  session,
+  finished,
+  justClosed,
+  onOpen,
+}: {
+  session: LanguageSession;
+  finished: boolean;
+  justClosed: boolean;
+  onOpen: () => void;
+}) {
   const { content } = session;
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (justClosed) button.current?.focus();
+  }, [justClosed]);
   return (
     <div className="voyage" style={accentVars(session.language)}>
       <div className="relative aspect-video overflow-hidden rounded-3xl">
@@ -464,7 +506,7 @@ function VideoCard({ session, finished, onOpen }: { session: LanguageSession; fi
       <h3 lang={content.language} className="mt-1 mb-4 font-serif text-2xl leading-tight font-semibold text-balance">
         {content.title}
       </h3>
-      <button type="button" onClick={onOpen} className={ACCENT_BUTTON}>
+      <button ref={button} type="button" onClick={onOpen} className={ACCENT_BUTTON}>
         {finished ? "Revoir la séance" : "Ouvrir la séance vidéo"}
       </button>
     </div>
@@ -473,8 +515,9 @@ function VideoCard({ session, finished, onOpen }: { session: LanguageSession; fi
 
 function SessionSection({
   onOpen,
+  justClosed,
   ...props
-}: SessionProps & { onOpen: () => void }) {
+}: SessionProps & { onOpen: () => void; justClosed: boolean }) {
   const { session } = props;
   if (!sessionVideo(session)) return <SessionExercises {...props} />;
   return (
@@ -485,7 +528,7 @@ function SessionSection({
         </h2>
         <span className="text-sm font-medium text-ink-soft">{sessionMinutes(session)} min</span>
       </div>
-      <VideoCard session={session} finished={session.activities.every((a) => props.done.has(a.id))} onOpen={onOpen} />
+      <VideoCard session={session} finished={session.activities.every((a) => props.done.has(a.id))} justClosed={justClosed} onOpen={onOpen} />
       {props.canReportNoAccess && <NoAccessButton sessionId={session.id} />}
     </section>
   );

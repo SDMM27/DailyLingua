@@ -38,7 +38,7 @@ export function ExpressionList({
               onClick={() => onSave(e.id)}
               disabled={isSaved}
               aria-label={isSaved ? `« ${e.text} » est dans tes mots` : `Ajouter « ${e.text} » aux mots`}
-              className={`grid size-9 shrink-0 place-items-center rounded-full border transition-colors disabled:cursor-default ${
+              className={`grid size-11 shrink-0 place-items-center rounded-full border transition-colors disabled:cursor-default ${
                 isSaved ? "border-ink bg-ink text-paper" : "border-line text-ink-soft hover:border-ink-soft"
               }`}
             >

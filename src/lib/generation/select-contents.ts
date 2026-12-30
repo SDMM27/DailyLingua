@@ -160,14 +160,18 @@ export function diversePicks(ranked: readonly CandidateContent[], size = 3, rese
 /**
  * Puts the best-ranked video first when the learner accepts videos: watching is the heart of the day at
  * every level. `ranked`: best first, already without the used contents. A video more than one level away from
- * the level aimed at never goes first. The order of the others does not change.
+ * the level aimed at never goes first, nor one outside the learner's domains (unless its domains are not known) or
+ * about politics they did not choose. The order of the others does not change.
  */
 export function videoFirst(
   ranked: readonly CandidateContent[],
-  options: Pick<RankOptions, "level" | "difficulty" | "contentTypes">,
+  options: Pick<RankOptions, "level" | "difficulty" | "contentTypes" | "interests">,
 ): CandidateContent[] {
   if (!options.contentTypes.includes("video")) return [...ranked];
   const levels = wantedLevels(options.level, options.difficulty);
-  const video = ranked.find((c) => c.type === "video" && levels.includes(c.difficulty));
+  const interests = options.interests ?? [];
+  const suits = ({ topics }: CandidateContent) =>
+    interests.length === 0 || topics.length === 0 || (topics.some((t) => interests.includes(t)) && !isUnwantedPolitics(topics, interests));
+  const video = ranked.find((c) => c.type === "video" && levels.includes(c.difficulty) && suits(c));
   return video ? [video, ...ranked.filter((c) => c.id !== video.id)] : [...ranked];
 }

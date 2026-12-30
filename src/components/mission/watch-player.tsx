@@ -17,6 +17,8 @@ export interface WatchPlayerHandle {
 const BUTTON = "min-h-11 flex-1 rounded-full border border-line bg-surface px-3 text-sm font-semibold disabled:opacity-40";
 const BACK_SECONDS = 5;
 const SLOW_RATE = 0.75;
+/** Beyond this, the player is reported as unavailable (it still shows if it comes later). */
+const LOAD_TIMEOUT_MS = 15_000;
 
 /**
  * The official YouTube player (youtube-nocookie.com) with its own controls, always visible and never covered.
@@ -76,7 +78,9 @@ export function WatchPlayer({
         });
       })
       .catch(() => !cancelled && setStatus("error"));
+    const timeout = setTimeout(() => setStatus((current) => (current === "loading" ? "error" : current)), LOAD_TIMEOUT_MS);
     return () => {
+      clearTimeout(timeout);
       cancelled = true;
       player.current = null;
       try {
@@ -126,9 +130,12 @@ export function WatchPlayer({
         </button>
       </div>
       {status === "error" && (
-        <p role="alert" className="mt-3 rounded-2xl bg-surface-sunk px-4 py-3 text-sm">
-          La vidéo ne se lit pas ici. Tu peux la regarder sur YouTube, puis revenir continuer.
-        </p>
+        <div role="alert" className="mt-3 rounded-2xl bg-surface-sunk px-4 py-3 text-sm">
+          <p>La vidéo ne se lit pas ici. Tu peux la regarder sur YouTube, puis revenir continuer.</p>
+          <button type="button" onClick={() => setStatus("idle")} className="min-h-11 font-semibold underline underline-offset-4">
+            Réessayer
+          </button>
+        </div>
       )}
       <a
         href={youtubeWatchUrl(videoId)}

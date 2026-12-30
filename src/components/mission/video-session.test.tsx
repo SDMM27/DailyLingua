@@ -22,7 +22,11 @@ vi.mock("next/navigation", async (original) => ({ ...(await original<object>()),
 
 const player = { time: 252, seekTo: vi.fn(), playVideo: vi.fn(), pauseVideo: vi.fn(), setPlaybackRate: vi.fn() };
 
+/** Every read of the clock is a second later: the taps of a test are not double taps. */
+let clock = 0;
+
 beforeEach(() => {
+  vi.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
   vi.stubGlobal("localStorage", createFakeStorage());
   vi.stubGlobal("scrollTo", vi.fn());
   actions.setActivityDone.mockResolvedValue({ ok: true });
@@ -46,6 +50,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   delete (window as { YT?: unknown }).YT;
 });
@@ -152,6 +157,58 @@ describe("video session", () => {
     await waitFor(() => expect(actions.saveProduction).toHaveBeenCalled());
     await user.click(button("Ouvrir la séance vidéo"));
     expect(screen.getByLabelText("Ton texte")).toHaveProperty("value", "Ogni mattina bevo un caffè");
+  });
+
+  it("opens each step at its top", async () => {
+    const user = userEvent.setup();
+    open({ completedActivityIds: ["it-quiz", "it-watch"] });
+    const frame = document.querySelector<HTMLElement>(".overflow-y-auto")!;
+    frame.scrollTop = 360;
+    await user.click(button("Continuer"));
+    expect(document.querySelector(".overflow-y-auto")!.scrollTop).toBe(0);
+  });
+
+  it("does not skip a step on a double tap", async () => {
+    const user = userEvent.setup();
+    open({ completedActivityIds: ["it-quiz"] });
+    vi.spyOn(Date, "now").mockImplementation(() => 5_000_000);
+    await user.dblClick(button("J’ai regardé"));
+    expect(button("Continuer")).toBeTruthy();
+    await user.click(button("Continuer"));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("À retenir");
+  });
+
+  it("closes with Escape and gives the focus back to the card", async () => {
+    const user = userEvent.setup();
+    open({ completedActivityIds: ["it-quiz"] });
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(button("Ouvrir la séance vidéo"));
+  });
+
+  it("ticks a word quiz with no word due, and does not open the session for it", async () => {
+    const recall = { id: "it-recall", kind: "recall" as const, title: "Quiz de vocabulaire", estimatedMinutes: 1 };
+    const [only] = mission.sessions;
+    const withRecall = { ...mission, sessions: [{ ...only, activities: [...only.activities, recall] }] };
+    render(
+      <MissionView mission={withRecall} progress={{ ...EMPTY_MISSION_PROGRESS, completedActivityIds: only.activities.map((a) => a.id) }} persist today="2026-10-13" />,
+    );
+    expect(await screen.findByRole("button", { name: "Revoir la séance" })).toBeTruthy();
+    expect(ticked()).toEqual([{ activityId: "it-recall", done: true }]);
+  });
+
+  it("does not tick the reaction again once the correction ticked it", async () => {
+    actions.requestWritingFeedback.mockResolvedValue({ ok: true, data: { status: "unavailable", attemptsLeft: 1 } });
+    const user = userEvent.setup();
+    render(
+      <MissionView mission={mission} progress={{ ...EMPTY_MISSION_PROGRESS, completedActivityIds: ["it-quiz", "it-watch", "it-vocab"] }} persist canReviewWriting today="2026-10-13" />,
+    );
+    await user.type(screen.getByLabelText("Ton texte"), "Ogni mattina bevo un caffè al bar con i miei amici");
+    await user.click(button("Terminer et obtenir une correction"));
+    await screen.findByText(/n’est pas disponible pour l’instant/);
+    await user.click(button("J’ai terminé"));
+    await user.click(button("Terminer"));
+    expect(actions.requestWritingFeedback).toHaveBeenCalledTimes(1);
+    expect(ticked()).toEqual([]);
   });
 
   it("does not open by itself once finished", () => {

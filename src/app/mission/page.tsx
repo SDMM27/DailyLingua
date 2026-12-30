@@ -68,14 +68,15 @@ export default async function MissionPage({ searchParams }: { searchParams: Prom
           console.warn("mission: no content choices:", error);
           return [];
         });
+    const isProposed = (id: string) => proposals.some((p) => p.options.some((o) => o.id === id));
     const lastPick = picks.at(-1);
-    const pickMissing = lastPick !== undefined && !proposals.some((p) => p.options.some((o) => o.id === lastPick));
+    const pickMissing = lastPick !== undefined && !isProposed(lastPick);
     return (
       <>
         <PageHeader eyebrow={formatLongDate(today)} title="Mission du jour" />
         {trialBanner}
         {pathBlock}
-        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing key={picks.join()} proposals={proposals} pickMissing={pickMissing} autoStart={direct === "1" && picks.length > 0} />}
+        {restDay ? <RestDayCard homeLink /> : pathOnly ? null : blocked ? <TrialOverCard /> : <MissionPreparing key={picks.join()} proposals={proposals} pickMissing={pickMissing} autoStart={direct === "1" && picks.length > 0 && picks.every(isProposed)} />}
       </>
     );
   }

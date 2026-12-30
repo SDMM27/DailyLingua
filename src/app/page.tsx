@@ -336,9 +336,9 @@ function HeroLoading() {
 
 function Tile({ row: { href, title, hint } }: { row: Row }) {
   return (
-    <Link href={href} className="min-h-16 min-w-0 rounded-2xl border border-line bg-surface px-3.5 py-2.5 transition-transform active:scale-[0.98]">
+    <Link href={href} className="min-h-16 min-w-0 [@media(max-height:620px)]:min-h-11 rounded-2xl border border-line bg-surface px-3.5 py-2.5 transition-transform active:scale-[0.98]">
       <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{title}</span>
-      {hint && <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-soft">{hint}</span>}
+      {hint && <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-soft [@media(max-height:620px)]:hidden">{hint}</span>}
     </Link>
   );
 }
@@ -366,8 +366,8 @@ function Hero({
 }) {
   return (
     <>
-      <div className="relative -mx-4 min-h-36 flex-1 overflow-hidden sm:mx-0 sm:rounded-3xl md:min-h-72">{picture}</div>
-      <h1 lang={titleLang} dir="auto" className="mt-4 line-clamp-3 font-serif text-[1.65rem] leading-[1.15] font-semibold tracking-tight text-balance">
+      <div className="relative -mx-4 min-h-36 flex-1 overflow-hidden [@media(max-height:620px)]:min-h-20 sm:mx-0 sm:rounded-3xl md:min-h-72">{picture}</div>
+      <h1 lang={titleLang} dir="auto" className="mt-4 [@media(max-height:620px)]:mt-3 line-clamp-3 [@media(max-height:620px)]:line-clamp-2 font-serif text-[1.65rem] leading-[1.15] font-semibold tracking-tight text-balance">
         {title}
       </h1>
       <p className="mt-1.5 text-[15px] leading-snug text-ink-soft">{text}</p>
