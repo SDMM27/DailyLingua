@@ -22,6 +22,7 @@ import {
   translateVocabulary,
   type TranslateVocabularyRequest,
 } from "./vocabulary-translation";
+import { createClaudeWordExplainer, lookUpWord, type LookUpWordOutcome, type LookUpWordRequest } from "./word-lookup";
 import { createClaudeWritingReviewer } from "./writing-feedback";
 import {
   createSupabaseWritingFeedbackStore,
@@ -123,6 +124,18 @@ export function vocabularyTranslator(): ((input: TranslateVocabularyRequest) => 
     translateVocabulary(input, {
       store: createSupabaseVocabularyTranslationStore(createSupabaseAdminClient()),
       translator: createClaudeVocabularyTranslator({ apiKeys: config.apiKeys, model: config.model }),
+      log: console.warn,
+    });
+}
+
+/** Looks up the words touched in a text; on and off with `vocabularyTranslator`, same rule on the user's id. */
+export function wordLookup(): ((input: LookUpWordRequest) => Promise<LookUpWordOutcome>) | null {
+  const config = readVocabularyTranslationConfig();
+  if (!config.enabled) return null;
+  return (input) =>
+    lookUpWord(input, {
+      store: createSupabaseVocabularyTranslationStore(createSupabaseAdminClient()),
+      explain: createClaudeWordExplainer({ apiKeys: config.apiKeys, model: config.model }),
       log: console.warn,
     });
 }

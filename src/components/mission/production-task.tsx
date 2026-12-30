@@ -14,6 +14,7 @@ import { PILL_BUTTON_CLASS } from "@/components/ui/listen-button";
 import { backUpDraft, clearDraftBackup, readDraftBackup } from "./draft-backup";
 import { SpeakAloud } from "./speak-aloud";
 import { VoiceRecorder, canRecordVoice } from "./voice-recorder";
+import { TappableText } from "@/components/vocabulary/word-lookup";
 import { WritingFeedbackCard } from "./writing-feedback-card";
 
 function countWords(text: string): number {
@@ -227,7 +228,7 @@ export function ProductionTask({
         {task.targetLength && <span className="font-normal normal-case">· {task.targetLength}</span>}
       </p>
       <p lang={language} className="mt-2 font-serif text-[17px] leading-relaxed">
-        {task.prompt}
+        <TappableText language={language} text={task.prompt} />
       </p>
       <ul className="mt-3 space-y-1.5">
         {task.hints.map((hint) => (

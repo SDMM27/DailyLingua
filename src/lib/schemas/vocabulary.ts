@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_SENTENCE } from "@/lib/domain/text-words";
 import { dateKeySchema, languageSchema } from "./common";
 
 export const REVIEW_GRADES = ["again", "hard", "good", "easy"] as const;
@@ -213,3 +214,39 @@ export const wireVocabularyTranslationSchema = z.object({
   ),
 });
 export type WireVocabularyTranslation = z.infer<typeof wireVocabularyTranslationSchema>;
+
+// Word touched in a text -------------------------------------------------------------------------
+
+export const lookUpWordInputSchema = z.object({
+  language: languageSchema,
+  /** As written in the text, inflected. */
+  word: z.string().trim().min(1).max(VOCABULARY_TRANSLATION_LIMITS.term),
+  sentence: z.string().trim().min(1).max(MAX_SENTENCE),
+});
+export type LookUpWordInput = z.infer<typeof lookUpWordInputSchema>;
+
+export const wordLookupSchema = z.object({
+  /** Dictionary form, the one to learn. */
+  term: z.string().min(1),
+  translation: z.string().min(1),
+  /** The sentence of the text, then its French translation. */
+  example: z.string().optional(),
+  uncertain: z.boolean(),
+});
+export type WordLookup = z.infer<typeof wordLookupSchema>;
+
+/** Same outcomes as `VocabularyTranslationResult`; `saved`: the word is already in the vocabulary. */
+export const wordLookupResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("ready"), lookup: wordLookupSchema, saved: z.boolean() }),
+  z.object({ status: z.enum(["guest", "limit", "unavailable"]) }),
+]);
+export type WordLookupResult = z.infer<typeof wordLookupResultSchema>;
+
+/** Wire format: what the model returns. */
+export const wireWordLookupSchema = z.object({
+  lemma: z.string().describe("The dictionary form of the word, in the source language."),
+  translation_fr: z.string().describe("In French: the meaning the word has in this sentence. Short."),
+  sentence_fr: z.string().describe("The French translation of the sentence."),
+  uncertain: z.boolean().describe("True when the word cannot be translated reliably."),
+});
+export type WireWordLookup = z.infer<typeof wireWordLookupSchema>;

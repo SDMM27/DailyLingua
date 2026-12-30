@@ -234,6 +234,20 @@ describe.skipIf(!stackIsUp)("Supabase repository writes (local database, throw-a
       expect((await repo.listVocabulary())[0].review.reviewCount).toBe(1);
     });
 
+    it("says whether a touched word is already saved, with or without its stress", async () => {
+      const lookUpWord = vi.fn(async ({ word }: { word: string }) => ({
+        status: "ready" as const,
+        lookup: { term: word, translation: "x", uncertain: false },
+      }));
+      const asking = createSupabaseRepository(userClient, userId, { lookUpWord, isGuest: true });
+      const saved = await repo.addVocabulary({ language: "ru", term: "изгнанник", translation: "exilé" });
+      const look = (word: string) => asking.lookUpWord({ language: "ru", word, sentence: "Он изгнанник." });
+      expect(await look("изгна́нник")).toMatchObject({ status: "ready", saved: true });
+      expect(await look("остров")).toMatchObject({ status: "ready", saved: false });
+      expect(lookUpWord).toHaveBeenCalledWith(expect.objectContaining({ userId, isGuest: true }));
+      await repo.deleteVocabulary(saved.id);
+    });
+
     it("marks a word known, then deletes it", async () => {
       const [item] = await repo.listVocabulary();
       await repo.setVocabularyStatus(item.id, "known");
