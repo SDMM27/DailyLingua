@@ -25,11 +25,11 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
     return (
       <>
         <PageHeader eyebrow="Leçon sur mesure" title="Cette histoire n’a pas pu s’écrire">
-          Il n’y avait peut-être pas assez de sources fiables sur « {lesson.subject} », ou un service n’a pas répondu. Essaie
+          Il n’y avait peut-être pas assez de sources fiables sur « <span className="wrap-anywhere">{lesson.subject}</span> », ou un service n’a pas répondu. Essaie
           un sujet plus précis : une personne, un lieu ou un événement.
         </PageHeader>
         <Link
-          href={`/lecon?${new URLSearchParams({ sujet: lesson.subject, langue: lesson.language })}`}
+          href={`/lecon?depuis=${lesson.id}`}
           className="flex min-h-12 w-full items-center justify-center rounded-full bg-ink px-6 font-semibold text-paper"
         >
           Changer de sujet

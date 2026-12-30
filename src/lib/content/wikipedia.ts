@@ -119,8 +119,9 @@ export async function findPassages(language: Language, queries: readonly string[
 const flat = (text: string) => text.normalize("NFC").replace(/\u0301/g, "").replace(/[\s\u00a0]+/g, " ").trim().toLowerCase();
 
 /** Whether `quote` is really written in the passage it claims to come from. */
-export function isQuotedFrom(quote: string, passage: SourcePassage | undefined): boolean {
-  return passage !== undefined && flat(quote).length >= 15 && flat(passage.text).includes(flat(quote));
+export function isQuotedFrom(quote: string, passage: SourcePassage | undefined, language: Language): boolean {
+  const minimum = languageInfo(language).denseScript ? 5 : 15;
+  return passage !== undefined && flat(quote).length >= minimum && flat(passage.text).includes(flat(quote));
 }
 
 const pageImagesSchema = z.object({

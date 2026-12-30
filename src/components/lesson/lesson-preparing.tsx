@@ -38,7 +38,7 @@ export function LessonPreparing({ step, subject }: { step: CustomLessonStep; sub
         <path d="M10 150q37-8 75 0t75 0 75 0 75 0" />
         <path d="M40 172q30-8 60 0t60 0 60 0 60 0" />
       </svg>
-      <h1 className="mt-8 font-serif text-3xl leading-tight font-semibold text-balance">{subject}</h1>
+      <h1 className="mt-8 max-w-full font-serif text-3xl leading-tight wrap-anywhere font-semibold text-balance">{subject}</h1>
       <p role="status" className="mt-4 text-[17px] text-ink-soft">
         {LABELS[step]}
       </p>

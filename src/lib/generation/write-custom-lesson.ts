@@ -1,6 +1,8 @@
 import type { z } from "zod";
 import { findImages, findPassages, isQuotedFrom, type SourcePassage } from "@/lib/content/wikipedia";
 import { searchVideos } from "@/lib/content/youtube-search";
+import { languageInfo } from "@/lib/domain/languages";
+import type { Language } from "@/lib/schemas/common";
 import { customLessonContentSchema, type CustomLessonContent, type CustomLessonStep } from "@/lib/schemas/custom-lesson";
 import { createFailoverParseClient } from "./anthropic-client";
 import { toGenerationError } from "./claude-generator";
@@ -80,10 +82,10 @@ export function createLessonWriterDeps(options: {
 }
 
 /** Null when the lesson can be shown, otherwise what is wrong with it. */
-export function lessonDefect(lesson: WireLesson, passages: readonly SourcePassage[]): string | null {
+export function lessonDefect(lesson: WireLesson, passages: readonly SourcePassage[], language: Language): string | null {
   if (lesson.chapters.length !== 3) return "not three chapters";
   const proven = lesson.chapters.every((chapter) =>
-    chapter.evidence.some(({ passage, quote }) => isQuotedFrom(quote, passages.find((p) => p.id === passage))),
+    chapter.evidence.some(({ passage, quote }) => isQuotedFrom(quote, passages.find((p) => p.id === passage), language)),
   );
   if (!proven) return "a chapter without a true quotation of its sources";
   const { sentence_with_blank: sentence, answer, distractors } = lesson.gap;
@@ -116,34 +118,49 @@ function toContent(lesson: WireLesson, passages: readonly SourcePassage[]): Omit
   };
 }
 
-/** Replaces `text` by `correction` wherever a string of `value` contains it. */
-function replaceIn<T>(value: T, text: string, correction: string): { value: T; found: boolean } {
-  let found = false;
+/**
+ * Replaces `text` by `correction` in the strings of `value`, only when it is there exactly once and as whole
+ * words: a short text such as « gli » is also inside other words, or right elsewhere.
+ */
+function replaceOnce<T>(value: T, text: string, correction: string, language: Language): { value: T; done: boolean } {
+  const wordCharacter = /[\p{L}\p{M}\p{N}]/u;
+  const { unspaced } = languageInfo(language);
+  const cutsWord = (edge: string | undefined, next: string | undefined) =>
+    !unspaced && edge !== undefined && next !== undefined && wordCharacter.test(edge) && wordCharacter.test(next);
+  let count = 0;
   const walk = (node: unknown): unknown => {
     if (typeof node === "string") {
-      if (!node.includes(text)) return node;
-      found = true;
-      return node.replaceAll(text, correction);
+      let result = "";
+      let from = 0;
+      for (let at = node.indexOf(text); at !== -1; at = node.indexOf(text, at + text.length)) {
+        const end = at + text.length;
+        if (cutsWord(text[0], node[at - 1]) || cutsWord(text.at(-1), node[end])) continue;
+        count += 1;
+        result += node.slice(from, at) + correction;
+        from = end;
+      }
+      return result + node.slice(from);
     }
     if (Array.isArray(node)) return node.map(walk);
     if (typeof node === "object" && node !== null) return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v)]));
     return node;
   };
-  return { value: walk(value) as T, found };
+  const replaced = walk(value) as T;
+  return count === 1 ? { value: replaced, done: true } : { value, done: false };
 }
 
 /** Applies the serious corrections of the review; the factual problems it cannot correct are listed in `doubts`. */
-export function applyReview(lesson: WireLesson, review: WireLessonReview): { lesson: WireLesson; doubts: string[] } {
+export function applyReview(lesson: WireLesson, review: WireLessonReview, language: Language): { lesson: WireLesson; doubts: string[] } {
   // The passages, their quotations and the exercise stay as they were written.
   const { gap, ...rest } = lesson;
   const evidence = lesson.chapters.map((c) => c.evidence);
   let texts = { ...rest, chapters: lesson.chapters.map((c) => ({ ...c, evidence: [] as (typeof c)["evidence"] })) };
   const doubts: string[] = [];
   const correct = (text: string, correction: string): boolean => {
-    if (text.trim().length < 3 || correction.trim() === "") return false;
-    const result = replaceIn(texts, text, correction);
+    if (text.trim() === "" || correction.trim() === "") return false;
+    const result = replaceOnce(texts, text, correction, language);
     texts = result.value;
-    return result.found;
+    return result.done;
   };
   for (const p of review.fact_problems) if (p.serious && !correct(p.text, p.correction)) doubts.push(p.problem_fr);
   for (const p of review.language_problems) if (p.serious) correct(p.text, p.correction);
@@ -152,7 +169,8 @@ export function applyReview(lesson: WireLesson, review: WireLessonReview): { les
 
 /**
  * Writes a lesson: searches, sources, text, check, pictures and video. Throws when the lesson cannot be
- * written; the pictures and the video are optional. `onCost` receives the dollars spent, also on a failure.
+ * written; the pictures and the video are optional. `onCost` receives the dollars spent, also on a failure
+ * (then at most: the real usage of an answer that was cut off or lost is unknown).
  */
 export async function writeCustomLesson(
   request: LessonRequest,
@@ -160,6 +178,7 @@ export async function writeCustomLesson(
   { onStep, onCost }: { onStep?: (step: CustomLessonStep) => Promise<void>; onCost?: (dollars: number) => void } = {},
 ): Promise<WrittenLesson> {
   async function ask<S extends z.ZodType>(schema: S, model: string, maxTokens: number, system: string, content: string): Promise<z.infer<S>> {
+    const [input, output] = PRICES[model] ?? UNKNOWN_PRICE;
     let response;
     try {
       response = await deps.client.messages.parse({
@@ -170,9 +189,13 @@ export async function writeCustomLesson(
         output_config: { format: strictOutputFormat(schema), effort: maxTokens > 4000 ? "medium" : "low" },
       });
     } catch (error) {
-      throw toGenerationError(error);
+      const failure = toGenerationError(error);
+      // The API bills an answer it wrote, even when it never reached us or could not be read.
+      if (["invalid_output", "timeout", "network"].includes(failure.reason)) {
+        onCost?.((((system.length + content.length) / 2) * input + maxTokens * output) / 1e6);
+      }
+      throw failure;
     }
-    const [input, output] = PRICES[model] ?? UNKNOWN_PRICE;
     onCost?.((response.usage.input_tokens * input + response.usage.output_tokens * output) / 1e6);
     if (response.stop_reason === "refusal") throw new GenerationError("refusal", "Claude a refusé d’écrire la leçon");
     if (response.stop_reason === "max_tokens") throw new GenerationError("max_tokens", "Claude : leçon tronquée (max_tokens)");
@@ -189,17 +212,17 @@ export async function writeCustomLesson(
   await onStep?.("writing");
   const write = () => ask(wireLessonSchema, deps.model, 16_000, LESSON_WRITE_PROMPT, buildWriteMessage(request, passages));
   let draft = await write();
-  let defect = lessonDefect(draft, passages);
+  let defect = lessonDefect(draft, passages, request.language);
   if (defect) {
     deps.log?.(`custom lesson written again: ${defect}`);
     draft = await write();
-    defect = lessonDefect(draft, passages);
+    defect = lessonDefect(draft, passages, request.language);
     if (defect) throw new GenerationError("invalid_output", `Leçon inutilisable : ${defect}`);
   }
 
   await onStep?.("checking");
   const review = await ask(wireLessonReviewSchema, deps.model, 12_000, LESSON_REVIEW_PROMPT, buildReviewMessage(request, draft, passages));
-  const { lesson, doubts } = applyReview(draft, review);
+  const { lesson, doubts } = applyReview(draft, review, request.language);
 
   await onStep?.("illustrating");
   const content = toContent(lesson, passages);

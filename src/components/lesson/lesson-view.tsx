@@ -156,7 +156,9 @@ function LessonReader({
     if (id === "hook") {
       return (
         <>
-          <Eyebrow>Dossier · {lesson.subject}</Eyebrow>
+          <div className="wrap-anywhere">
+            <Eyebrow>Dossier · {lesson.subject}</Eyebrow>
+          </div>
           <h1 className="mt-2 font-serif text-[2.1rem] leading-[1.12] font-semibold tracking-tight text-balance">{content.title}</h1>
           {text(content.hook, reading)}
           {canTouch && <p className="mt-4 text-sm text-muted">Touche un mot pour voir sa traduction.</p>}
@@ -314,10 +316,10 @@ function LessonReader({
           <>
             <h3 className="mt-12 mb-4 font-serif text-xl font-semibold">Le dossier suivant ?</h3>
             <ul className="space-y-3">
-              {content.nextSubjects.map((subject) => (
+              {content.nextSubjects.map((subject, i) => (
                 <li key={subject}>
                   <Link
-                    href={`/lecon?${new URLSearchParams({ sujet: subject, langue: language })}`}
+                    href={`/lecon?depuis=${lesson.id}&idee=${i}`}
                     className="flex min-h-14 items-center rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] font-medium"
                   >
                     {subject}
@@ -364,13 +366,12 @@ function Sources({ content }: { content: ReadyLesson["content"] }) {
           </ul>
         </>
       )}
-      <ul className="mt-3 list-disc space-y-1 pl-5">
+      <ul className="mt-3">
         {content.sources.map((source) => (
           <li key={source.url}>
-            <a href={source.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-              {source.title}
+            <a href={source.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center underline underline-offset-2">
+              {source.title}, Wikipédia
             </a>
-            , Wikipédia
           </li>
         ))}
       </ul>

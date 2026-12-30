@@ -7,6 +7,7 @@ import {
   readContentTopicsConfig,
   readGenerationConfig,
   readGuestDailyMissionCap,
+  readCustomLessonConfig,
   readVocabularyTranslationConfig,
   readWritingFeedbackConfig,
 } from "./config";
@@ -192,5 +193,19 @@ describe("readGuestDailyMissionCap", () => {
     for (const value of ["-1", "1.5", "lots"]) {
       expect(() => readGuestDailyMissionCap({ GUEST_DAILY_MISSION_CAP: value })).toThrow(/GUEST_DAILY_MISSION_CAP/);
     }
+  });
+});
+
+describe("readCustomLessonConfig", () => {
+  const key = { ANTHROPIC_API_KEY: "sk-a" };
+  it("is off without a key and, unless asked for, on the production deployment", () => {
+    expect(readCustomLessonConfig({})).toEqual({ enabled: false });
+    expect(readCustomLessonConfig({ ...key, VERCEL_ENV: "production" })).toEqual({ enabled: false });
+    expect(readCustomLessonConfig({ ...key, VERCEL_ENV: "production", CUSTOM_LESSONS: "on" })).toMatchObject({ enabled: true });
+    expect(readCustomLessonConfig({ ...key, CUSTOM_LESSONS: "off" })).toEqual({ enabled: false });
+  });
+  it("allows 25 lessons a month on the preview, without video", () => {
+    expect(readCustomLessonConfig({ ...key, VERCEL_ENV: "preview" })).toMatchObject({ enabled: true, monthlyCap: 25, youtubeKey: null });
+    expect(() => readCustomLessonConfig({ ...key, CUSTOM_LESSON_MONTHLY_CAP: "many" })).toThrow();
   });
 });

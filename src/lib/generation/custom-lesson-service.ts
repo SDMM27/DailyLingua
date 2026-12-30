@@ -16,13 +16,26 @@ export interface CustomLessonStore {
   setStep(id: string, step: CustomLessonStep): Promise<void>;
   finish(id: string, content: CustomLessonContent): Promise<void>;
   fail(id: string): Promise<void>;
-  /** Records what the lesson cost; nothing spent gives the lesson of the month back. */
+  /** Records what the lesson cost. */
   recordCost(id: string, dollars: number): Promise<void>;
+  /** Gives the lesson of the month back. */
+  refund(id: string): Promise<void>;
 }
 
 export interface StartCustomLessonRequest extends LessonRequest {
   userId: string;
   isGuest: boolean;
+}
+
+/** The route may run for 300 s (`maxDuration`): give up before, while there is time to say so. */
+const DEADLINE_MS = 270_000;
+
+function beforeDeadline<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new GenerationError("timeout", "Leçon : délai dépassé")), DEADLINE_MS);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -46,11 +59,18 @@ export async function startCustomLesson(
   const { id } = claimed;
   deps.later(async () => {
     let dollars = 0;
+    // Until then only the searches were planned: a subject without sources costs less than a cent.
+    let writing = false;
     try {
-      const { content } = await writeCustomLesson(request, deps.writer, {
-        onStep: (step) => deps.store.setStep(id, step),
-        onCost: (spent) => (dollars += spent),
-      });
+      const { content } = await beforeDeadline(
+        writeCustomLesson(request, deps.writer, {
+          onStep: (step) => {
+            writing = true;
+            return deps.store.setStep(id, step);
+          },
+          onCost: (spent) => (dollars += spent),
+        }),
+      );
       await deps.store.finish(id, content);
     } catch (error) {
       // Only the reason: never the subject, nor the raw error (see GenerationError).
@@ -58,7 +78,7 @@ export async function startCustomLesson(
       deps.log?.(`custom lesson failed (${request.language}): ${reason.slice(0, 200)}`);
       await deps.store.fail(id);
     } finally {
-      await deps.store.recordCost(id, dollars);
+      await (writing ? deps.store.recordCost(id, dollars) : deps.store.refund(id));
     }
   });
   return { status: "started", id };
@@ -90,9 +110,10 @@ export function createSupabaseCustomLessonStore(client: SupabaseClient<Database>
       check(await client.from("custom_lessons").update({ status: "failed" }).eq("id", id));
     },
     async recordCost(id, dollars) {
-      const usage = client.from("custom_lesson_usage");
-      // Less than a cent: only the searches were planned.
-      check(dollars < 0.01 ? await usage.delete().eq("lesson_id", id) : await usage.update({ cost_usd: dollars }).eq("lesson_id", id));
+      check(await client.from("custom_lesson_usage").update({ cost_usd: dollars }).eq("lesson_id", id));
+    },
+    async refund(id) {
+      check(await client.from("custom_lesson_usage").delete().eq("lesson_id", id));
     },
   };
 }

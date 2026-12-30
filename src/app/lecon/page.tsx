@@ -2,20 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { z } from "zod";
 import { LessonStart } from "@/components/lesson/lesson-start";
 import { Card, DemoNotice, LanguageTag, PageHeader, SectionTitle } from "@/components/ui/primitives";
 import { getRepository, requirePreferences } from "@/lib/data/repository";
 import { suggestSubjects } from "@/lib/domain/lesson-subjects";
-import { CUSTOM_LESSON_LEVELS } from "@/lib/schemas/custom-lesson";
+import { CUSTOM_LESSON_LEVELS, CUSTOM_LESSON_LIMITS } from "@/lib/schemas/custom-lesson";
 
 export const metadata: Metadata = { title: "Leçon sur mesure" };
 
-export default async function LessonsPage({ searchParams }: { searchParams: Promise<{ sujet?: string | string[]; langue?: string | string[] }> }) {
+export default async function LessonsPage({ searchParams }: { searchParams: Promise<{ depuis?: string | string[]; idee?: string | string[] }> }) {
   await connection();
   const preferences = await requirePreferences();
   const repository = await getRepository();
   if (!repository.canCreateLessons) notFound();
-  const [{ sujet, langue }, lessons] = await Promise.all([searchParams, repository.listCustomLessons()]);
+  const [{ depuis, idee }, lessons] = await Promise.all([searchParams, repository.listCustomLessons()]);
+  // A link from a lesson names the lesson, never its subject: addresses end up in the server's logs.
+  const from = z.uuid().safeParse(depuis);
+  const previous = from.success ? await repository.getCustomLesson(from.data) : null;
+  const next = previous?.status === "ready" ? previous.content.nextSubjects[Number(idee)] : previous?.subject;
   const goals = preferences.goals.filter((goal) => CUSTOM_LESSON_LEVELS.includes(goal.level));
   const topics = [...new Set(goals.flatMap((goal) => goal.topics))];
 
@@ -30,8 +35,8 @@ export default async function LessonsPage({ searchParams }: { searchParams: Prom
       {goals.length > 0 ? (
         <LessonStart
           languages={goals.map((goal) => goal.language)}
-          initialLanguage={goals.find((goal) => goal.language === langue)?.language ?? goals[0].language}
-          initialSubject={typeof sujet === "string" ? sujet.slice(0, 120) : ""}
+          initialLanguage={goals.find((goal) => goal.language === previous?.language)?.language ?? goals[0].language}
+          initialSubject={next?.slice(0, CUSTOM_LESSON_LIMITS.subject) ?? ""}
           suggestions={suggestSubjects(topics, 12, new Date().getDate())}
           canCreate={!repository.isDemo && !repository.isGuest}
           isGuest={repository.isGuest}
@@ -52,7 +57,7 @@ export default async function LessonsPage({ searchParams }: { searchParams: Prom
                 <li key={lesson.id}>
                   <Link href={`/lecon/${lesson.id}`} className="flex min-h-16 items-center justify-between gap-4 py-3">
                     <span className="min-w-0">
-                      <span className="block font-serif text-lg leading-snug font-semibold">{lesson.title ?? lesson.subject}</span>
+                      <span className="block font-serif text-lg leading-snug wrap-anywhere font-semibold">{lesson.title ?? lesson.subject}</span>
                       <span className="text-xs text-muted">
                         {lesson.status === "preparing" ? "En préparation" : lesson.finished ? "Terminée" : "À lire"} · {lesson.level}
                       </span>

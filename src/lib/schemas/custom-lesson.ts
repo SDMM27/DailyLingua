@@ -7,7 +7,12 @@ export const CUSTOM_LESSON_LIMITS = { subject: 120, opinion: 4000 } as const;
 export const CUSTOM_LESSON_LEVELS: readonly CefrLevel[] = ["B1", "B2", "C1", "C2"];
 
 export const createCustomLessonInputSchema = z.object({
-  subject: z.string().trim().min(2).max(CUSTOM_LESSON_LIMITS.subject),
+  subject: z
+    .string()
+    .trim()
+    .max(CUSTOM_LESSON_LIMITS.subject)
+    // At least two letters or digits: the database counts characters, not UTF-16 units (« 😀 » has two).
+    .regex(/[\p{L}\p{N}].*[\p{L}\p{N}]/u),
   language: languageSchema,
 });
 export type CreateCustomLessonInput = z.infer<typeof createCustomLessonInputSchema>;

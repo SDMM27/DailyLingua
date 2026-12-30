@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import type { SourcePassage } from "@/lib/content/wikipedia";
 import type { WireLesson, WireLessonReview } from "./custom-lesson";
@@ -58,15 +59,15 @@ const VIDEOS = [{ id: "aaaaaaaaaaa", title: "Caffè", channel: "Museo", descript
 
 describe("lessonDefect", () => {
   it("accepts a lesson whose chapters quote their sources", () => {
-    expect(lessonDefect(lesson(), PASSAGES)).toBeNull();
+    expect(lessonDefect(lesson(), PASSAGES, "it")).toBeNull();
   });
 
   it("refuses an invented quotation, a missing blank and a repeated answer", () => {
     const invented = lesson();
     invented.chapters[1].evidence = [{ passage: "S3", quote: "una frase che non esiste" }];
-    expect(lessonDefect(invented, PASSAGES)).toMatch(/quotation/);
-    expect(lessonDefect(lesson({ gap: { ...lesson().gap, sentence_with_blank: "Una storia." } }), PASSAGES)).toMatch(/gap/);
-    expect(lessonDefect(lesson({ gap: { ...lesson().gap, distractors: ["storia", "porta"] } }), PASSAGES)).toMatch(/gap/);
+    expect(lessonDefect(invented, PASSAGES, "it")).toMatch(/quotation/);
+    expect(lessonDefect(lesson({ gap: { ...lesson().gap, sentence_with_blank: "Una storia." } }), PASSAGES, "it")).toMatch(/gap/);
+    expect(lessonDefect(lesson({ gap: { ...lesson().gap, distractors: ["storia", "porta"] } }), PASSAGES, "it")).toMatch(/gap/);
   });
 });
 
@@ -80,11 +81,27 @@ describe("applyReview", () => {
         { text: "absent du texte", problem_fr: "introuvable", correction: "x", serious: true },
       ],
       language_problems: [{ text: "Una frase", correction: "Un'altra frase", serious: false }],
-    });
+    }, "it");
     expect(corrected.chapters[0].paragraphs).toEqual(["Il testo del primo capitolo."]);
     expect(corrected.chapters[0].highlight).toBe("Una frase.");
     expect(corrected.chapters[0].evidence).toEqual(lesson().chapters[0].evidence);
     expect(doubts).toEqual(["invérifiable", "introuvable"]);
+  });
+});
+
+describe("applyReview, on short texts", () => {
+  const fix = (paragraph: string, text: string, correction: string) => {
+    const draft = lesson();
+    draft.chapters[0].paragraphs = [paragraph];
+    const review = { ...REVIEW, fact_problems: [{ text, correction, problem_fr: "doute", serious: true }] };
+    const { lesson: corrected, doubts } = applyReview(draft, review, "it");
+    return [corrected.chapters[0].paragraphs[0], doubts.length];
+  };
+  it("replaces whole words only, and keeps the text when the place is not certain", () => {
+    expect(fix("La famiglia e gli altri", "gli", "i")).toEqual(["La famiglia e i altri", 0]);
+    expect(fix("La famiglia", "gli", "i")).toEqual(["La famiglia", 1]);
+    expect(fix("Nel 1806 e nel 1806", "1806", "1807")).toEqual(["Nel 1806 e nel 1806", 1]);
+    expect(fix("Costa poco.", "poco", "5 $& $$")).toEqual(["Costa 5 $& $$.", 0]);
   });
 });
 
@@ -131,20 +148,22 @@ describe("writeCustomLesson", () => {
 });
 
 describe("startCustomLesson", () => {
-  function setup(answers: unknown[], claimed: Awaited<ReturnType<CustomLessonStore["claim"]>> = { id: "lesson-1" }) {
+  function setup(answers: unknown[], claimed: Awaited<ReturnType<CustomLessonStore["claim"]>> = { id: "lesson-1" }, writerChange: Partial<LessonWriterDeps> = {}) {
     const store = {
       claim: vi.fn(async () => claimed),
       setStep: vi.fn(async () => {}),
       finish: vi.fn(async () => {}),
       fail: vi.fn(async () => {}),
       recordCost: vi.fn(async () => {}),
+      refund: vi.fn(async () => {}),
     } satisfies CustomLessonStore;
     const works: (() => Promise<void>)[] = [];
     const logs: string[] = [];
+    const { deps } = writer(answers, writerChange);
     const start = (change = {}) =>
       startCustomLesson(
         { ...REQUEST, userId: "u", isGuest: false, ...change },
-        { store, writer: writer(answers).deps, cap: 25, later: (work) => void works.push(work), log: (m) => void logs.push(m) },
+        { store, writer: deps, cap: 25, later: (work) => void works.push(work), log: (m) => void logs.push(m) },
       );
     return { store, works, logs, start };
   }
@@ -158,12 +177,43 @@ describe("startCustomLesson", () => {
     expect(store.recordCost).toHaveBeenCalledWith("lesson-1", expect.closeTo(6));
   });
 
+  it("keeps the month's lesson and counts the cost when the text was paid for but could not be read", async () => {
+    const { store, works, start } = setup([]);
+    const parse = vi
+      .fn()
+      .mockResolvedValueOnce({ parsed_output: PLAN, stop_reason: "end_turn", usage: { input_tokens: 0, output_tokens: 0 } })
+      .mockRejectedValue(new Anthropic.AnthropicError("truncated"));
+    const paid = setup([], { id: "lesson-1" }, { client: { messages: { parse } } });
+    await paid.start();
+    await paid.works[0]();
+    expect(paid.store.refund).not.toHaveBeenCalled();
+    const [, dollars] = paid.store.recordCost.mock.calls[0] as unknown as [string, number];
+    expect(dollars).toBeGreaterThan(0.16);
+    await start();
+    await works[0]();
+    expect(store.refund).toHaveBeenCalledWith("lesson-1");
+  });
+
+  it("gives up before the server is stopped", async () => {
+    vi.useFakeTimers();
+    try {
+      const { store, works, start } = setup([PLAN], { id: "lesson-1" }, { findPassages: () => new Promise(() => {}) });
+      await start();
+      const work = works[0]();
+      await vi.advanceTimersByTimeAsync(271_000);
+      await work;
+      expect(store.fail).toHaveBeenCalledWith("lesson-1");
+      expect(store.refund).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("marks the lesson as failed without logging its subject", async () => {
     const { store, works, logs, start } = setup([]);
     await start();
     await works[0]();
     expect(store.fail).toHaveBeenCalledWith("lesson-1");
-    expect(store.recordCost).toHaveBeenCalled();
     expect(logs.join()).not.toContain(REQUEST.subject);
   });
 
