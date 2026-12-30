@@ -10,7 +10,7 @@ export interface FirstPhrase {
   answerAudio: string | null;
 }
 
-const PROMPT = { fr: "Commande un café et un croissant", en: "Order a coffee and a croissant" };
+const PROMPT = { fr: "Commande poliment un café et un croissant", en: "Politely order a coffee and a croissant" };
 
 const PHRASES: readonly FirstPhrase[] = [
   {
@@ -21,7 +21,7 @@ const PHRASES: readonly FirstPhrase[] = [
       kind: "order",
       prompt: PROMPT,
       tokens: ["per", "cornetto", "Un", "e", "favore", "caffè", "un"],
-      distractors: ["grazie"],
+      distractors: ["tè"],
       answer: "Un caffè e un cornetto, per favore.",
       accept: ["Un cornetto e un caffè, per favore.", "Per favore, un caffè e un cornetto.", "Per favore, un cornetto e un caffè."],
       explain: { fr: "« Cornetto » : le croissant des bars italiens.", en: "Cornetto: the croissant of Italian bars." },
@@ -36,7 +36,7 @@ const PHRASES: readonly FirstPhrase[] = [
       kind: "order",
       prompt: PROMPT,
       tokens: ["por", "cruasán", "Un", "y", "favor", "café", "un"],
-      distractors: ["gracias"],
+      distractors: ["té"],
       answer: "Un café y un cruasán, por favor.",
       accept: ["Un cruasán y un café, por favor.", "Por favor, un café y un cruasán.", "Por favor, un cruasán y un café."],
       explain: { fr: "« Por favor » : s’il vous plaît.", en: "Por favor: please." },
@@ -51,9 +51,9 @@ const PHRASES: readonly FirstPhrase[] = [
       kind: "order",
       prompt: PROMPT,
       tokens: ["croissant", "please", "A", "and", "coffee", "a"],
-      distractors: ["thanks"],
+      distractors: ["tea"],
       answer: "A coffee and a croissant, please.",
-      accept: ["A croissant and a coffee, please.", "Please, a coffee and a croissant."],
+      accept: ["A croissant and a coffee, please.", "Please, a coffee and a croissant.", "Please, a croissant and a coffee."],
       explain: { fr: "« Please » se place à la fin : s’il vous plaît.", en: "Please comes at the end." },
     },
     answerAudio: null,
@@ -66,9 +66,9 @@ const PHRASES: readonly FirstPhrase[] = [
       kind: "order",
       prompt: PROMPT,
       tokens: ["bitte", "Croissant", "Einen", "und", "Kaffee", "ein"],
-      distractors: ["danke"],
+      distractors: ["Tee"],
       answer: "Einen Kaffee und ein Croissant, bitte.",
-      accept: ["Ein Croissant und einen Kaffee, bitte.", "Bitte einen Kaffee und ein Croissant."],
+      accept: ["Ein Croissant und einen Kaffee, bitte.", "Bitte einen Kaffee und ein Croissant.", "Bitte ein Croissant und einen Kaffee."],
       explain: { fr: "« Bitte » : s’il vous plaît.", en: "Bitte: please." },
     },
     answerAudio: null,
@@ -96,6 +96,11 @@ const PHRASES: readonly FirstPhrase[] = [
 
 /** Languages with their own first phrase, in the order shown. */
 export const FIRST_PHRASE_LANGUAGES: readonly Language[] = PHRASES.map((phrase) => phrase.language);
+
+/** The recordings the public page plays: they must load without an account (`src/proxy.ts`). */
+export const FIRST_PHRASE_AUDIO: readonly string[] = PHRASES.flatMap((phrase) => [phrase.line.audio, phrase.answerAudio]).filter(
+  (path) => path !== null,
+);
 
 /** The first phrase in this language, or the Italian one when the language has none yet. */
 export function firstPhrase(language: Language): FirstPhrase {

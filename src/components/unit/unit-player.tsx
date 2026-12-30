@@ -68,6 +68,8 @@ export function UnitPlayer({
   const [spoken, setSpoken] = useState(pinyin ? pinyin.shownByDefault : Object.keys(pronunciation).length > 0);
   const [pending, startTransition] = useTransition();
   const attempts = useRef<UnitAttempt[]>([]);
+  // Steps played below their threshold: they are not recorded and will come back.
+  const [toRedo, setToRedo] = useState<ReadonlySet<string>>(new Set());
   const current = steps[index]!;
   const items = stepItems(unit, current.lesson, current.step);
 
@@ -84,7 +86,14 @@ export function UnitPlayer({
   }
 
   function completeStep() {
-    if (current.step !== "test" && persist && stepValidated(unit, current.lesson, current.step, attempts.current)) {
+    const validated = current.step === "test" || stepValidated(unit, current.lesson, current.step, attempts.current);
+    setToRedo((keys) => {
+      const next = new Set(keys);
+      if (validated) next.delete(current.key);
+      else next.add(current.key);
+      return next;
+    });
+    if (current.step !== "test" && persist && validated) {
       const { lesson, step } = current;
       recordUnitStep({ unitId: unit.id, lesson, step }).then((saved) => setSaveError(saved.ok ? null : saved.error));
     }
@@ -171,6 +180,11 @@ export function UnitPlayer({
         {saveError && (
           <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm">
             {saveError}
+          </p>
+        )}
+        {steps.some((step) => step.lesson === `l${finished}` && toRedo.has(step.key)) && (
+          <p className="rounded-2xl bg-tint px-4 py-3 text-sm">
+            Une étape t’a résisté. Tu la retrouveras en reprenant l’unité.
           </p>
         )}
         <section>
@@ -343,7 +357,7 @@ export function UnitPlayer({
               </p>
             </section>
           )}
-          <div className="sticky bottom-0 z-10 -mx-4 bg-paper/95 px-4 py-3">
+          <div className="sticky bottom-0 z-10 -mx-4 bg-paper/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <button type="button" className={PRIMARY_BUTTON} onClick={() => (items.length > 0 ? setPhase("items") : completeStep())}>
               Continuer
             </button>

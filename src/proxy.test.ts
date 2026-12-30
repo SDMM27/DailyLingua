@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FIRST_PHRASE_AUDIO } from "@/lib/domain/first-phrases";
 import { isPublic, proxy } from "./proxy";
 
 const state = vi.hoisted(() => ({
@@ -47,6 +48,12 @@ describe("proxy", () => {
     for (const path of ["/decouvrir", "/connexion", "/confidentialite"]) {
       expect(location(await visit(path))).toBeNull();
     }
+  });
+
+  it("lets a signed-out visitor hear the first phrase, but no other recording", async () => {
+    expect(FIRST_PHRASE_AUDIO.length).toBeGreaterThan(0);
+    for (const path of FIRST_PHRASE_AUDIO) expect(location(await visit(path))).toBeNull();
+    expect(location(await visit("/unit-audio/it/it-a1-01-saluer/d1.mp3"))).toBe("/connexion");
   });
 
   it("lets a signed-in visitor (guest or not) through", async () => {

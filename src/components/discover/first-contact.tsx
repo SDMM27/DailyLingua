@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GuestTrialForm } from "@/components/auth/guest-trial-form";
 import { CloseIcon } from "@/components/icons";
 import { accentVars } from "@/components/ui/language-style";
@@ -28,7 +28,15 @@ export function FirstContact({ supabaseUrl, supabaseKey, turnstileSiteKey }: { s
   const phrase = firstPhrase(language);
   const name = languageInfo(language).nameFr.toLowerCase();
 
+  // Each screen is a history entry: the phone's back gesture returns to the previous one.
+  useEffect(() => {
+    const back = (event: PopStateEvent) => setScreen((event.state as { screen?: typeof screen } | null)?.screen ?? "welcome");
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+
   function show(next: typeof screen) {
+    window.history.pushState({ screen: next }, "");
     setScreen(next);
     window.scrollTo(0, 0);
   }
@@ -41,7 +49,7 @@ export function FirstContact({ supabaseUrl, supabaseKey, turnstileSiteKey }: { s
           <button
             type="button"
             aria-label="Revenir au début"
-            onClick={() => show("welcome")}
+            onClick={() => window.history.back()}
             className="absolute top-3 left-3 grid size-11 place-items-center rounded-full bg-paper"
           >
             <CloseIcon width={24} height={24} />
@@ -64,6 +72,7 @@ export function FirstContact({ supabaseUrl, supabaseKey, turnstileSiteKey }: { s
         <h1 className="sr-only">Ta première phrase</h1>
         <ExerciseRunner
           key={phrase.language}
+          single
           items={[phrase.item]}
           language={phrase.language}
           onDone={() => {

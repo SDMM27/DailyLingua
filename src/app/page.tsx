@@ -193,6 +193,12 @@ export default async function DashboardPage() {
         <div className="px-4 pt-6 sm:px-0">
           <p lang={sceneLanguage} className={`font-semibold ${languageStyle(sceneLanguage).text}`}>
             {languageInfo(sceneLanguage).greetings[greetingPart]}
+            {/* A beginner cannot read the greeting yet: it is translated. */}
+            {preferences.goals.some((goal) => goal.language === sceneLanguage && goal.level === "A1") && (
+              <span lang="fr" className="font-normal text-muted">
+                {" "}· {greetingPart === "evening" ? "Bonsoir" : "Bonjour"}
+              </span>
+            )}
           </p>
           {mainRow ? (
             <Hero
@@ -282,7 +288,7 @@ function Hero({
       {href && (
         <Link
           href={href}
-          className="mt-5 flex min-h-14 w-full items-center justify-center rounded-2xl bg-[var(--accent)] px-5 text-[17px] font-bold text-paper transition-transform active:scale-[0.98] sm:max-w-sm"
+          className="mt-5 flex min-h-14 w-full items-center justify-center rounded-2xl bg-[color-mix(in_srgb,var(--accent)_88%,var(--ink))] px-5 text-[17px] font-bold text-paper transition-transform active:scale-[0.98] sm:max-w-sm"
         >
           {action}
         </Link>

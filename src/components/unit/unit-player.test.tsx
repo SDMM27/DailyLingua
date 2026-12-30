@@ -80,6 +80,44 @@ describe("UnitPlayer", () => {
     expect(screen.getByText(/^Leçon 2/)).toBeTruthy();
   });
 
+  it("says so when a step was played below its threshold, and does not record it", async () => {
+    const user = userEvent.setup();
+    recordUnitStep.mockClear();
+    render(<UnitPlayer unit={unit} number={2} progress={progress} persist streak={null} />);
+    await user.click(screen.getByRole("button", { name: "Reprendre" }));
+    if (lastOfFirstLesson.step !== "exercises") await user.click(screen.getByRole("button", { name: "Continuer" }));
+    const item = (id: string) => unit.items.find((i) => i.id === id)!;
+    // Answers each question shown wrongly, until the lesson ends (a missed question comes back).
+    for (let turn = 0; turn < 60 && !screen.queryByText(/terminée !/); turn++) {
+      const shown = unit.lessons[0]!.steps.at(-1)!.itemIds.map(item);
+      const radios = screen.queryAllByRole("radio");
+      const box = screen.queryByRole("textbox");
+      if (radios.length > 0) {
+        const texts = radios.map((r) => r.textContent);
+        const mcq = shown.find((i) => (i.kind === "mcq" || i.kind === "listen_mcq") && i.options.every((o, n) => texts[n]?.includes(o.text)));
+        const right = mcq && (mcq.kind === "mcq" || mcq.kind === "listen_mcq") ? mcq.options.findIndex((o) => o.id === mcq.answer) : 0;
+        await user.click(radios[right === 0 ? 1 : 0]!);
+      } else if (box) {
+        await user.type(box, "xyz");
+      } else {
+        const match = shown.find((i) => i.kind === "match" && screen.queryByRole("button", { name: i.pairs[0]!.left }));
+        if (match?.kind === "match") {
+          for (const [n, pair] of match.pairs.entries()) {
+            await user.click(screen.getByRole("button", { name: pair.left }));
+            await user.click(screen.getByRole("button", { name: match.pairs[(n + 1) % match.pairs.length]!.right.fr }));
+          }
+        } else {
+          await user.click(document.querySelector<HTMLButtonElement>("form button[type=button]:enabled")!);
+        }
+      }
+      await user.click(screen.getByRole("button", { name: "Vérifier" }));
+      await user.click(screen.getByRole("button", { name: /^(Continuer|Réessayer)$/ }));
+    }
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Leçon 1 terminée !");
+    expect(screen.getByText(/Une étape t’a résisté/)).toBeTruthy();
+    expect(recordUnitStep).not.toHaveBeenCalled();
+  });
+
   it("leaves the streak out when the learner hides it", async () => {
     render(<UnitPlayer unit={unit} number={2} progress={null} persist streak={null} />);
     expect(screen.getByRole("button", { name: "Commencer" })).toBeTruthy();
