@@ -14,6 +14,17 @@ import { GUEST_TRIAL_DAYS } from "@/lib/domain/guest-trial";
 import { LANGUAGE_CODES, languageInfo } from "@/lib/domain/languages";
 import type { Language } from "@/lib/schemas/common";
 
+/** The legal link, in the colours of the screen it closes. */
+function PrivacyLink() {
+  return (
+    <p className="text-center text-sm">
+      <Link href="/confidentialite" className="inline-flex min-h-11 items-center underline underline-offset-4 opacity-80">
+        Politique de confidentialité
+      </Link>
+    </p>
+  );
+}
+
 const ALL_LANGUAGES = [...LANGUAGE_CODES].sort((a, b) => languageInfo(a).nameFr.localeCompare(languageInfo(b).nameFr, "fr"));
 
 /**
@@ -111,6 +122,7 @@ export function FirstContact({ supabaseUrl, supabaseKey, turnstileSiteKey }: { s
           <Link href="/connexion" className="flex min-h-12 items-center justify-center font-semibold underline underline-offset-4">
             Créer un compte ou me connecter
           </Link>
+          <PrivacyLink />
         </section>
       </div>
     );
@@ -118,17 +130,19 @@ export function FirstContact({ supabaseUrl, supabaseKey, turnstileSiteKey }: { s
 
   return (
     <div className="voyage mx-auto max-w-xl" style={accentVars(language)}>
-      <section className="-mx-4 -mt-6 overflow-hidden bg-flood text-on-flood sm:mx-0 sm:mt-0 sm:rounded-3xl">
+      {/* On a phone the colour fills the whole screen, down to the home indicator: the negative margin takes
+          back the room `main` keeps for the tab bar, which is hidden here. */}
+      <section className="-mx-4 -mt-6 -mb-[calc(6rem+env(safe-area-inset-bottom))] flex min-h-dvh flex-col overflow-hidden bg-flood text-on-flood sm:mx-0 sm:my-0 sm:min-h-0 sm:rounded-3xl">
         <div className="flex items-center justify-between pt-2 pr-3 pl-5">
           <span className="font-serif text-lg font-semibold">Daily Lingua</span>
           <Link href="/connexion" className="inline-flex min-h-11 items-center px-2 text-[15px] font-semibold underline underline-offset-4">
             J’ai déjà un compte
           </Link>
         </div>
-        <div className="px-5 pt-3 pb-5">
+        <div className="px-5 pt-2 pb-4">
           <h1 className="font-serif text-4xl leading-[1.1] font-semibold tracking-tight text-balance">Apprends avec ce que tu aimes.</h1>
-          <p className="mt-3 text-[17px]">Des scènes de la vraie vie, quelques minutes par jour.</p>
-          <div role="group" aria-label="Langue à apprendre" className="mt-5 flex flex-wrap gap-2">
+          <p className="mt-2 text-[17px]">Des scènes de la vraie vie, quelques minutes par jour.</p>
+          <div role="group" aria-label="Langue à apprendre" className="mt-4 flex flex-wrap gap-2">
             {(expanded ? ALL_LANGUAGES : FIRST_PHRASE_LANGUAGES).map((code) => (
               <button
                 key={code}
@@ -148,13 +162,15 @@ export function FirstContact({ supabaseUrl, supabaseKey, turnstileSiteKey }: { s
                 onClick={() => setExpanded(true)}
                 className="min-h-11 rounded-full border-[1.5px] border-dashed border-on-flood/50 px-4 text-[15px] font-semibold"
               >
-                Voir les {ALL_LANGUAGES.length} langues
+                + {ALL_LANGUAGES.length - FIRST_PHRASE_LANGUAGES.length} langues
               </button>
             )}
           </div>
         </div>
-        <CafeScene height={230} />
-        <div className="space-y-1 px-5 pt-5 pb-6">
+        <div className="mt-auto">
+          <CafeScene height={170} />
+        </div>
+        <div className="space-y-1 px-5 pt-4 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() => show("try")}
@@ -172,6 +188,7 @@ export function FirstContact({ supabaseUrl, supabaseKey, turnstileSiteKey }: { s
           >
             J’ai déjà des bases
           </button>
+          <PrivacyLink />
         </div>
       </section>
     </div>

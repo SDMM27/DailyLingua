@@ -125,17 +125,24 @@ export function Spinner({ className = "" }: { className?: string }) {
   );
 }
 
-/** Route-level fallback: a centred spinner while a page loads. */
+/** Route-level fallback: the outline of a page (title, card, rows) while it loads. */
 export function PageLoading({ wide = false }: { wide?: boolean }) {
   return (
     <div
       {...(wide ? { "data-wide": "" } : {})}
       role="status"
       aria-live="polite"
-      className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-muted"
+      className="min-h-[70vh] motion-safe:animate-pulse"
     >
-      <Spinner className="text-3xl text-ink-soft" />
-      <span className="text-sm">Chargement…</span>
+      <span className="sr-only">Chargement…</span>
+      <div className="h-9 w-2/5 rounded-xl bg-surface-sunk" />
+      <div className="mt-4 h-4 w-3/5 rounded-full bg-surface-sunk" />
+      <div className="mt-7 h-52 rounded-3xl bg-surface-sunk" />
+      <div className="mt-7 space-y-3">
+        <div className="h-14 rounded-2xl bg-surface-sunk" />
+        <div className="h-14 rounded-2xl bg-surface-sunk" />
+        <div className="h-14 rounded-2xl bg-surface-sunk" />
+      </div>
     </div>
   );
 }
