@@ -41,8 +41,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
   await connection();
   const { langue } = await searchParams;
   const repo = await getRepository();
-  const preferences = await requirePreferences();
-  const [today, progress, studyDates, vocabulary, history, guestTrial] = await Promise.all([
+  const [preferences, today, progress, studyDates, vocabulary, history, guestTrial] = await Promise.all([
+    requirePreferences(),
     getToday(),
     repo.listUnitProgress(),
     repo.getStudyDates(),

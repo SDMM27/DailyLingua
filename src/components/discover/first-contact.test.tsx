@@ -33,7 +33,7 @@ describe("FirstContact", () => {
 
   it("says so when the first scene is in another language", async () => {
     const user = setup();
-    await click(user, "Voir les 19 langues");
+    await click(user, "+ 14 langues");
     await click(user, "Suédois");
     await click(user, "Essayer en une minute");
     expect(screen.getByText(/Cette première scène est en italien/).textContent).toContain("suédois");

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FirstContact } from "@/components/discover/first-contact";
 import { getSupabaseEnv } from "@/lib/supabase/env";
@@ -18,17 +17,10 @@ export default async function DiscoverPage() {
   if (data.user) redirect("/");
 
   return (
-    <>
-      <FirstContact
-        supabaseUrl={env.NEXT_PUBLIC_SUPABASE_URL}
-        supabaseKey={env.NEXT_PUBLIC_SUPABASE_ANON_KEY}
-        turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || undefined}
-      />
-      <p className="mt-8 text-center text-sm text-ink-soft">
-        <Link href="/confidentialite" className="inline-flex min-h-11 items-center underline underline-offset-4">
-          Politique de confidentialité
-        </Link>
-      </p>
-    </>
+    <FirstContact
+      supabaseUrl={env.NEXT_PUBLIC_SUPABASE_URL}
+      supabaseKey={env.NEXT_PUBLIC_SUPABASE_ANON_KEY}
+      turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || undefined}
+    />
   );
 }

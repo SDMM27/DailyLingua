@@ -38,13 +38,14 @@ const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "
 export default async function DashboardPage() {
   await connection(); // depends on today's date
   const repo = await getRepository();
-  const preferences = await requirePreferences();
-  const today = await getToday();
-  // Reminders are an extra: when they cannot be read, the page goes without the proposal.
-  const push = repo.isDemo ? null : await getPushConfig();
-  const reminder = push && (await repo.getReminder().catch(() => null));
+  // Reads that do not need each other leave together: each one is a round trip to the database.
+  const [preferences, today, push] = await Promise.all([
+    requirePreferences(),
+    getToday(),
+    repo.isDemo ? null : getPushConfig(),
+  ]);
   const greetingPart = dayPart(new Date(), preferences.timeZone);
-  const [mission, studyDates, vocabulary, vocabularyLists, correctionCards, grammarCards, alphabetCards, placements, guestTrial] = await Promise.all([
+  const [mission, studyDates, vocabulary, vocabularyLists, correctionCards, grammarCards, alphabetCards, placements, guestTrial, pathRows, reminder] = await Promise.all([
     repo.getMission(today),
     repo.getStudyDates(),
     repo.listVocabulary(),
@@ -54,10 +55,12 @@ export default async function DashboardPage() {
     repo.listAlphabetCards(),
     repo.listPlacementTests(),
     repo.getGuestTrial(),
+    loadPathRows(repo, goalsForDate(preferences.goals, today)),
+    // Reminders are an extra: when they cannot be read, the page goes without the proposal.
+    push && repo.getReminder().catch(() => null),
   ]);
   // Beginner path: a language at A1 with an unfinished unit works on that unit as its part of the
   // day's mission. With only such languages today, the path is the whole mission.
-  const pathRows = await loadPathRows(repo, goalsForDate(preferences.goals, today));
   const pathOnly = pathRows.length > 0 && pathRows.length === goalsForDate(preferences.goals, today).length;
   const unassessed = !repo.isDemo && preferences.goals.some((g) => !placements.some((p) => p.language === g.language));
   // Invitation to the full assessment: the first language that has a dossier to offer and a reason to. The
