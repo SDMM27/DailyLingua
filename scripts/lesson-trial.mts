@@ -36,7 +36,7 @@ await Promise.all(
       const serious = (list: { serious: boolean }[]) => list.filter((p) => p.serious).length;
       console.log(
         `${label}: ${Math.round((Date.now() - start) / 1000)} s, ${dollars.toFixed(3)} $ | faits graves ${serious(review.fact_problems)} (non corrigés ${content.doubts.length})` +
-          ` | langue ${serious(review.language_problems)} | intérêt ${review.interest}/5 | images ${content.chapters.filter((c) => c.image).length} | vidéo ${content.videoId ?? "aucune"}`,
+          ` | langue ${serious(review.language_problems)} | intérêt ${review.interest}/5 | images ${content.chapters.filter((c) => c.image).length} | vidéo ${content.videoId ?? "aucune"} | podcast ${content.podcast ? `${content.podcast.show} : ${content.podcast.title} (${content.podcast.minutes} min)` : "aucun"}`,
       );
     } catch (error) {
       console.log(`${label}: ÉCHEC après ${dollars.toFixed(3)} $ : ${error instanceof Error ? error.message.slice(0, 300) : "?"}`);

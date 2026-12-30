@@ -50,11 +50,12 @@ function writer(answers: unknown[], change: Partial<LessonWriterDeps> = {}) {
     findImages: async () =>
       new Map([["A", { url: "https://upload.wikimedia.org/a.jpg", page: "https://commons.wikimedia.org/a", credit: "X", licence: "CC BY" }]]),
     searchVideos: null,
+    searchPodcasts: async () => [],
     ...change,
   };
   return { deps, parse };
 }
-const PLAN = { wikipedia_queries: ["caffè"], video_query: "storia del caffè" };
+const PLAN = { wikipedia_queries: ["caffè"], video_query: "storia del caffè", podcast_queries: ["caffè"] };
 const VIDEOS = [{ id: "aaaaaaaaaaa", title: "Caffè", channel: "Museo", description: "", minutes: 5 }];
 
 describe("lessonDefect", () => {
@@ -129,6 +130,21 @@ describe("writeCustomLesson", () => {
     expect(await choose({ number: null })).toBeNull();
     expect(await choose({ number: 7 })).toBeNull();
     expect(await choose({ number: 1 }, async () => Promise.reject(new Error("quota")))).toBeNull();
+  });
+
+  it("keeps the podcast the model chose, and none when it chose none or the search fails", async () => {
+    const episode = {
+      title: "Il caffè",
+      show: "Storia",
+      audioUrl: "https://cdn.example.net/1.mp3",
+      pageUrl: "https://podcasts.apple.com/it/podcast/1",
+      minutes: 12,
+    };
+    const choose = async (choice: unknown, searchPodcasts: LessonWriterDeps["searchPodcasts"] = async () => [{ ...episode, description: "Non conservata" }]) =>
+      (await writeCustomLesson(REQUEST, writer([PLAN, lesson(), REVIEW, choice], { searchPodcasts }).deps)).content.podcast;
+    expect(await choose({ number: 1, listen_for_fr: "Un lieu." })).toEqual({ ...episode, listenFor: "Un lieu." });
+    expect(await choose({ number: null, listen_for_fr: "" })).toBeNull();
+    expect(await choose({ number: 1, listen_for_fr: "" }, async () => Promise.reject(new Error("down")))).toBeNull();
   });
 
   it("writes again once after a defect, then gives up", async () => {
