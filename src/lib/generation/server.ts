@@ -9,6 +9,7 @@ import { readAssessmentDraftPolicy } from "@/lib/assessment/policy";
 import { createSupabaseAssessmentStore } from "@/lib/assessment/supabase-store";
 import { createClaudeAssessmentGrader } from "./assessment-grading";
 import {
+  DEFAULT_MISSION_MODEL,
   readAssessmentGradingConfig,
   readCustomLessonConfig,
   readGuestDailyMissionCap,
@@ -16,6 +17,10 @@ import {
   readWritingFeedbackConfig,
 } from "./config";
 import { createSupabaseCustomLessonStore, startCustomLesson, type StartCustomLessonRequest } from "./custom-lesson-service";
+import { existingArticles } from "@/lib/content/wikipedia";
+import type { LessonIdeasResult } from "@/lib/schemas/passion";
+import { createFailoverParseClient } from "./anthropic-client";
+import { createSupabaseLessonIdeasStore, suggestLessonIdeas, type IdeasParseClient, type LessonIdeasRequest } from "./lesson-ideas";
 import { createLessonWriterDeps } from "./write-custom-lesson";
 import type { ContentProposal, GenerateMissionOutcome } from "./generate-mission";
 import { createContentProposer, createMissionPreparer, createSessionReplacer } from "./preparer";
@@ -158,6 +163,20 @@ export function customLessonStarter(): ((input: StartCustomLessonRequest) => Pro
       writer: createLessonWriterDeps({ ...config, log: console.warn }),
       cap: config.monthlyCap,
       later: after,
+      log: console.warn,
+    });
+}
+
+/** Suggests lessons from the learner's passions; on and off with `customLessonStarter`, same rule on the user's id. */
+export function lessonIdeasSuggester(): ((input: LessonIdeasRequest) => Promise<LessonIdeasResult>) | null {
+  const config = readCustomLessonConfig();
+  if (!config.enabled) return null;
+  return (input) =>
+    suggestLessonIdeas(input, {
+      store: createSupabaseLessonIdeasStore(createSupabaseAdminClient()),
+      client: createFailoverParseClient<IdeasParseClient>({ apiKeys: config.apiKeys, timeoutMs: 25_000 }),
+      model: DEFAULT_MISSION_MODEL,
+      existingArticles,
       log: console.warn,
     });
 }

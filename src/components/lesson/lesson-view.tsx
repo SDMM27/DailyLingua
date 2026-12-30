@@ -15,6 +15,8 @@ import { youtubeWatchUrl } from "@/lib/content/youtube";
 import { languageInfo } from "@/lib/domain/languages";
 import { CUSTOM_LESSON_LIMITS, type CustomLesson } from "@/lib/schemas/custom-lesson";
 
+import { LessonFeedbackBar } from "./lesson-feedback";
+
 type ReadyLesson = Extract<CustomLesson, { status: "ready" }>;
 export interface LessonVideo {
   id: string;
@@ -338,6 +340,7 @@ function LessonReader({
             <li key={fact}>{fact}</li>
           ))}
         </ul>
+        <LessonFeedbackBar id={lesson.id} initial={lesson.feedback} canSave={canSave} />
         {content.nextSubjects.length > 0 && (
           <>
             <h3 className="mt-12 mb-4 font-serif text-xl font-semibold">Le dossier suivant ?</h3>
@@ -355,6 +358,9 @@ function LessonReader({
             </ul>
           </>
         )}
+        <Link href="/passions/idees" className="mt-4 mr-7 inline-flex min-h-11 items-center text-[15px] font-medium text-ink-soft underline underline-offset-4">
+          D’après mes passions
+        </Link>
         <Link href="/lecon" className="mt-4 inline-flex min-h-11 items-center text-[15px] font-medium text-ink-soft underline underline-offset-4">
           Un tout autre sujet
         </Link>

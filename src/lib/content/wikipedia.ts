@@ -59,6 +59,34 @@ async function request(language: Language, params: Record<string, string>, retri
   return body;
 }
 
+const renames = z.array(z.object({ from: z.string(), to: z.string() })).default([]);
+const infoSchema = z.object({
+  query: z.object({
+    normalized: renames,
+    converted: renames,
+    redirects: renames,
+    pages: z.record(z.string(), z.object({ title: z.string(), length: z.number().optional() })),
+  }),
+});
+/** In bytes: a shorter article cannot carry a lesson. */
+const MIN_ARTICLE_LENGTH = 4000;
+
+/** The real title behind each of `titles` that has an article long enough to tell a story. One request. */
+export async function existingArticles(language: Language, titles: readonly string[]): Promise<Map<string, string>> {
+  // « | » separates titles, « # » starts a section: no article has them in its name.
+  const asked = [...new Set(titles)].filter((title) => title.trim() && !/[|#<>[\]{}]/.test(title)).slice(0, 50);
+  if (asked.length === 0) return new Map();
+  const { query } = infoSchema.parse(await api(language, { prop: "info", redirects: "1", converttitles: "1", titles: asked.join("|") }));
+  const follow = (title: string, list: { from: string; to: string }[]) => list.find(({ from }) => from === title)?.to ?? title;
+  const long = new Set(Object.values(query.pages).flatMap((page) => ((page.length ?? 0) >= MIN_ARTICLE_LENGTH ? [page.title] : [])));
+  return new Map(
+    asked.flatMap((title): [string, string][] => {
+      const real = follow(follow(follow(title, query.normalized), query.converted), query.redirects);
+      return long.has(real) ? [[title, real]] : [];
+    }),
+  );
+}
+
 /** Beginnings of words, so that inflected forms still match (« Наполеона » and « Наполеоном »). */
 function stems(text: string, language: Language): Set<string> {
   const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
