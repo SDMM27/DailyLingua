@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
+import { episodeFor } from "../src/lib/episodes";
 import { itA101Saluer as unit } from "../src/lib/units/it/01-saluer";
 import { collectErrors, expectNoHorizontalOverflow, requireLocalSupabase, signIn } from "./helpers";
 
@@ -55,6 +56,28 @@ async function answer(page: Page, item: Item) {
   }
 }
 
+/** Plays the episode of the unit without a mistake, from its first beat to « Voir la fin ». */
+async function playEpisode(page: Page) {
+  const phrases = new Map(unit.keyPhrases.map((phrase) => [phrase.id as string, phrase]));
+  const { beats } = episodeFor(unit.id)!;
+  for (const [index, beat] of beats.entries()) {
+    await expect(page.getByRole("heading", { level: 1, name: beat.ask })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    if (beat.kind === "choice") await press(beat.options.find((option) => option.bad === undefined)!.text);
+    else if (beat.kind === "build") for (const token of beat.tokens) await press(token);
+    else if (beat.kind === "say") await press("Je l’ai dit");
+    else {
+      for (const id of beat.clips) {
+        await press(phrases.get(id)!.text);
+        await press(phrases.get(id)!.translation.fr);
+      }
+    }
+    await expect(page.getByRole("status").filter({ hasText: "Bravo" })).toBeVisible();
+    await press(index + 1 < beats.length ? "Continuer" : "Voir la fin");
+  }
+}
+
 test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ page }) => {
   test.setTimeout(180_000);
   const { errors } = collectErrors(page);
@@ -65,24 +88,27 @@ test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ p
   await expectNoHorizontalOverflow(page);
   await start.click();
 
-  await page.getByRole("button", { name: "Commencer", exact: true }).click();
+  await page.getByRole("button", { name: "Jouer l’épisode" }).click();
+  await playEpisode(page);
   const byId = new Map(unit.items.map((item) => [item.id, item]));
   for (const [number, lesson] of unit.lessons.entries()) {
     // Each lesson ends on its own screen, where the learner may stop.
-    if (number > 0) {
-      await expect(page.getByRole("heading", { name: `Leçon ${number} terminée !` })).toBeVisible();
+    if (number === 0) continue; // played as an episode
+    const title = number === 1 ? episodeFor(unit.id)!.ending : `Leçon ${number} terminée !`;
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    if (number === 1) {
+      // The whole scene can be read again, word by word.
+      await page.getByText("Relire la scène, mot à mot").click();
+      await page.getByRole("button", { name: /Réplique suivante/ }).click();
+      await page.getByRole("button", { name: /^piacere$/i }).first().click();
+      await expect(page.getByRole("dialog", { name: /Le mot piacere/i })).toBeVisible();
       await expectNoHorizontalOverflow(page);
-      await page.getByRole("button", { name: "Leçon suivante" }).click();
+      await page.getByRole("button", { name: "Fermer" }).click();
     }
+    await page.getByRole("button", { name: "Leçon suivante" }).click();
     for (const step of lesson.steps) {
       if (step.step === "test") continue;
-      if (step.step === "dialogue") {
-        await page.getByRole("button", { name: /Réplique suivante/ }).click();
-        await page.getByRole("button", { name: /Réplique suivante/ }).click();
-        await page.getByRole("button", { name: /^piacere$/i }).first().click();
-        await expect(page.getByRole("dialog", { name: /Le mot piacere/i })).toBeVisible();
-        await expectNoHorizontalOverflow(page);
-      }
       if (step.step !== "exercises") await page.getByRole("button", { name: "Continuer", exact: true }).click();
       for (const id of step.itemIds) {
         await answer(page, byId.get(id)!);

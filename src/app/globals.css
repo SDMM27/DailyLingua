@@ -227,13 +227,57 @@
   transform-origin: 0 -38px;
 }
 
-.voyage-walk .leg:last-of-type {
+.voyage-walk .leg + .leg {
   animation-delay: -0.18s;
 }
 
 .voyage-petal {
   opacity: 0;
   animation: voyage-fall 3.6s ease-in forwards;
+}
+
+.episode-camera {
+  transition: transform 1.3s cubic-bezier(0.4, 0, 0.3, 1);
+}
+
+.episode-hero {
+  transition: transform 0.7s ease-in-out;
+}
+
+.episode-hero .leg {
+  transform-origin: 0 -38px;
+}
+
+.episode-hero[data-walking] .leg {
+  animation: voyage-leg 0.36s ease-in-out 4;
+}
+
+.episode-hero[data-walking] .leg + .leg {
+  animation-delay: -0.18s;
+}
+
+.episode-hero .bust {
+  animation: episode-breathe 1.8s ease-in-out infinite alternate;
+}
+
+.episode-jolt {
+  animation: episode-jolt 0.4s;
+}
+
+@keyframes episode-breathe {
+  to {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes episode-jolt {
+  25%,
+  75% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
 }
 
 @keyframes voyage-walk {
@@ -292,8 +336,16 @@
   .voyage-sunburst,
   .voyage-petal,
   .voyage-walk,
-  .voyage-walk .leg {
+  .voyage-walk .leg,
+  .episode-hero .bust,
+  .episode-hero[data-walking] .leg,
+  .episode-jolt {
     animation: none;
+  }
+
+  .episode-camera,
+  .episode-hero {
+    transition: none;
   }
 }
 
