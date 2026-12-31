@@ -320,7 +320,7 @@ describe("QuestView", () => {
       render(<AppUpdateBanner />);
       await user.type(text(), "Шум мешает");
       expect(await screen.findByText("Non enregistré")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: "Recharger" })).toBeTruthy();
 
       cleanup();
       actions.saveProduction.mockResolvedValue({ ok: true, data: undefined });
