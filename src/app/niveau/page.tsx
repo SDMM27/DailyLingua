@@ -102,7 +102,7 @@ export default async function LevelPage({ searchParams }: { searchParams: Promis
           href="/"
           className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98]"
         >
-          Continuer vers ma mission
+          Continuer vers ma quête
           <ArrowRightIcon width={16} height={16} />
         </Link>
       )}

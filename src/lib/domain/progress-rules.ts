@@ -38,8 +38,8 @@ export interface BadgeRule {
 }
 
 export const BADGE_RULES: readonly BadgeRule[] = [
-  { id: "first-mission", label: "Première mission", hint: "Terminer une étape d’une mission", earned: (c) => c.missions >= 1 },
-  { id: "ten-missions", label: "Dix missions", hint: "Pratiquer dix missions", earned: (c) => c.missions >= 10 },
+  { id: "first-mission", label: "Première quête", hint: "Terminer une étape d’une quête", earned: (c) => c.missions >= 1 },
+  { id: "ten-missions", label: "Dix quêtes", hint: "Pratiquer dix quêtes", earned: (c) => c.missions >= 10 },
   { id: "ten-words", label: "Dix mots sauvés", hint: "Garder dix mots dans ton vocabulaire", earned: (c) => c.words >= 10 },
   { id: "hundred-words", label: "Cent mots", hint: "Garder cent mots dans ton vocabulaire", earned: (c) => c.words >= 100 },
   { id: "hundred-reviews", label: "Cent révisions", hint: "Réviser cent fois", earned: (c) => c.reviews >= 100 },
@@ -70,7 +70,7 @@ export interface WeekCounts {
 }
 
 export const QUEST_RULES: readonly QuestRule[] = [
-  { id: "missions", label: "Pratiquer 3 missions", target: 3, of: (w) => w.missions },
+  { id: "missions", label: "Pratiquer 3 quêtes", target: 3, of: (w) => w.missions },
   { id: "words", label: "Sauver 10 mots", target: 10, of: (w) => w.words },
   { id: "reviews", label: "Réviser 20 mots", target: 20, of: (w) => w.reviews },
 ];

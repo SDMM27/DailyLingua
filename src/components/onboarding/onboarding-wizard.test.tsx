@@ -248,7 +248,7 @@ describe("OnboardingWizard", () => {
     await click(user, "Continuer");
     await click(user, "Continuer"); // tastes: none chosen
     await click(user, "Terminer");
-    expect(screen.getByRole("link", { name: /Voir ma mission du jour/ }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: /Voir ma quête du jour/ }).getAttribute("href")).toBe("/");
   });
 
   it("shows the server error and stays on the question", async () => {

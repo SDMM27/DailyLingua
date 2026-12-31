@@ -763,7 +763,7 @@ describe("content choice", () => {
     const all = [content("it", 1), content("it", 2, { type: "video" }), content("it", 3, { type: "podcast" })];
     const lead = async (studyDates: string[], pool = all) => {
       const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools: { it: pool } });
-      const [it] = await proposeContents({ userId: "u1", date: "2026-10-14", store, now: () => NOW, studyDates });
+      const [it] = await proposeContents({ userId: "u1", date: "2026-10-14", store, now: () => NOW, studyDates: { it: studyDates } });
       return [it.act, it.options[0].type];
     };
     expect(await lead([])).toEqual(["watch", "video"]);
@@ -789,7 +789,7 @@ describe("content choice", () => {
     for (const date of ["2026-10-16", "2026-10-17"]) {
       const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools });
       const generator = aiGenerator();
-      await generateMission({ userId: "u1", date, store, generator, now: () => NOW, studyDates: days });
+      await generateMission({ userId: "u1", date, store, generator, now: () => NOW, studyDates: { it: days } });
       expect(generator.requests[0].sessions[0].productionMode).toBe("spoken");
     }
   });

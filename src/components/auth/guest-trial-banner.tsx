@@ -24,7 +24,7 @@ export function GuestTrialBanner({ trial, startedToday }: { trial: GuestTrialSta
         <Eyebrow>{title}</Eyebrow>
         <span className="mt-1 block font-semibold">Crée ton compte pour continuer</span>
         <span className="text-xs text-muted">
-          Garde ta progression, personnalise tes missions et retrouve-les sur un autre appareil.
+          Garde ta progression, personnalise tes quêtes et retrouve-les sur un autre appareil.
         </span>
       </span>
       <ArrowRightIcon width={16} height={16} className="text-muted" />

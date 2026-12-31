@@ -1,0 +1,221 @@
+"use client";
+
+import { type ReactNode, useEffect, useState } from "react";
+import {
+  answerQuestion,
+  requestWritingFeedback,
+  saveExpression,
+  saveProduction,
+  setActivityDone,
+} from "@/app/actions/mission";
+import { setSpeechConsent } from "@/app/actions/speech";
+import { reviewWord } from "@/app/actions/vocabulary";
+import type { ActionResult } from "@/app/actions/result";
+import { callAction } from "@/components/app-update/call-action";
+import { WordLookupProvider } from "@/components/vocabulary/word-lookup";
+import { topicLabel } from "@/lib/domain/labels";
+import { recallTarget } from "@/lib/generation/plan-activities";
+import type { CefrLevel, DateKey } from "@/lib/schemas/common";
+import type { LanguageSession, Mission, MissionProgress } from "@/lib/schemas/mission";
+import type { MusicStyle } from "@/lib/schemas/music";
+import type { Topic } from "@/lib/schemas/preferences";
+import type { ReviewGrade, ReviewMode, VocabularyItem } from "@/lib/schemas/vocabulary";
+import type { WritingFeedbackResult } from "@/lib/schemas/writing-feedback";
+import { ExpressionList } from "./expression-list";
+import { FurtherBlock } from "./further-block";
+import type { NextQuest } from "./next-quest";
+import { ProductionTask } from "./production-task";
+import { QuestSession } from "./quest-session";
+import { RecallQuiz } from "./recall-quiz";
+
+/** Beyond this, a text save is reported as failed instead of showing « Enregistrement… » for ever. */
+const SAVE_TIMEOUT_MS = 15_000;
+
+function without(set: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(set);
+  next.delete(id);
+  return next;
+}
+
+/**
+ * The quest of one language and what it saves. Steps, answers and saved expressions are shown at once and saved by
+ * server actions; a change the server refuses is rolled back and reported. `persist` is false in the demo, where
+ * progress only lives in memory.
+ */
+export function QuestView({
+  session,
+  progress,
+  persist,
+  level,
+  today,
+  exerciseSource,
+  canReviewWriting = false,
+  requestedTopic,
+  dueWords = [],
+  furtherContents,
+  reviewsLeft = 0,
+  musicStyles = [],
+  speech,
+  nextQuest,
+}: {
+  session: LanguageSession;
+  progress: MissionProgress;
+  persist: boolean;
+  level: CefrLevel;
+  /** Today in the learner's time zone. */
+  today: DateKey;
+  /** Who wrote the exercises; null when unknown. */
+  exerciseSource?: Mission["exerciseSource"];
+  canReviewWriting?: boolean;
+  /** Domain asked for today (« Demain, plutôt » of the day before). */
+  requestedTopic?: Topic;
+  /** Words due today in this language, most overdue first. */
+  dueWords?: readonly VocabularyItem[];
+  /** « Pour aller plus loin »: more contents, rendered by the page. */
+  furtherContents?: ReactNode;
+  /** Words still due once the quiz is done. */
+  reviewsLeft?: number;
+  musicStyles?: MusicStyle[];
+  /** Recorded speaking: the learner's consent and the longest recording. */
+  speech?: { consent: boolean; maxSeconds: number };
+  nextQuest?: NextQuest;
+}) {
+  const { id: sessionId, language } = session;
+  const recallActivity = session.activities.find((a) => a.kind === "recall");
+  // The words due when the quest opens: those reviewed since must not change its screens.
+  const [words] = useState(dueWords);
+  // A word quiz with no word due has no screen: its step is done from the start.
+  const [emptyRecall] = useState(() =>
+    recallActivity && words.length === 0 && !progress.completedActivityIds.includes(recallActivity.id) ? recallActivity.id : null,
+  );
+  const [done, setDone] = useState<ReadonlySet<string>>(() => new Set([...progress.completedActivityIds, ...(emptyRecall ? [emptyRecall] : [])]));
+  const [answers, setAnswers] = useState<Readonly<Record<string, number>>>(progress.answers[sessionId] ?? {});
+  const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(progress.savedExpressionIds));
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Best effort: a step that is not saved is found again on the next visit.
+    if (persist && emptyRecall) void callAction(() => setActivityDone({ activityId: emptyRecall, done: true }));
+  }, [persist, emptyRecall]);
+
+  /** Saves a change, rolling it back on screen if the server refuses it. */
+  async function save(request: () => Promise<ActionResult>, rollback: () => void) {
+    if (!persist) return;
+    const result = await callAction(request);
+    if (result.ok) return setError(null);
+    rollback();
+    setError(`Ce changement n’a pas été enregistré : ${result.error}`);
+  }
+
+  function handleComplete(activityId: string) {
+    if (done.has(activityId)) return;
+    setDone((d) => new Set(d).add(activityId));
+    void save(
+      () => setActivityDone({ activityId, done: true }),
+      () => setDone((d) => without(d, activityId)),
+    );
+  }
+
+  async function handleReviewed(item: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) {
+    if (!persist) return;
+    const result = await callAction(() => reviewWord({ id: item.id, grade, mode, expectedReviewCount: item.review.reviewCount }));
+    setError(result.ok ? null : `« ${item.term} » n’a pas été enregistré : ${result.error}`);
+  }
+
+  function handleAnswer(questionId: string, selectedIndex: number) {
+    setAnswers((a) => ({ ...a, [questionId]: selectedIndex }));
+    void save(
+      () => answerQuestion({ sessionId, questionId, selectedIndex }),
+      () => setAnswers((a) => Object.fromEntries(Object.entries(a).filter(([id]) => id !== questionId))),
+    );
+  }
+
+  async function handleSaveProduction(body: string): Promise<boolean> {
+    const result = await callAction(() => saveProduction({ sessionId, body }), { timeoutMs: SAVE_TIMEOUT_MS });
+    setError(result.ok ? null : `Ton texte n’a pas été enregistré : ${result.error}`);
+    return result.ok;
+  }
+
+  /** Asks for the review; the server ticks the writing step whatever the outcome, so do the same here. */
+  async function handleRequestFeedback(body: string, options?: { fromSpeech: true }): Promise<WritingFeedbackResult | null> {
+    const result = await callAction(() => requestWritingFeedback({ sessionId, body, ...options }));
+    if (!result.ok) {
+      setError(`La correction n’a pas pu être demandée : ${result.error}`);
+      return null;
+    }
+    setError(null);
+    setDone((d) => new Set([...d, ...session.activities.filter((a) => a.kind === "writing").map((a) => a.id)]));
+    return result.data;
+  }
+
+  function handleSaveExpression(expressionId: string) {
+    setSaved((s) => new Set(s).add(expressionId));
+    void save(
+      () => saveExpression({ sessionId, expressionId }),
+      () => setSaved((s) => without(s, expressionId)),
+    );
+  }
+
+  return (
+    <WordLookupProvider enabled={persist}>
+      <QuestSession
+        session={session}
+        level={level}
+        dueWords={words.length}
+        done={done}
+        answers={answers}
+        persist={persist}
+        aiWritten={exerciseSource === "ai"}
+        error={error}
+        nextQuest={nextQuest}
+        onAnswer={handleAnswer}
+        onComplete={handleComplete}
+        notes={[
+          ...(requestedTopic && !session.content.topics.includes(requestedTopic)
+            ? [`Pas de contenu ${topicLabel(requestedTopic).toLocaleLowerCase("fr")} à ton niveau aujourd’hui : voici un autre sujet.`]
+            : []),
+          ...(exerciseSource === "template" ? ["Exercices simplifiés : la rédaction par IA n’était pas disponible aujourd’hui."] : []),
+        ]}
+        expressions={<ExpressionList language={language} expressions={session.expressions} saved={saved} onSave={handleSaveExpression} />}
+        recall={
+          recallActivity && (
+            <RecallQuiz
+              words={words}
+              target={recallTarget(recallActivity.estimatedMinutes)}
+              today={today}
+              done={done.has(recallActivity.id)}
+              onReviewed={handleReviewed}
+              onComplete={() => handleComplete(recallActivity.id)}
+            />
+          )
+        }
+        production={
+          <ProductionTask
+            language={language}
+            task={session.production}
+            initialText={progress.drafts[sessionId] ?? ""}
+            onSave={persist ? handleSaveProduction : undefined}
+            backupId={persist ? sessionId : undefined}
+            onRequestFeedback={persist && canReviewWriting ? handleRequestFeedback : undefined}
+            initialReview={progress.writingReviews[sessionId]}
+            speech={
+              persist && speech
+                ? { sessionId, ...speech, onConsent: async () => (await callAction(() => setSpeechConsent(true))).ok }
+                : undefined
+            }
+          />
+        }
+        further={
+          <FurtherBlock
+            languages={[language]}
+            contents={{ [language]: furtherContents }}
+            reviewsLeft={{ [language]: reviewsLeft }}
+            musicStyles={musicStyles}
+            today={today}
+            persist={persist}
+          />
+        }
+      />
+    </WordLookupProvider>
+  );
+}

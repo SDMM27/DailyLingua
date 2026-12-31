@@ -19,7 +19,7 @@ export type PushOutcome = "sent" | "gone" | "failed";
 export type PushSender = (subscription: PushSubscriptionInput, message: PushMessage) => Promise<PushOutcome>;
 
 export const DAILY_MESSAGE: PushMessage = {
-  title: "Ta session du jour t’attend",
+  title: "Ta quête du jour t’attend",
   body: "Elle n’est pas encore finie. On s’y met ?",
   url: "/mission",
   tag: "daily",
@@ -29,7 +29,7 @@ export function languageMessage(language: Language): PushMessage {
   return {
     title: `${languageInfo(language).nameFr} : pas encore fait aujourd’hui`,
     body: "Il te reste cette langue à travailler.",
-    url: "/mission",
+    url: `/mission?langue=${language}`,
     tag: `language-${language}`,
   };
 }

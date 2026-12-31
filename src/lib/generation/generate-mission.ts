@@ -107,6 +107,12 @@ export type GenerateMissionOutcome =
 /** `reason` of a failed outcome: a content picked by the learner can no longer be used. */
 export const CHOICE_UNAVAILABLE = "choice-unavailable";
 
+/** The days studied this week, per language: each language moves along its own week. */
+export type StudyDates = Partial<Record<Language, readonly DateKey[]>>;
+
+/** Unknown dates stay unknown; a language missing from known ones was not studied. */
+const studiedOn = (dates: StudyDates | undefined, language: Language) => dates && (dates[language] ?? []);
+
 export interface GenerateMissionInput {
   userId: string;
   date: DateKey;
@@ -124,7 +130,7 @@ export interface GenerateMissionInput {
    */
   choices?: Partial<Record<Language, string>>;
   /** Days the learner studied: they tell the act of the day. Unknown: the calendar does. */
-  studyDates?: readonly DateKey[];
+  studyDates?: StudyDates;
 }
 
 export type FrequencyLoader = (language: Language) => Promise<FrequencyRanks>;
@@ -533,7 +539,7 @@ export async function proposeContents(
   const pickedIds = input.pickedIds ?? [];
   const startedAt = (input.now ?? (() => new Date()))();
   const { pools, poolOptions, excludeIds } = await loadDayPools(input, preferences, todays, startedAt, pickedIds);
-  const actOf = (goal: Preferences["goals"][number]) => weekStep(goal.days, input.studyDates, input.date).act;
+  const actOf = (goal: Preferences["goals"][number]) => weekStep(goal.days, studiedOn(input.studyDates, goal.language), input.date).act;
   const leads = new Map(
     await Promise.all(
       [...poolOptions].map(async ([language, options]) => [language, await loadLeads(input.store, options, actOf(options.goal), input.log ?? (() => {}))] as const),
@@ -626,7 +632,7 @@ export async function generateMission(input: GenerateMissionInput): Promise<Gene
           minutes: shares[index].minutes,
           pool: pools.get(goal.language) ?? [],
           productionMode:
-            weekStep(goal.days, input.studyDates, date).act === "speak" ? "spoken" : chooseProductionMode(date, goal.days, preferences.goals.indexOf(goal)),
+            weekStep(goal.days, studiedOn(input.studyDates, goal.language), date).act === "speak" ? "spoken" : chooseProductionMode(date, goal.days, preferences.goals.indexOf(goal)),
           chosenId: input.choices?.[goal.language],
           dueWords: dueWords.get(goal.language),
         }),

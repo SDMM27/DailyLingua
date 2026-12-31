@@ -32,7 +32,7 @@ export default async function PreferencesPage() {
         className="mb-6 flex items-center gap-3 rounded-3xl border border-line bg-surface px-5 py-4 transition-colors hover:bg-surface-sunk"
       >
         <HistoryIcon className="text-ink-soft" />
-        <span className="flex-1 font-semibold">Historique des missions</span>
+        <span className="flex-1 font-semibold">Historique des quêtes</span>
         <ArrowRightIcon width={16} height={16} className="text-muted" />
       </Link>
       <Link
@@ -70,7 +70,7 @@ export default async function PreferencesPage() {
         <Card className="mt-6">
           <SectionTitle>Mes abonnements</SectionTitle>
           <p className="mb-3 text-sm leading-relaxed text-ink-soft">
-            Coche les sources payantes que tu peux lire : leurs contenus pourront entrer dans tes missions.
+            Coche les sources payantes que tu peux lire : leurs contenus pourront entrer dans tes quêtes.
           </p>
           <SourceAccessList sources={paidSources} readOnly={repo.isDemo} />
         </Card>

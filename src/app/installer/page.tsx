@@ -60,7 +60,7 @@ export default function InstallPage() {
     <>
       <PageHeader eyebrow="Tutoriel" title="Daily Lingua sur ton écran d’accueil">
         En 30 secondes, le site devient une app : une icône sur ton iPhone, en plein écran, sans la barre de
-        Safari. Pratique pour ouvrir ta mission chaque matin.
+        Safari. Pratique pour ouvrir ta quête chaque matin.
       </PageHeader>
 
       <ol className="space-y-3">
@@ -87,7 +87,7 @@ export default function InstallPage() {
         <h2 className="font-serif text-lg font-semibold">Et ensuite ?</h2>
         <p className="mt-1.5 text-[15px] leading-relaxed text-ink-soft">
           L’icône <strong>Lingua</strong> apparaît sur ton écran d’accueil. Ouvre-la comme n’importe quelle
-          application : tu retrouves ta mission du jour, tes mots et ton historique.
+          application : tu retrouves ta quête du jour, tes mots et ton historique.
         </p>
         <p className="mt-3 text-[13px] leading-relaxed text-muted">
           Pas d’option « Sur l’écran d’accueil » ? Vérifie que tu es bien dans Safari (et pas dans une vue

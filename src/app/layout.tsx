@@ -32,7 +32,7 @@ const literataItalic = Literata({
 
 export const metadata: Metadata = {
   title: { default: "Daily Lingua", template: "%s · Daily Lingua" },
-  description: "Une mission quotidienne de russe et d'italien à partir de contenus authentiques.",
+  description: "Une quête quotidienne de russe et d'italien à partir de contenus authentiques.",
   applicationName: "Daily Lingua",
   // Home-screen web app on iOS: full screen, no Safari chrome.
   appleWebApp: { capable: true, title: "Lingua", statusBarStyle: "default" },

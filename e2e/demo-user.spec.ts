@@ -14,8 +14,7 @@ test.beforeAll(() => {
 
 // Labels of src/components/layout/nav-items.ts.
 const TABS = [
-  { label: "Aujourd'hui", path: "/" },
-  { label: "Chemin", path: "/chemin" },
+  { label: "Chemin", path: "/" },
   { label: "Explorer", path: "/lire" },
   { label: "Moi", path: "/moi" },
 ];

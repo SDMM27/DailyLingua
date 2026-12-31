@@ -227,17 +227,22 @@ export function ProductionTask({
         {heading}
         {task.targetLength && <span className="font-normal normal-case">· {task.targetLength}</span>}
       </p>
-      <p lang={language} className="mt-2 font-serif text-[17px] leading-relaxed">
+      <p lang={language} className="mt-2 font-serif text-xl leading-snug font-semibold">
         <TappableText language={language} text={task.prompt} />
       </p>
-      <ul className="mt-3 space-y-1.5">
-        {task.hints.map((hint) => (
-          <li key={hint} className="flex gap-2 text-[13px] leading-relaxed text-ink-soft">
-            <span className="mt-2 size-1 shrink-0 rounded-full bg-muted" aria-hidden="true" />
-            {hint}
-          </li>
-        ))}
-      </ul>
+      {task.hints.length > 0 && (
+        <details className="mt-1">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink-soft underline underline-offset-4">Un coup de pouce</summary>
+          <ul className="space-y-1.5">
+            {task.hints.map((hint) => (
+              <li key={hint} className="flex gap-2 text-sm leading-relaxed text-ink-soft">
+                <span className="mt-2 size-1 shrink-0 rounded-full bg-muted" aria-hidden="true" />
+                {hint}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {task.mode !== "speaking" ? (
         <div className="mt-4">
@@ -309,7 +314,7 @@ export function ProductionTask({
                 type="button"
                 onClick={() => void handleRequestFeedback()}
                 disabled={!canRequest}
-                className="w-full rounded-full bg-ink px-5 py-3 text-[15px] font-semibold text-paper transition-opacity disabled:opacity-40"
+                className="min-h-12 w-full rounded-2xl border-2 border-ink px-5 py-3 text-[15px] font-semibold transition-opacity disabled:opacity-40"
               >
                 {outdated
                   ? `Corriger à nouveau (${attemptsLeft} restante${attemptsLeft > 1 ? "s" : ""})`

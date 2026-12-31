@@ -4,8 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildMockMission } from "@/lib/data/mock/mission";
 import { EMPTY_MISSION_PROGRESS } from "@/lib/schemas/mission";
-import { MissionView } from "./mission-view";
+import { QuestView } from "./quest-view";
 import { NoAccessButton } from "./no-access-button";
+
+vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 const { reportNoAccess } = vi.hoisted(() => ({ reportNoAccess: vi.fn() }));
 vi.mock("@/app/actions/mission", () => ({
@@ -81,12 +83,13 @@ describe("NoAccessButton", () => {
   });
 });
 
-describe("MissionView and NoAccessButton", () => {
-  it("offers the button on each content, except in the demo", () => {
-    const mission = buildMockMission("2026-10-13");
-    const { rerender } = render(<MissionView mission={mission} progress={EMPTY_MISSION_PROGRESS} persist />);
-    expect(screen.getAllByRole("button", OPEN)).toHaveLength(mission.sessions.length);
-    rerender(<MissionView mission={mission} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
+describe("QuestView and NoAccessButton", () => {
+  it("offers the button with the content, except in the demo", () => {
+    const session = buildMockMission("2026-10-13").sessions[0];
+    const progress = { ...EMPTY_MISSION_PROGRESS, completedActivityIds: ["ru-quiz"] };
+    const { rerender } = render(<QuestView session={session} progress={progress} persist level="B1" today="2026-10-13" />);
+    expect(screen.getByRole("button", OPEN)).toBeTruthy();
+    rerender(<QuestView session={session} progress={progress} persist={false} level="B1" today="2026-10-13" />);
     expect(screen.queryByRole("button", OPEN)).toBeNull();
   });
 });

@@ -131,7 +131,7 @@ export function AssessmentProfile({
       {results.writing && (
         <p className="rounded-2xl bg-surface-sunk px-4 py-3 text-sm leading-relaxed text-ink-soft">
           Ton niveau d’écriture a été mis à jour : <strong className="font-semibold text-ink">{results.writing.level}</strong>.
-          Les consignes d’écriture de tes missions s’y adaptent.
+          Les consignes d’écriture de tes quêtes s’y adaptent.
         </p>
       )}
 

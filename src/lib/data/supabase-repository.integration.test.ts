@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { addDays, toDateKey } from "@/lib/domain/dates";
+import { weekStart } from "@/lib/domain/week-plan";
 import { LANGUAGE_CODES } from "@/lib/domain/languages";
 import type { Database } from "@/lib/supabase/database.types";
 import { buildMockHistory, buildMockStudyDates } from "./mock/history";
@@ -122,6 +123,13 @@ describe.skipIf(!stackIsUp)("Supabase repository (local database, demo user)", (
   it("reads the study dates, equivalent to the demo ones", async () => {
     const dates = await repo.getStudyDates();
     expect([...dates].sort()).toEqual([...buildMockStudyDates(today)].sort());
+  });
+
+  it("keeps the days of the week apart per language, among the study dates", async () => {
+    const [week, all] = await Promise.all([repo.getWeekDates(), repo.getStudyDates()]);
+    const monday = weekStart(today);
+    const days = new Set(Object.values(week).flat());
+    expect([...days].sort()).toEqual(all.filter((date) => date >= monday).sort());
   });
 
   it("reads the vocabulary, equivalent to the demo one", async () => {

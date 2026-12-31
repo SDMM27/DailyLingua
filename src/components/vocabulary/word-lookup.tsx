@@ -199,7 +199,11 @@ function WordPanel({
         role="dialog"
         aria-label={`Le mot ${word.word}`}
         tabIndex={-1}
-        onKeyDown={(event) => event.key === "Escape" && onClose()}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault(); // closes the panel only, not the quest behind it
+          onClose();
+        }}
         className="pointer-events-auto mx-auto max-h-[70dvh] max-w-md overflow-y-auto rounded-3xl border border-line bg-paper p-5 shadow-lg focus:outline-none"
       >
         <div className="flex items-start gap-3">

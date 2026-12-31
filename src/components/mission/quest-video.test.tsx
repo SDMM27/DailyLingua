@@ -3,9 +3,9 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildMockMission } from "@/lib/data/mock/mission";
-import { EMPTY_MISSION_PROGRESS, type Mission, type MissionProgress } from "@/lib/schemas/mission";
+import { EMPTY_MISSION_PROGRESS, type LanguageSession, type MissionProgress } from "@/lib/schemas/mission";
 import { createFakeStorage } from "@/test/fake-storage";
-import { MissionView } from "./mission-view";
+import { QuestView } from "./quest-view";
 
 const actions = vi.hoisted(() => ({
   setActivityDone: vi.fn(),
@@ -18,8 +18,9 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/app/actions/mission", () => actions);
 const words = vi.hoisted(() => ({ reviewWord: vi.fn(), addWord: vi.fn(), translateWords: vi.fn() }));
 vi.mock("@/app/actions/vocabulary", () => words);
-vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => router }));
 
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 const player = { time: 252, seekTo: vi.fn(), playVideo: vi.fn(), pauseVideo: vi.fn(), setPlaybackRate: vi.fn() };
 
 /** Every read of the clock is a second later: the taps of a test are not double taps. */
@@ -55,19 +56,14 @@ afterEach(() => {
   delete (window as { YT?: unknown }).YT;
 });
 
-const mock = buildMockMission("2026-10-13");
-const session = mock.sessions.find((s) => s.content.type === "video")!;
+const video = buildMockMission("2026-10-13").sessions.find((s) => s.content.type === "video")!;
 const question = { id: "q1", prompt: "Di che cosa parla?", options: ["Della pizza", "Del caffè"], answerIndex: 0, explanation: "Le titre le dit." };
 const quizStep = { id: "it-quiz", kind: "comprehension" as const, title: "Questions", estimatedMinutes: 1 };
-const mission: Mission = {
-  ...mock,
-  exerciseSource: "ai",
-  sessions: [{ ...session, questions: [question], activities: [session.activities[0], quizStep, ...session.activities.slice(1)] }],
-};
+const session: LanguageSession = { ...video, questions: [question], activities: [video.activities[0], quizStep, ...video.activities.slice(1)] };
 
-function open(progress: Partial<MissionProgress> = {}) {
-  render(
-    <MissionView mission={mission} progress={{ ...EMPTY_MISSION_PROGRESS, ...progress }} persist today="2026-10-13" levels={{ it: "A2" }} />,
+function open(progress: Partial<MissionProgress> = {}, props: Partial<Parameters<typeof QuestView>[0]> = {}) {
+  return render(
+    <QuestView session={session} progress={{ ...EMPTY_MISSION_PROGRESS, ...progress }} persist level="A2" today="2026-10-13" exerciseSource="ai" {...props} />,
   );
 }
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -78,9 +74,10 @@ describe("video session", () => {
     const user = userEvent.setup();
     open();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Avant de regarder");
-    expect(screen.getByText(/portent sur le titre et la présentation, pas sur la vidéo/)).toBeTruthy();
+    await user.click(button("Continuer"));
+    expect(screen.getByText(/sur le titre et la présentation, pas sur la vidéo/)).toBeTruthy();
     await user.click(button("Della pizza"));
-    await user.click(button("Regarder la vidéo"));
+    await user.click(button("Continuer"));
 
     // The goal follows the learner's level, not the video's.
     expect(screen.getByText(/attrape une phrase utile/)).toBeTruthy();
@@ -88,17 +85,8 @@ describe("video session", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("À retenir");
     await user.click(button("Continuer"));
     await user.click(button("J’ai terminé"));
-    expect(screen.getByText("Séance terminée !")).toBeTruthy();
+    expect(screen.getByText("Belle écoute !")).toBeTruthy();
     expect(ticked()).toEqual(["it-quiz", "it-watch", "it-vocab", "it-speak"].map((activityId) => ({ activityId, done: true })));
-    await user.click(button("Terminer"));
-    expect(screen.getByText("Mission accomplie")).toBeTruthy();
-  });
-
-  it("does not tick the questions when they are skipped", async () => {
-    const user = userEvent.setup();
-    open();
-    await user.click(button("Passer et regarder"));
-    expect(actions.setActivityDone).not.toHaveBeenCalled();
   });
 
   it("asks nothing of YouTube before play, then replays and slows down", async () => {
@@ -149,16 +137,6 @@ describe("video session", () => {
     expect(screen.getByLabelText("Qu’as-tu entendu ?")).toHaveProperty("value", "ciao");
   });
 
-  it("shows the text again after closing and opening the session", async () => {
-    const user = userEvent.setup();
-    open({ completedActivityIds: ["it-quiz", "it-watch", "it-vocab"] });
-    await user.type(screen.getByLabelText("Ton texte"), "Ogni mattina bevo un caffè");
-    await user.click(button("Quitter la séance"));
-    await waitFor(() => expect(actions.saveProduction).toHaveBeenCalled());
-    await user.click(button("Ouvrir la séance vidéo"));
-    expect(screen.getByLabelText("Ton texte")).toHaveProperty("value", "Ogni mattina bevo un caffè");
-  });
-
   it("opens each step at its top", async () => {
     const user = userEvent.setup();
     open({ completedActivityIds: ["it-quiz", "it-watch"] });
@@ -178,41 +156,26 @@ describe("video session", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("À retenir");
   });
 
-  it("closes with Escape and gives the focus back to the card", async () => {
+  it("leaves with Escape, but not from a field", async () => {
     const user = userEvent.setup();
-    open({ completedActivityIds: ["it-quiz"] });
+    open({ completedActivityIds: ["it-quiz", "it-watch", "it-vocab"] });
+    await user.click(screen.getByLabelText("Ton texte"));
     await user.keyboard("{Escape}");
-    expect(document.activeElement).toBe(button("Ouvrir la séance vidéo"));
-  });
-
-  it("ticks a word quiz with no word due, and does not open the session for it", async () => {
-    const recall = { id: "it-recall", kind: "recall" as const, title: "Quiz de vocabulaire", estimatedMinutes: 1 };
-    const [only] = mission.sessions;
-    const withRecall = { ...mission, sessions: [{ ...only, activities: [...only.activities, recall] }] };
-    render(
-      <MissionView mission={withRecall} progress={{ ...EMPTY_MISSION_PROGRESS, completedActivityIds: only.activities.map((a) => a.id) }} persist today="2026-10-13" />,
-    );
-    expect(await screen.findByRole("button", { name: "Revoir la séance" })).toBeTruthy();
-    expect(ticked()).toEqual([{ activityId: "it-recall", done: true }]);
+    expect(router.push).not.toHaveBeenCalled();
+    (document.activeElement as HTMLElement).blur();
+    await user.keyboard("{Escape}");
+    expect(router.push).toHaveBeenCalledWith("/?langue=it");
   });
 
   it("does not tick the reaction again once the correction ticked it", async () => {
     actions.requestWritingFeedback.mockResolvedValue({ ok: true, data: { status: "unavailable", attemptsLeft: 1 } });
     const user = userEvent.setup();
-    render(
-      <MissionView mission={mission} progress={{ ...EMPTY_MISSION_PROGRESS, completedActivityIds: ["it-quiz", "it-watch", "it-vocab"] }} persist canReviewWriting today="2026-10-13" />,
-    );
+    open({ completedActivityIds: ["it-quiz", "it-watch", "it-vocab"] }, { canReviewWriting: true });
     await user.type(screen.getByLabelText("Ton texte"), "Ogni mattina bevo un caffè al bar con i miei amici");
     await user.click(button("Terminer et obtenir une correction"));
     await screen.findByText(/n’est pas disponible pour l’instant/);
     await user.click(button("J’ai terminé"));
-    await user.click(button("Terminer"));
     expect(actions.requestWritingFeedback).toHaveBeenCalledTimes(1);
     expect(ticked()).toEqual([]);
-  });
-
-  it("does not open by itself once finished", () => {
-    open({ completedActivityIds: mission.sessions[0].activities.map((a) => a.id) });
-    expect(button("Revoir la séance")).toBeTruthy();
   });
 });

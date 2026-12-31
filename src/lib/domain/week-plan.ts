@@ -1,6 +1,6 @@
 import { CEFR_LEVELS, type CefrLevel, type ContentType, type DateKey } from "@/lib/schemas/common";
 import { addDays, isoWeekday } from "./dates";
-import { WATCH_GOALS } from "./video-session";
+import { WATCH_GOALS } from "./quest";
 
 /** The main act of each day of a full week, in order: one subject, seven ways to come back to it. */
 export const WEEK_ACTS = ["watch", "listen", "lesson", "rewatch", "speak", "free", "recall"] as const;
@@ -43,6 +43,37 @@ export function weekStep(days: readonly number[], studyDates: readonly DateKey[]
   }
   const position = Math.min(done, acts.length - 1);
   return { acts, position, act: acts[position], complete: done >= acts.length };
+}
+
+/** One place of the week's street. */
+export interface RoadStop {
+  act: WeekAct;
+  date: DateKey;
+  state: "done" | "now" | "later";
+}
+
+export interface WeekRoad {
+  past: RoadStop[];
+  /** Where the learner stands: today's act, or the next one once today is done or on a rest day; null when the week is over. */
+  here: RoadStop | null;
+  ahead: RoadStop[];
+}
+
+/**
+ * The week of one language as a street. Same rule as `weekStep`, and only the acts that still fit before Sunday are
+ * ahead: every Monday starts a new week. `studied`: the days worked on this language.
+ */
+export function weekRoad(days: readonly number[], studied: readonly DateKey[], today: DateKey, doneToday: boolean): WeekRoad {
+  const acts = weekActs(new Set(days).size);
+  const start = weekStart(today);
+  const planned = Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((date) => days.includes(isoWeekday(date)));
+  const isDone = (date: DateKey) => (date < today ? studied.includes(date) : date === today && doneToday);
+  const done = planned.filter(isDone);
+  const coming = planned.filter((date) => date >= today && !isDone(date));
+  const [here = null, ...ahead] = coming
+    .slice(0, acts.length - done.length)
+    .map((date, i): RoadStop => ({ act: acts[done.length + i], date, state: date === today ? "now" : "later" }));
+  return { past: done.map((date, i) => ({ act: acts[i], date, state: "done" })), here, ahead };
 }
 
 /** Types of content that lead an act. When the learner has none of them, a video leads. */

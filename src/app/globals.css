@@ -168,6 +168,8 @@
   --wood2: #4c2718;
   --metal: #d9d3c7;
   --metal2: #a39b8d;
+  --ground: #cdb296;
+  --road: #b79b7f;
   --leaf: #57704a;
   --glass: #86a9a6;
   --light: #ffd98a;
@@ -188,6 +190,8 @@
     --wood2: #2f180e;
     --metal: #8d867b;
     --metal2: #5f5a51;
+    --ground: #3b2f2b;
+    --road: #6a5547;
     --leaf: #3f5537;
     --glass: #3f5f61;
     --light: #ffcb6b;
@@ -214,9 +218,34 @@
   animation: voyage-bloom 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
+.voyage-walk {
+  animation: voyage-walk 1.5s ease-in-out;
+}
+
+.voyage-walk .leg {
+  animation: voyage-leg 0.36s ease-in-out 4;
+  transform-origin: 0 -38px;
+}
+
+.voyage-walk .leg:last-of-type {
+  animation-delay: -0.18s;
+}
+
 .voyage-petal {
   opacity: 0;
   animation: voyage-fall 3.6s ease-in forwards;
+}
+
+@keyframes voyage-walk {
+  from {
+    transform: translateX(-150px);
+  }
+}
+
+@keyframes voyage-leg {
+  50% {
+    transform: rotate(14deg);
+  }
 }
 
 @keyframes voyage-rise {
@@ -261,7 +290,9 @@
   .voyage-step,
   .voyage-pop,
   .voyage-sunburst,
-  .voyage-petal {
+  .voyage-petal,
+  .voyage-walk,
+  .voyage-walk .leg {
     animation: none;
   }
 }

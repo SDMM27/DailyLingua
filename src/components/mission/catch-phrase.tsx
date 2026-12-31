@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type RefObject } from "react";
 import { addWord, translateWords } from "@/app/actions/vocabulary";
 import { callAction } from "@/components/app-update/call-action";
-import { clockTime } from "@/lib/domain/video-session";
+import { clockTime } from "@/lib/domain/quest";
 import type { Language } from "@/lib/schemas/common";
 import { VOCABULARY_TRANSLATION_LIMITS } from "@/lib/schemas/vocabulary";
 import type { WatchPlayerHandle } from "./watch-player";

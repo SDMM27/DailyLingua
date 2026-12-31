@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildMockMission } from "@/lib/data/mock/mission";
-import { EMPTY_MISSION_PROGRESS, type Mission } from "@/lib/schemas/mission";
+import { EMPTY_MISSION_PROGRESS, type MissionProgress } from "@/lib/schemas/mission";
 import type { WritingFeedback } from "@/lib/schemas/writing-feedback";
 import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 import { AppUpdateBanner } from "@/components/app-update/app-update-banner";
 import { createFakeStorage } from "@/test/fake-storage";
-import { MissionView } from "./mission-view";
+import { QuestView } from "./quest-view";
 
 const actions = vi.hoisted(() => ({
   setActivityDone: vi.fn(),
@@ -21,12 +21,20 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/app/actions/mission", () => actions);
 const vocabularyActions = vi.hoisted(() => ({ reviewWord: vi.fn() }));
 vi.mock("@/app/actions/vocabulary", () => vocabularyActions);
+vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
-beforeEach(() => vi.stubGlobal("localStorage", createFakeStorage()));
+/** Every read of the clock is a second later: the taps of a test are not double taps. */
+let clock = 0;
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", createFakeStorage());
+  vi.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
+});
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -43,30 +51,69 @@ const FEEDBACK: WritingFeedback = {
 };
 const LONG_TEXT = "Шум в городе мешает мне спать по ночам";
 
-/** The demo mission with its video as a podcast: every exercise on the page, no video session. */
-function pageMission(): Mission {
-  const mission = buildMockMission("2026-10-13");
-  return { ...mission, sessions: mission.sessions.map((s) => (s.content.type === "video" ? { ...s, content: { ...s.content, type: "podcast" as const } } : s)) };
+const session = buildMockMission("2026-10-13").sessions.find((s) => s.language === "ru")!;
+/** Everything before the writing task is done: the quest opens on it. */
+const AT_WRITING = ["ru-read", "ru-quiz", "ru-vocab"];
+
+function open(progress: Partial<MissionProgress> = {}, props: Partial<Parameters<typeof QuestView>[0]> = {}) {
+  return render(
+    <QuestView session={session} progress={{ ...EMPTY_MISSION_PROGRESS, ...progress }} persist level="B2" today="2026-10-13" {...props} />,
+  );
 }
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const title = () => screen.getByRole("heading", { level: 1 }).textContent;
+const text = () => screen.getByLabelText("Ton texte") as HTMLTextAreaElement;
 
-// The phone strip and the desktop side column both show the progress: they must agree.
-const progress = () => {
-  const [strip, rail] = screen.getAllByRole("progressbar", { name: "Progression de la mission" });
-  expect(rail.getAttribute("aria-valuenow")).toBe(strip.getAttribute("aria-valuenow"));
-  return strip;
-};
+describe("QuestView", () => {
+  it("goes through the whole quest one screen at a time, in the demo too", async () => {
+    const user = userEvent.setup();
+    open({}, { persist: false, nextQuest: { label: "Ta quête en italien", href: "/mission?langue=it" } });
+    expect(title()).toBe("Avant de lire");
+    await user.click(button("Continuer"));
 
-describe("MissionView", () => {
-  it("runs the quiz block and ticks its step once every word has an answer", async () => {
+    // One question per screen; nothing goes on without an answer.
+    expect(title()).toBe(session.questions[0].prompt);
+    expect(button("Continuer")).toHaveProperty("disabled", true);
+    await user.click(button(session.questions[0].options[1]));
+    expect(screen.getByText("Pas tout à fait.")).toBeTruthy();
+    // Only the chosen and the right answers stay.
+    expect(screen.queryByText(session.questions[0].options[2])).toBeNull();
+    await user.click(button("Continuer"));
+    await user.click(button(session.questions[1].options[1]));
+    expect(screen.getByText("Oui, c’est ça.")).toBeTruthy();
+    await user.click(button("Continuer"));
+    await user.click(button(session.questions[2].options[1]));
+    await user.click(button("Continuer"));
+
+    expect(title()).toBe("Lis");
+    expect(screen.getByRole("link", { name: /Ouvrir sur/ }).getAttribute("href")).toBe(session.content.url);
+    await user.click(button("J’ai lu"));
+    expect(title()).toBe("À retenir");
+    await user.click(button("Continuer"));
+    expect(title()).toBe("Réagis");
+    await user.click(button("J’ai terminé"));
+
+    expect(screen.getByText("Quête faite !")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Voir mon chemin" }).getAttribute("href")).toBe("/?langue=ru&avance=1");
+    expect(screen.getByRole("link", { name: "Ta quête en italien" }).getAttribute("href")).toBe("/mission?langue=it");
+    expect(actions.setActivityDone).not.toHaveBeenCalled();
+  });
+
+  it("does not count a step left for later: Leo stays where he is", async () => {
+    const user = userEvent.setup();
+    open({ completedActivityIds: AT_WRITING }, { persist: false });
+    await user.click(button("Plus tard"));
+    expect(screen.getByText("À tout à l’heure !")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Voir mon chemin" }).getAttribute("href")).toBe("/?langue=ru");
+  });
+
+  it("runs the word quiz and ticks its step once every word has an answer", async () => {
     actions.setActivityDone.mockResolvedValue({ ok: true });
     vocabularyActions.reviewWord.mockResolvedValue({ ok: true, data: {} });
-    const mission = buildMockMission("2026-10-13");
-    const [first, ...rest] = mission.sessions;
     const recall = { id: "act-recall", kind: "recall" as const, title: "Quiz de vocabulaire", estimatedMinutes: 1 };
-    const withQuiz = { ...mission, sessions: [{ ...first, activities: [recall, ...first.activities] }, ...rest] };
     const word = {
       id: "w1",
-      language: first.language,
+      language: "ru" as const,
       term: "parola",
       translation: "mot",
       status: "learning" as const,
@@ -74,148 +121,88 @@ describe("MissionView", () => {
       addedOn: "2026-10-01",
     };
     const user = userEvent.setup();
-    render(
-      <MissionView
-        mission={withQuiz}
-        progress={EMPTY_MISSION_PROGRESS}
-        persist
-        dueWords={{ [first.language]: [word] }}
-        today="2026-10-13"
-      />,
-    );
+    open({ completedActivityIds: AT_WRITING }, { session: { ...session, activities: [recall, ...session.activities] }, dueWords: [word] });
+    expect(title()).toBe("Tes mots");
+    expect(button("Plus tard")).toBeTruthy();
     await user.type(screen.getByRole("textbox", { name: "Ta réponse" }), "parola");
-    await user.click(screen.getByRole("button", { name: "Vérifier" }));
-    await user.click(screen.getByRole("button", { name: "Continuer" }));
+    await user.click(button("Vérifier"));
+    await user.click(button("Continuer"));
     expect(vocabularyActions.reviewWord).toHaveBeenCalledWith({ id: "w1", grade: "good", mode: "produce", expectedReviewCount: 3 });
     expect(actions.setActivityDone).toHaveBeenCalledWith({ activityId: "act-recall", done: true });
-    expect(screen.getByRole("checkbox", { name: /Quiz de vocabulaire/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Plus tard" })).toBeNull();
   });
 
-  it("updates progress as activities are checked", async () => {
-    const user = userEvent.setup();
-    render(<MissionView mission={pageMission()} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
-    expect(progress()).toHaveProperty("ariaValueNow", "0");
-
-    await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
-    // Reading is 8 of 30 minutes.
-    expect(progress().getAttribute("aria-valuenow")).toBe("27");
-    expect(screen.getAllByText("8 / 30 min")).toHaveLength(2);
-
-    for (const box of screen.getAllByRole("checkbox", { checked: false })) await user.click(box);
-    expect(progress().getAttribute("aria-valuenow")).toBe("100");
-    expect(screen.getByText("Mission accomplie")).toBeTruthy();
-  });
-
-  it("lists every step in the side column and marks the next one", async () => {
-    const user = userEvent.setup();
-    render(<MissionView mission={buildMockMission("2026-10-13")} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
-    const rail = within(screen.getByRole("complementary", { name: "Avancement de la mission" }));
-    const steps = rail.getAllByRole("listitem");
-    expect(steps[0].getAttribute("aria-current")).toBe("step");
-
-    await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
-    expect(steps[0].textContent).toContain("(fait)");
-    expect(steps[0].getAttribute("aria-current")).toBeNull();
-    expect(steps[1].getAttribute("aria-current")).toBe("step");
-  });
-
-  it("gives feedback and a score on the quiz", async () => {
-    const user = userEvent.setup();
-    render(<MissionView mission={buildMockMission("2026-10-13")} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
-    const groups = screen.getAllByRole("group");
-    const quiz = groups.filter((g) => g.tagName === "FIELDSET");
-    expect(quiz).toHaveLength(3);
-
-    await user.click(within(quiz[0]).getAllByRole("button")[1]); // wrong
-    expect(within(quiz[0]).getByText(/Pas tout à fait/)).toBeTruthy();
-    // Options lock once answered.
-    expect(within(quiz[0]).getAllByRole("button").every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
-
-    await user.click(within(quiz[1]).getAllByRole("button")[1]); // right
-    expect(within(quiz[1]).getByText(/Exact/)).toBeTruthy();
-    await user.click(within(quiz[2]).getAllByRole("button")[1]); // right
-    expect(screen.getByText("Score : 2 / 3")).toBeTruthy();
-  });
-
-  it("shows the no-transcript fallback and no quiz for the podcast", () => {
-    render(<MissionView mission={pageMission()} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
-    const italian = screen.getByRole("region", { name: "Italien" });
-    expect(within(italian).getByText(/Pas de transcription accessible/)).toBeTruthy();
-    expect(within(italian).queryByText("Compréhension")).toBeNull();
+  it("ticks a word quiz with no word due", async () => {
+    actions.setActivityDone.mockResolvedValue({ ok: true });
+    const recall = { id: "act-recall", kind: "recall" as const, title: "Quiz de vocabulaire", estimatedMinutes: 1 };
+    open({ completedActivityIds: AT_WRITING }, { session: { ...session, activities: [recall, ...session.activities] } });
+    expect(title()).toBe("Réagis");
+    await waitFor(() => expect(actions.setActivityDone).toHaveBeenCalledWith({ activityId: "act-recall", done: true }));
   });
 
   it("counts words in the writing task, including Cyrillic", async () => {
     const user = userEvent.setup();
-    render(<MissionView mission={buildMockMission("2026-10-13")} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
-    await user.type(screen.getAllByLabelText("Ton texte")[0], "Шум в моём городе мешает спать");
+    open({ completedActivityIds: AT_WRITING }, { persist: false });
+    await user.type(text(), "Шум в моём городе мешает спать");
     expect(screen.getByText("6 mots")).toBeTruthy();
   });
 
-  it("saves an expression once, and shows it as already in the words", async () => {
-    const user = userEvent.setup();
-    render(<MissionView mission={buildMockMission("2026-10-13")} progress={EMPTY_MISSION_PROGRESS} persist={false} />);
-    await user.click(screen.getByRole("button", { name: "Ajouter « в ра́зы » aux mots" }));
-    const saved = screen.getByRole("button", { name: "« в ра́зы » est dans tes mots" });
-    expect((saved as HTMLButtonElement).disabled).toBe(true);
+  it("starts from the saved progress", () => {
+    open({ completedActivityIds: AT_WRITING, drafts: { "ru-session": "Bonjour" } }, { persist: false });
+    expect(text().value).toBe("Bonjour");
+    cleanup();
+    open({ answers: { "ru-session": { "ru-q1": 0 } } }, { persist: false });
+    expect(title()).toBe(session.questions[1].prompt);
   });
 
-  it("starts from the saved progress", () => {
-    const mission = buildMockMission("2026-10-13");
-    const progress = {
-      completedActivityIds: ["ru-read"],
-      answers: { "ru-session": { "ru-q1": 0 } },
-      savedExpressionIds: ["ru-e1"],
-      drafts: { "ru-session": "Bonjour" },
-      writingReviews: {},
-    };
-    render(<MissionView mission={mission} progress={progress} persist={false} />);
-    expect(screen.getAllByText("8 / 30 min")).toHaveLength(2);
-    expect(screen.getByRole("checkbox", { name: /Lire l'article/ }).getAttribute("aria-checked")).toBe("true");
-    expect((screen.getAllByLabelText("Ton texte")[0] as HTMLTextAreaElement).value).toBe("Bonjour");
+  it("says when the exercises were written without the AI, or by it", () => {
+    open({}, { exerciseSource: "template" });
+    expect(screen.getByText(/Exercices simplifiés/)).toBeTruthy();
+    cleanup();
+    open({ answers: { "ru-session": { "ru-q1": 0 } } }, { exerciseSource: "ai" });
+    expect(screen.getByText(/Écrite par une IA/)).toBeTruthy();
   });
 
   describe("with persistence", () => {
-    const mission = buildMockMission("2026-10-13");
-    const mount = () => render(<MissionView mission={mission} progress={EMPTY_MISSION_PROGRESS} persist />);
+    const mount = () => open({ completedActivityIds: AT_WRITING });
 
-    it("saves ticks, answers and expressions", async () => {
+    it("saves steps, answers and expressions", async () => {
       actions.setActivityDone.mockResolvedValue({ ok: true, data: undefined });
       actions.answerQuestion.mockResolvedValue({ ok: true, data: undefined });
       actions.saveExpression.mockResolvedValue({ ok: true, data: undefined });
       const user = userEvent.setup();
-      mount();
-      await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
-      expect(actions.setActivityDone).toHaveBeenCalledWith({ activityId: "ru-read", done: true });
-
-      const quiz = screen.getAllByRole("group").filter((g) => g.tagName === "FIELDSET");
-      await user.click(within(quiz[0]).getByRole("button", { name: "Потому что в городе в среднем теплее" }));
+      open({ answers: { "ru-session": { "ru-q1": 0, "ru-q2": 1 } } });
+      await user.click(button(session.questions[2].options[1]));
+      expect(actions.answerQuestion).toHaveBeenCalledWith({ sessionId: "ru-session", questionId: "ru-q3", selectedIndex: 1 });
       // Answered, the options are texts whose words can be touched.
-      expect(within(quiz[0]).getByRole("button", { name: "теплее" })).toBeTruthy();
-      expect(actions.answerQuestion).toHaveBeenCalledWith({
-        sessionId: "ru-session",
-        questionId: "ru-q1",
-        selectedIndex: 1,
-      });
-
-      await user.click(screen.getByRole("button", { name: "Ajouter « в ра́зы » aux mots" }));
+      expect(button("значительной")).toBeTruthy();
+      await user.click(button("Continuer"));
+      expect(actions.setActivityDone).toHaveBeenLastCalledWith({ activityId: "ru-quiz", done: true });
+      await user.click(button("J’ai lu"));
+      expect(actions.setActivityDone).toHaveBeenLastCalledWith({ activityId: "ru-read", done: true });
+      await user.click(button("Ajouter « в ра́зы » aux mots"));
       expect(actions.saveExpression).toHaveBeenCalledWith({ sessionId: "ru-session", expressionId: "ru-e2" });
+      expect(button("« в ра́зы » est dans tes mots")).toHaveProperty("disabled", true);
     });
 
-    it("rolls back a tick the server refused and says so", async () => {
-      actions.setActivityDone.mockResolvedValue({ ok: false, error: "Hors ligne" });
+    it("takes back a step the server refused, says so, and asks for it again", async () => {
+      actions.setActivityDone.mockResolvedValueOnce({ ok: false, error: "Hors ligne" });
       const user = userEvent.setup();
-      mount();
-      await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
+      open({ completedActivityIds: ["ru-quiz"] });
+      await user.click(button("J’ai lu"));
       expect((await screen.findByRole("alert")).textContent).toMatch(/Hors ligne/);
-      expect(screen.getByRole("checkbox", { name: /Lire l'article/ }).getAttribute("aria-checked")).toBe("false");
-      expect(screen.getAllByText("0 / 30 min")).toHaveLength(2);
+      actions.setActivityDone.mockResolvedValue({ ok: true, data: undefined });
+      await user.click(button("Continuer"));
+      await user.click(button("J’ai terminé"));
+      // The reading is still to do: the quest is not over.
+      expect(screen.getByText("À tout à l’heure !")).toBeTruthy();
     });
-  
+
     it("saves the written text shortly after the user stops typing", async () => {
       actions.saveProduction.mockResolvedValue({ ok: true, data: undefined });
       const user = userEvent.setup();
       mount();
-      await user.type(screen.getAllByLabelText("Ton texte")[0], "Шум мешает");
+      await user.type(text(), "Шум мешает");
       expect(await screen.findByText("Enregistré")).toBeTruthy();
       // One request for the whole burst of typing, with the full text.
       expect(actions.saveProduction).toHaveBeenCalledTimes(1);
@@ -226,7 +213,7 @@ describe("MissionView", () => {
       actions.saveProduction.mockResolvedValue({ ok: false, error: "Hors ligne" });
       const user = userEvent.setup();
       mount();
-      await user.type(screen.getAllByLabelText("Ton texte")[0], "abc");
+      await user.type(text(), "abc");
       expect(await screen.findByText("Non enregistré")).toBeTruthy();
       expect((await screen.findByRole("alert")).textContent).toMatch(/Hors ligne/);
     });
@@ -236,14 +223,14 @@ describe("MissionView", () => {
       const user = userEvent.setup();
       mount();
       render(<AppUpdateBanner />);
-      await user.type(screen.getAllByLabelText("Ton texte")[0], "Шум мешает");
+      await user.type(text(), "Шум мешает");
       expect(await screen.findByText("Non enregistré")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Recharger" })).toBeTruthy();
 
       cleanup();
       actions.saveProduction.mockResolvedValue({ ok: true, data: undefined });
       mount();
-      expect((screen.getAllByLabelText("Ton texte")[0] as HTMLTextAreaElement).value).toBe("Шум мешает");
+      expect(text().value).toBe("Шум мешает");
       expect(await screen.findByText("Enregistré")).toBeTruthy();
       expect(actions.saveProduction).toHaveBeenLastCalledWith({ sessionId: "ru-session", body: "Шум мешает" });
       expect(localStorage.length).toBe(0);
@@ -254,7 +241,7 @@ describe("MissionView", () => {
       actions.saveProduction.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
       actions.saveProduction.mockResolvedValue({ ok: true, data: undefined });
       mount();
-      const textarea = screen.getAllByLabelText("Ton texte")[0];
+      const textarea = text();
       fireEvent.change(textarea, { target: { value: "Шум" } });
       expect(await screen.findByText("Enregistrement…", {}, { timeout: 2_000 })).toBeTruthy();
       fireEvent.change(textarea, { target: { value: "" } });
@@ -268,7 +255,7 @@ describe("MissionView", () => {
       const finish: ((result: { ok: true; data: undefined }) => void)[] = [];
       actions.saveProduction.mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
       mount();
-      const textarea = screen.getAllByLabelText("Ton texte")[0];
+      const textarea = text();
       for (const value of ["A", "AB"]) {
         fireEvent.change(textarea, { target: { value } });
         await act(async () => vi.advanceTimersByTimeAsync(1_000));
@@ -282,21 +269,11 @@ describe("MissionView", () => {
       expect(localStorage.length).toBe(0);
     });
 
-    it("unticks a step whose request failed", async () => {
-      vi.spyOn(console, "error").mockImplementationOnce(() => {});
-      actions.setActivityDone.mockRejectedValue(new TypeError("Load failed"));
-      const user = userEvent.setup();
-      mount();
-      await user.click(screen.getByRole("checkbox", { name: /Lire l'article/ }));
-      expect((await screen.findByRole("alert")).textContent).toMatch(/le serveur ne répond pas/);
-      expect(screen.getByRole("checkbox", { name: /Lire l'article/ }).getAttribute("aria-checked")).toBe("false");
-    });
-
     it("stops waiting for a save that never answers", async () => {
       vi.useFakeTimers();
       actions.saveProduction.mockReturnValue(new Promise(() => {}));
       mount();
-      fireEvent.change(screen.getAllByLabelText("Ton texte")[0], { target: { value: "Шум" } });
+      fireEvent.change(text(), { target: { value: "Шум" } });
       await act(async () => vi.advanceTimersByTimeAsync(1_000));
       expect(screen.getByText("Enregistrement…")).toBeTruthy();
       await act(async () => vi.advanceTimersByTimeAsync(15_000));
@@ -305,18 +282,12 @@ describe("MissionView", () => {
   });
 
   describe("writing feedback", () => {
-    const mission = buildMockMission("2026-10-13");
     const mount = (props: { canReviewWriting?: boolean; text?: string } = {}) =>
-      render(
-        <MissionView
-          mission={mission}
-          progress={{ ...EMPTY_MISSION_PROGRESS, drafts: { "ru-session": props.text ?? "" } }}
-          persist
-          canReviewWriting={props.canReviewWriting ?? true}
-        />,
+      open(
+        { completedActivityIds: AT_WRITING, drafts: { "ru-session": props.text ?? "" } },
+        { canReviewWriting: props.canReviewWriting ?? true },
       );
-    // The Russian written task comes first; the Italian one is spoken and has its own button.
-    const button = () => screen.getAllByRole("button", { name: /Terminer et obtenir une correction/ })[0] as HTMLButtonElement;
+    const button = () => screen.getByRole("button", { name: /Terminer et obtenir une correction/ }) as HTMLButtonElement;
 
     it("has no review button when reviews are unavailable", () => {
       mount({ canReviewWriting: false });
@@ -340,7 +311,8 @@ describe("MissionView", () => {
       await user.click(button());
       expect(actions.requestWritingFeedback).toHaveBeenCalledWith({ sessionId: "ru-session", body: LONG_TEXT });
       expect(await screen.findByLabelText("Grammaire : 4 sur 5")).toBeTruthy();
-      expect(screen.getByRole("checkbox", { name: /Écrire un court paragraphe/ }).getAttribute("aria-checked")).toBe("true");
+      // The server ticks the writing step with the request: nothing is left for later.
+      expect(screen.queryByRole("button", { name: "Plus tard" })).toBeNull();
       // Already reviewed: nothing more to ask until the text changes.
       expect(button().disabled).toBe(true);
       expect(screen.queryByText(/version précédente/)).toBeNull();
@@ -355,7 +327,7 @@ describe("MissionView", () => {
       mount({ text: LONG_TEXT });
       await user.click(button());
       await screen.findByLabelText("Grammaire : 4 sur 5");
-      await user.type(screen.getAllByLabelText("Ton texte")[0], " !");
+      await user.type(text(), " !");
       expect(screen.getByText("Cette correction porte sur une version précédente de ton texte.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Corriger à nouveau (2 restantes)" })).toBeTruthy();
     });
@@ -366,7 +338,8 @@ describe("MissionView", () => {
       mount({ text: LONG_TEXT });
       await user.click(button());
       expect(await screen.findByText(/La correction n’est pas disponible pour l’instant/)).toBeTruthy();
-      expect(screen.getByRole("checkbox", { name: /Écrire un court paragraphe/ }).getAttribute("aria-checked")).toBe("true");
+      // The server ticks the writing step with the request: nothing is left for later.
+      expect(screen.queryByRole("button", { name: "Plus tard" })).toBeNull();
       expect(button().disabled).toBe(false);
     });
 
@@ -389,27 +362,17 @@ describe("MissionView", () => {
   });
 });
 
-describe("MissionView requested domain", () => {
-  const view = (requestedTopics: Parameters<typeof MissionView>[0]["requestedTopics"]) =>
-    render(
-      <MissionView
-        mission={buildMockMission("2026-10-13")}
-        progress={EMPTY_MISSION_PROGRESS}
-        persist={false}
-        requestedTopics={requestedTopics}
-      />,
-    );
-
-  it("says so when a session could not follow the domain asked for", () => {
-    view({ ru: "sport" });
-    expect(screen.getAllByText("Pas de contenu sport à ton niveau aujourd’hui : voici un autre sujet.")).toHaveLength(1);
+describe("QuestView requested domain", () => {
+  it("says so when the quest could not follow the domain asked for", () => {
+    open({}, { requestedTopic: "sport" });
+    expect(screen.getByText("Pas de contenu sport à ton niveau aujourd’hui : voici un autre sujet.")).toBeTruthy();
   });
 
   it("says nothing when the content has the domain, or when none was asked", () => {
-    view({ ru: "sciences", it: "gastronomie" });
+    open({}, { requestedTopic: "sciences" });
     expect(screen.queryByText(/Pas de contenu/)).toBeNull();
     cleanup();
-    view({});
+    open();
     expect(screen.queryByText(/Pas de contenu/)).toBeNull();
   });
 });

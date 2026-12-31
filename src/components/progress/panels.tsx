@@ -117,7 +117,7 @@ export function PathPanel({
           <UnitBar done={unitsDone} total={unitsTotal} language={language} />
           {finished ? (
             <Link href="/mission" className="mt-4 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
-              Voir la mission du jour
+              Voir la quête du jour
             </Link>
           ) : (
             next && (
@@ -133,7 +133,7 @@ export function PathPanel({
       )}
       {unitsTotal === 0 && (
         <Link href="/mission" className="mt-6 inline-flex min-h-11 items-center font-medium underline underline-offset-4">
-          Voir la mission du jour
+          Voir la quête du jour
         </Link>
       )}
     </div>
@@ -169,7 +169,7 @@ export function RewardsPanel({ progress, language }: { progress: LanguageProgres
   return (
     <div>
       <PanelTitle title={`${progress.xp} XP`}>
-        {progress.xp > 0 ? `+ ${progress.xpWeek} cette semaine.` : "Chaque mission terminée t’en rapporte."}
+        {progress.xp > 0 ? `+ ${progress.xpWeek} cette semaine.` : "Chaque quête terminée t’en rapporte."}
       </PanelTitle>
       <Eyebrow className="mt-5">Défis de la semaine</Eyebrow>
       <ul className="mt-2">

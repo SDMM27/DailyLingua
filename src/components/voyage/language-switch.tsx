@@ -4,7 +4,7 @@ import { languageInfo } from "@/lib/domain/languages";
 import type { Language } from "@/lib/schemas/common";
 
 /** Chooses the language a page shows; hidden when there is only one. */
-export function LanguageSwitch({ page, languages, active }: { page: "/chemin" | "/moi"; languages: Language[]; active: Language }) {
+export function LanguageSwitch({ page, languages, active }: { page: "/" | "/moi"; languages: Language[]; active: Language }) {
   if (languages.length < 2) return null;
   return (
     <nav aria-label="Langue" className="flex flex-wrap gap-2">

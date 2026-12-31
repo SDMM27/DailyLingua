@@ -4,7 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useState, useTransition } from "react";
 import { saveMusicStyles } from "@/app/actions/music";
 import { PILL_BUTTON_CLASS } from "@/components/ui/listen-button";
-import { Eyebrow, LanguageTag } from "@/components/ui/primitives";
+import { LanguageTag } from "@/components/ui/primitives";
 import { MUSIC_CATALOG } from "@/lib/content/music-catalog";
 import { MUSIC_STYLE_LABELS } from "@/lib/domain/labels";
 import { musicOfTheDay } from "@/lib/domain/music";
@@ -13,12 +13,11 @@ import { MUSIC_STYLES, type MusicStyle } from "@/lib/schemas/music";
 import { MusicCard } from "./music-card";
 
 /**
- * « Pour aller plus loin »: more to do once the mission is over, counted in no activity. Folded
- * while the mission runs, open and highlighted once it is finished. Per language: more contents at
- * the learner's level (rendered by the page), the words still due, and the day's playlist.
+ * « Pour aller plus loin »: more to do once the quest is over, counted in no activity. Folded: the way back to the
+ * path comes first. More contents at the learner's level (rendered by the page), the words still due, and the
+ * day's playlist.
  */
 export function FurtherBlock({
-  finished,
   languages,
   contents,
   reviewsLeft,
@@ -26,7 +25,6 @@ export function FurtherBlock({
   today,
   persist,
 }: {
-  finished: boolean;
   languages: Language[];
   contents: Partial<Record<Language, ReactNode>>;
   reviewsLeft: Partial<Record<Language, number>>;
@@ -65,12 +63,8 @@ export function FurtherBlock({
   }
 
   return (
-    <details
-      open={finished}
-      className={`group rounded-3xl border p-5 sm:p-6 ${finished ? "border-ink/20 bg-surface" : "border-line"}`}
-    >
+    <details className="group rounded-3xl border border-line p-5 sm:p-6">
       <summary className="cursor-pointer list-none">
-        {finished && <Eyebrow className="mb-1">Mission terminée</Eyebrow>}
         <span className="font-serif text-xl font-semibold tracking-tight">Pour aller plus loin</span>
         <span className="mt-1 block text-sm text-ink-soft">
           D’autres contenus de ton niveau, tes révisions et la musique du jour.

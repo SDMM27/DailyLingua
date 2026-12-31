@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Daily Lingua",
     short_name: "Lingua",
-    description: "Une mission quotidienne de russe et d'italien à partir de contenus authentiques.",
+    description: "Une quête quotidienne de russe et d'italien à partir de contenus authentiques.",
     lang: "fr",
     start_url: "/",
     scope: "/",

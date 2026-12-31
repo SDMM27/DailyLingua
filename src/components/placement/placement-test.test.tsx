@@ -107,7 +107,7 @@ describe("PlacementTest", () => {
     expect(push).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalled();
     expect(await screen.findByText("Et maintenant ?")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Voir ma mission du jour" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Voir ma quête du jour" }).getAttribute("href")).toBe("/");
     expect(screen.getByRole("link", { name: "Voir mes niveaux" }).getAttribute("href")).toBe("/niveau");
   });
 

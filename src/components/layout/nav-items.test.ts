@@ -5,9 +5,8 @@ const activeTabs = (pathname: string) => NAV_ITEMS.filter((item) => isActive(pat
 
 describe("navigation", () => {
   it.each([
-    ["/", "Aujourd'hui"],
-    ["/mission", "Aujourd'hui"],
-    ["/chemin", "Chemin"],
+    ["/", "Chemin"],
+    ["/mission", "Chemin"],
     ["/alphabet", "Chemin"],
     ["/niveau/it", "Chemin"],
     ["/lire/sources", "Explorer"],
@@ -24,8 +23,8 @@ describe("navigation", () => {
     expect(activeTabs("/missions")).toEqual([]);
   });
 
-  it("hides the tabs before the app and in a lesson, not on the path", () => {
-    for (const path of ["/connexion", "/bienvenue", "/decouvrir", "/parcours/it/it-a1-02-cafe"]) expect(hidesNavigation(path)).toBe(true);
-    for (const path of ["/", "/chemin", "/moi"]) expect(hidesNavigation(path)).toBe(false);
+  it("hides the tabs before the app and in a lesson or a quest, not on the path", () => {
+    for (const path of ["/connexion", "/bienvenue", "/decouvrir", "/mission", "/parcours/it/it-a1-02-cafe"]) expect(hidesNavigation(path)).toBe(true);
+    for (const path of ["/", "/moi"]) expect(hidesNavigation(path)).toBe(false);
   });
 });
