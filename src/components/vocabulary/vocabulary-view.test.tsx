@@ -53,6 +53,7 @@ function setup({
   vue,
 }: SetupOptions = {}) {
   const user = userEvent.setup();
+  if (vue) window.history.replaceState(null, "", `/vocabulaire?vue=${vue}`);
   render(
     <VocabularyView
       initialItems={items}

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type ComponentType, type ReactNode, type SVGProps } from "react";
 import { signOut } from "@/app/actions/auth";
 import { savePreferences } from "@/app/actions/preferences";
+import { callAction } from "@/components/app-update/call-action";
 import { DeleteAccount } from "@/components/auth/delete-account";
 import {
   BookIcon,
@@ -65,6 +66,9 @@ type Panel =
   | "help";
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "error"; messages: string[] };
+
+/** Beyond this, the learner gets the screen back. */
+const SAVE_TIMEOUT_MS = 20_000;
 
 const subscribeNever = () => () => {};
 /** The time zone of this device; null on the server, where it is unknown. */
@@ -158,8 +162,9 @@ export function SettingsView({
     const result = preferencesSchema.safeParse({ ...preferences, goals, dailyMinutes });
     if (!result.success) return [...new Set(result.error.issues.map((i) => i.message))];
     if (persist) {
-      const outcome = await savePreferences(result.data);
-      if (!outcome.ok) return [outcome.error];
+      // Always settles: the screen must not stay stuck on « Enregistrement… » without a network.
+      const outcome = await callAction(() => savePreferences(result.data), { timeoutMs: SAVE_TIMEOUT_MS });
+      if (!outcome.ok) return [outcome.error.charAt(0).toUpperCase() + outcome.error.slice(1)];
       router.refresh();
     }
     setSaved(result.data);
@@ -304,6 +309,7 @@ export function SettingsView({
               setPanel("language");
             }}
           />
+          {dirty && save}
         </BottomSheet>
       )}
       {panel === "time" && (

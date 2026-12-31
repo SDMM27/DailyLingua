@@ -29,6 +29,7 @@ const FIRST = "texte:mock-session-1";
 
 function setup(props: Partial<Parameters<typeof ProductionsView>[0]> = {}) {
   const user = userEvent.setup();
+  if (props.initialScreen) window.history.replaceState(null, "", `/productions?vue=${props.initialScreen}`);
   render(
     <ProductionsView
       entries={buildMockProductions(TODAY)}
@@ -118,7 +119,6 @@ describe("one text", () => {
 
 describe("the corrections of a text", () => {
   it("shows them one at a time, then goes back to the text", async () => {
-    window.history.replaceState(null, "", `/productions?vue=${FIRST}`);
     const user = setup({ initialScreen: FIRST });
     await user.click(screen.getByRole("button", { name: "Comprendre les 2 corrections" }));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Verbes");

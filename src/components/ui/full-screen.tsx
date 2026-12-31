@@ -48,6 +48,13 @@ export function FullScreen({
         event.preventDefault();
         onClose();
       }}
+      onClose={(event) => {
+        // Closed by the browser itself (a second « back » on Android): the page decides, not it.
+        const element = event.currentTarget;
+        if (event.target !== element || element.open) return;
+        element.showModal();
+        onClose();
+      }}
       className="voyage m-0 h-dvh max-h-none w-full max-w-none bg-paper text-ink focus:outline-none"
       style={accentVars(language)}
     >

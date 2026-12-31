@@ -140,7 +140,7 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   await page.getByRole("button", { name: "Chercher ou ajouter un mot" }).click();
   await page.getByRole("button", { name: "Ajouter un mot" }).click();
   await page.getByLabel("Mot ou expression").fill("arrivederci");
-  await page.getByLabel("Traduction").fill("au revoir");
+  await page.getByLabel("Traduction", { exact: true }).fill("au revoir");
   await page.getByRole("button", { name: "Ajouter à mes mots" }).click();
   await expect(page.getByRole("list", { name: "Mes mots" }).getByText("arrivederci")).toBeVisible();
   await expectNoHorizontalOverflow(page);

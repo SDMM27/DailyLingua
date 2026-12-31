@@ -19,12 +19,14 @@ import { CorrectionReviewSession } from "./correction-review-session";
 export function CorrectionReview({
   cards: allCards,
   setCards,
+  onRemoved,
   language,
   today,
   persist,
 }: {
   cards: CorrectionCard[];
   setCards: Dispatch<SetStateAction<CorrectionCard[]>>;
+  onRemoved: (card: CorrectionCard) => void;
   language: Language;
   today: DateKey;
   persist: boolean;
@@ -58,6 +60,7 @@ export function CorrectionReview({
       if (!result.ok) return setError(result.error);
     }
     setCards((list) => list.filter((c) => c.id !== card.id));
+    onRemoved(card);
     setError(null);
   };
 

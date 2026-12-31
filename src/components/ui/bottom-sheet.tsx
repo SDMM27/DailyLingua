@@ -44,6 +44,13 @@ export function BottomSheet({
         event.preventDefault();
         onClose();
       }}
+      onClose={(event) => {
+        // Closed by the browser itself (a second « back » on Android): the page decides, not it.
+        const element = event.currentTarget;
+        if (event.target !== element || element.open) return;
+        element.showModal();
+        onClose();
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget && !keepOnBackdrop) onClose();
       }}

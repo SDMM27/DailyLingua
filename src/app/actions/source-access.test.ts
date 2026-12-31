@@ -6,6 +6,7 @@ const repo = vi.hoisted(() => ({
   isDemo: false,
   setSourceAccess: vi.fn<(sourceId: string, hasAccess: boolean) => Promise<void>>(),
 }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/data/repository", () => ({ getRepository: async () => repo }));
 
 const SOURCE_ID = "6f1c2b6e-0d8a-4c53-9a0e-3f4f8a1b2c3d";

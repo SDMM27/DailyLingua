@@ -109,7 +109,15 @@ export function ProductionsView({
               <BackButton label="Mes textes" onClick={() => back()} />
               <NotebookTitle>Mes erreurs</NotebookTitle>
             </div>
-            <CorrectionReview cards={cards} setCards={setCards} language={language} today={today} persist={persist} />
+            <CorrectionReview
+              cards={cards}
+              setCards={setCards}
+              // It can be kept again from its text.
+              onRemoved={(card) => setKept((list) => list.filter((k) => k !== `${card.sessionId}:${card.correctionIndex}`))}
+              language={language}
+              today={today}
+              persist={persist}
+            />
           </>
         ) : (
           <TextList

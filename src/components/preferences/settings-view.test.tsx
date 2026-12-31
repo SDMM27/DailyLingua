@@ -9,7 +9,7 @@ import { stubModalDialogs } from "@/test/dialog";
 import { SettingsView } from "./settings-view";
 
 const { refresh, savePreferences } = vi.hoisted(() => ({ refresh: vi.fn(), savePreferences: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, replace: vi.fn() }), unstable_isUnrecognizedActionError: () => false }));
 vi.mock("@/app/actions/preferences", () => ({ savePreferences }));
 vi.mock("@/app/actions/auth", () => ({ signOut: vi.fn(), deleteAccount: vi.fn() }));
 vi.mock("@/app/actions/push", () => ({}));
@@ -85,6 +85,30 @@ describe("SettingsView", () => {
     await open(user, "Difficulté");
     await save(user);
     expect((await sheet().findByRole("alert")).textContent).toBe("Boom");
+  });
+
+  it("says so without a network, and can still be closed", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    savePreferences.mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = setup();
+    await open(user, "Difficulté");
+    await save(user);
+    expect((await sheet().findByRole("alert")).textContent).toContain("Vérifie ta connexion");
+    await user.click(button("Fermer"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("warns about unsaved changes from « Ajouter une langue » too", async () => {
+    const user = setup();
+    await open(user, "Langues et niveaux");
+    await user.click(button(/^Russe/));
+    await user.selectOptions(sheet().getByLabelText("Niveau actuel"), "C1");
+    await user.click(button("Voir mes langues"));
+    await user.click(button(/^Ajouter une langue/));
+    await user.click(button("Fermer"));
+    expect(sheet().getByText("Tu as des changements non enregistrés.")).toBeTruthy();
+    await save(user);
+    expect(savedGoals()[0].level).toBe("C1");
   });
 
   it("warns once before losing changes, then drops them", async () => {
