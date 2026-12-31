@@ -11,7 +11,7 @@ import { accentVars } from "@/components/ui/language-style";
 import { CafeScene, UnitScene } from "@/components/voyage/scenes";
 import { firstOpenStep, flatSteps, segmentLine, stepItems, stepValidated, unitStarted, type UnitAttempt } from "@/lib/domain/units";
 import { languageInfo } from "@/lib/domain/languages";
-import type { Episode } from "@/lib/episodes";
+import { unbroken, type Episode } from "@/lib/episodes";
 import type { Gloss, SituationUnit, Unit, UnitItem, UnitProgress, UnitStep } from "@/lib/schemas/unit";
 import { ExerciseRunner } from "./exercise-runner";
 import { ClipButton, PRIMARY_BUTTON, SECONDARY_BUTTON, useClip } from "./item-view";
@@ -633,7 +633,7 @@ function DialogueView({
                 )}
               </p>
               {spoken && pronunciation[line.text] && <p className="mt-1 text-sm italic text-muted">{pronunciation[line.text]}</p>}
-              {translation && <p className="mt-1 text-sm text-ink-soft">{line.translation.fr}</p>}
+              {translation && <p className="mt-1 text-sm text-ink-soft">{unbroken(line.translation.fr)}</p>}
             </div>
             <button
               type="button"

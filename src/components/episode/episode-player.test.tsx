@@ -62,7 +62,7 @@ describe("EpisodePlayer", () => {
     const slip = first.options.find((option) => option.bad)!;
     await press(user, slip.text);
     expect(shown(screen.getByRole("status"))).toContain(slip.bad);
-    expect(screen.getByRole("button", { name: slip.text }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: slip.text }).getAttribute("aria-disabled")).toBe("true");
 
     for (const [index, beat] of episode.beats.entries()) {
       expect(shown(screen.getByRole("heading", { level: 1 }))).toBe(beat.ask);
@@ -94,7 +94,7 @@ describe("EpisodePlayer", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Ta leçon n’est pas enregistrée");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(episode.ending);
     recordUnitStep.mockResolvedValue({ ok: true });
-    await press(user, "Réessayer d’enregistrer");
+    await user.click(await screen.findByRole("button", { name: "Réessayer d’enregistrer" })); // once the first try is over
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(recordUnitStep).toHaveBeenLastCalledWith({ unitId: unit.id, lesson: "l1", step: "key_phrases" });
   });

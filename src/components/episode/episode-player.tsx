@@ -13,7 +13,7 @@ import { Stage } from "./stage";
 /** How many answers were right on the first try, out of those that can be right or wrong. */
 export type EpisodeScore = { first: number; total: number };
 
-const CARD = "min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-surface px-4 py-2.5 text-[17px] font-semibold disabled:opacity-45";
+const CARD = "min-h-13 w-full rounded-2xl border-[1.5px] border-line bg-surface px-4 py-2.5 text-[17px] font-semibold aria-disabled:opacity-45";
 const ARROWS: Record<Arrow, string> = { left: "M19 12H5M11 6l-6 6 6 6", ahead: "M12 19V5M6 11l6-6 6 6", right: "M5 12h14M13 6l6 6-6 6" };
 
 /** What is heard when a beat opens. */
@@ -111,9 +111,9 @@ export function EpisodePlayer({ unit, episode, onLeave, onDone }: { unit: Situat
         <div key={mishap?.count ?? 0} className={`absolute inset-0 ${mishap && !solved ? "episode-jolt" : ""}`}>
           <Stage episode={episode} position={progress} mood={mood} cast={beat.cast} />
         </div>
-        <div role="status" className="absolute inset-x-3 top-3 mx-auto max-w-lg">
+        <div role="status" className="absolute inset-x-3 top-2 mx-auto max-w-lg">
           {bubble && (
-            <p key={bubble} className={`voyage-pop rounded-2xl border-2 bg-paper px-4 py-3 text-[15px] leading-snug font-semibold shadow-lg ${solved ? "border-success" : "border-danger border-dashed"}`}>
+            <p key={bubble} className={`voyage-pop rounded-2xl border-2 bg-paper px-4 py-2 text-[15px] leading-snug font-semibold shadow-lg ${solved ? "border-success" : "border-danger border-dashed"}`}>
               <span className="sr-only">{solved ? "Bravo ! " : "Pas tout à fait. "}</span>
               {unbroken(bubble)}
             </p>
@@ -127,33 +127,45 @@ export function EpisodePlayer({ unit, episode, onLeave, onDone }: { unit: Situat
             {unbroken(beat.ask)}
           </h1>
           {failed && <p className="text-sm text-muted">Le son ne passe pas. Tu peux lire la phrase.</p>}
-          {solved ? (
-            <>
-              {shownClip && <Line clip={clip(shownClip)} language={unit.language} onPlay={play} />}
-              <button type="button" autoFocus className={PRIMARY_BUTTON} onClick={next}>
-                {index + 1 < beats.length ? "Continuer" : "Voir la fin"}
-              </button>
-            </>
-          ) : (
-            <>
-              {beat.kind === "choice" && beat.hear && <Listen key={index} clip={clip(beat.hear)} language={unit.language} onPlay={play} />}
-              {beat.kind === "choice" && <Choice beat={beat} language={unit.language} onRight={right} onWrong={wrong} />}
-              {beat.kind === "build" && <Build beat={beat} meaning={clip(beat.clip).translation} language={unit.language} onRight={right} onWrong={wrong} />}
-              {beat.kind === "pairs" && <Pairs beat={beat} clips={beat.clips.map(clip)} language={unit.language} onPlay={muted ? () => {} : play} onRight={right} onWrong={wrong} />}
-              {beat.kind === "say" && (
-                <>
-                  <Line clip={clip(beat.clip)} language={unit.language} onPlay={play} />
-                  <button type="button" className={PRIMARY_BUTTON} onClick={right}>
-                    Je l’ai dit
-                  </button>
-                </>
-              )}
-            </>
-          )}
+          <Settling key={`${index}:${solved}`}>
+            {solved ? (
+              <>
+                {shownClip && <Line clip={clip(shownClip)} language={unit.language} onPlay={play} />}
+                <button type="button" autoFocus className={PRIMARY_BUTTON} onClick={next}>
+                  {index + 1 < beats.length ? "Continuer" : "Voir la fin"}
+                </button>
+              </>
+            ) : (
+              <>
+                {beat.kind === "choice" && beat.hear && <Listen key={index} clip={clip(beat.hear)} language={unit.language} onPlay={play} />}
+                {beat.kind === "choice" && <Choice beat={beat} language={unit.language} onRight={right} onWrong={wrong} />}
+                {beat.kind === "build" && <Build beat={beat} meaning={clip(beat.clip).translation} language={unit.language} onRight={right} onWrong={wrong} />}
+                {beat.kind === "pairs" && <Pairs beat={beat} clips={beat.clips.map(clip)} language={unit.language} onPlay={muted ? () => {} : play} onRight={right} onWrong={wrong} />}
+                {beat.kind === "say" && (
+                  <>
+                    <Line clip={clip(beat.clip)} language={unit.language} onPlay={play} />
+                    <button type="button" className={PRIMARY_BUTTON} onClick={right}>
+                      Je l’ai dit
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </Settling>
         </div>
       </section>
     </div>
   );
+}
+
+/** What has just appeared does not take a tap at once: the second tap of a quick double one would answer it. */
+function Settling({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 400);
+    return () => clearTimeout(timer);
+  }, []);
+  return <div className={`space-y-4 ${ready ? "" : "pointer-events-none"}`}>{children}</div>;
 }
 
 function SpeakerIcon({ off = false, size = 22 }: { off?: boolean; size?: number }) {
@@ -219,8 +231,9 @@ function Choice({ beat, language, onRight, onWrong }: AnswerProps & { beat: Choi
           key={option.text}
           type="button"
           lang={beat.in === "unit" ? language : undefined}
-          disabled={tried.has(i)}
+          aria-disabled={tried.has(i)}
           onClick={() => {
+            if (tried.has(i)) return;
             if (option.bad === undefined) return onRight();
             setTried((previous) => new Set(previous).add(i));
             onWrong(option.bad);
@@ -251,7 +264,9 @@ function Build({ beat, meaning, language, onRight, onWrong }: AnswerProps & { be
   const [bank] = useState(() => shuffled([...beat.tokens, ...beat.distractors]));
   const [placed, setPlaced] = useState<number[]>([]);
 
+  // Used words stay focusable (`aria-disabled`): a keyboard does not lose its place.
   function place(i: number) {
+    if (placed.includes(i)) return;
     const now = [...placed, i];
     if (now.length < beat.tokens.length) return setPlaced(now);
     if (now.every((word, at) => bank[word] === beat.tokens[at])) return onRight();
@@ -273,7 +288,7 @@ function Build({ beat, meaning, language, onRight, onWrong }: AnswerProps & { be
       </div>
       <div role="group" aria-label="Mots à placer" lang={language} className="flex flex-wrap gap-2">
         {bank.map((word, i) => (
-          <button key={i} type="button" disabled={placed.includes(i)} onClick={() => place(i)} className={`${WORD} disabled:opacity-25`}>
+          <button key={i} type="button" aria-disabled={placed.includes(i)} onClick={() => place(i)} className={`${WORD} aria-disabled:opacity-25`}>
             {word}
           </button>
         ))}
@@ -288,6 +303,7 @@ function Pairs({ beat, clips, language, onPlay, onRight, onWrong }: AnswerProps 
   const [picked, setPicked] = useState<{ side: "text" | "meaning"; clip: number } | null>(null);
 
   function pick(side: "text" | "meaning", clip: number) {
+    if (found.has(clip)) return;
     if (side === "text") onPlay(clips[clip]!.audio);
     if (!picked || picked.side === side) return setPicked({ side, clip });
     setPicked(null);
@@ -307,10 +323,10 @@ function Pairs({ beat, clips, language, onPlay, onRight, onWrong }: AnswerProps 
         key={`${side}${clip}`}
         type="button"
         lang={side === "text" ? language : undefined}
-        disabled={found.has(clip)}
+        aria-disabled={found.has(clip)}
         aria-pressed={chosen}
         onClick={() => pick(side, clip)}
-        className={`min-h-14 rounded-2xl border-[1.5px] px-3 py-2 text-[15px] leading-tight font-semibold disabled:opacity-35 ${chosen ? "border-ink bg-tint" : "border-line bg-surface"}`}
+        className={`min-h-14 rounded-2xl border-[1.5px] px-3 py-2 text-[15px] leading-tight font-semibold aria-disabled:opacity-35 ${chosen ? "border-ink bg-tint" : "border-line bg-surface"}`}
       >
         {side === "text" ? clips[clip]!.text : clips[clip]!.translation}
       </button>
