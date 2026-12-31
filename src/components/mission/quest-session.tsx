@@ -79,6 +79,8 @@ export function QuestSession({
   const [position, setPosition] = useState(() => resumeStep(session, steps, done, answers));
   const [caught, setCaught] = useState<readonly CaughtPhrase[]>([]);
   const player = useRef<WatchPlayerHandle>(null);
+  /** Where the video stopped, to go on from there after coming back to it. */
+  const watchedUntil = useRef(0);
   const body = useRef<HTMLDivElement>(null);
   /** When the screen last changed under the finger. */
   const settledAt = useRef(0);
@@ -113,6 +115,13 @@ export function QuestSession({
     setPosition((at) => Math.min(at + 1, steps.length - 1));
   }
 
+  /** Nothing is undone: the answers and the texts are found as they were left. */
+  function back() {
+    if (Date.now() - settledAt.current < DOUBLE_TAP_MS) return;
+    settledAt.current = Date.now();
+    setPosition((at) => Math.max(at - 1, 0));
+  }
+
   const titles: Record<Exclude<QuestStage, "done" | "question">, string> = {
     intro: verbs.before,
     content: verbs.now,
@@ -133,6 +142,7 @@ export function QuestSession({
     return (
       <QuestFrame
         language={language}
+        onBack={back}
         bodyRef={body}
         footer={
           // The links take the place of the last button: a double tap on it must not leave this screen.
@@ -195,6 +205,7 @@ export function QuestSession({
     <QuestFrame
       language={language}
       progress={{ value: position, total: steps.length - 1 }}
+      onBack={position > 0 ? back : undefined}
       bodyRef={body}
       footer={
         <>
@@ -267,7 +278,7 @@ export function QuestSession({
             {videoId ? (
               <div className="space-y-4">
                 <p className="text-[15px] leading-relaxed">{goal.goal}</p>
-                <WatchPlayer ref={player} videoId={videoId} title={content.title} language={language} subtitles={goal.subtitles} />
+                <WatchPlayer ref={player} stoppedAt={watchedUntil} videoId={videoId} title={content.title} language={language} subtitles={goal.subtitles} />
                 <CatchPhrase
                   player={player}
                   language={language}

@@ -141,6 +141,9 @@ describe("MissionPreparing", () => {
       await user.click(screen.getByRole("button", { name: "Continuer" }));
       expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Et pour ta quête en italien ?");
       expect(more()).toBe("/lire?langue=it&contenu=es-c2");
+      await user.click(screen.getByRole("button", { name: "Étape précédente" }));
+      expect((screen.getByRole("radio", { name: /ES Buongiorno/ }) as HTMLInputElement).checked).toBe(true);
+      await user.click(screen.getByRole("button", { name: "Continuer" }));
       await user.click(screen.getByRole("button", { name: "Préparer ma quête" }));
       expect(prepare).toHaveBeenCalledWith({ choices: { it: "c1", es: "es-c2" } });
     });

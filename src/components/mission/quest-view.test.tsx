@@ -100,6 +100,62 @@ describe("QuestView", () => {
     expect(actions.setActivityDone).not.toHaveBeenCalled();
   });
 
+  describe("going back", () => {
+    const back = "Étape précédente";
+
+    it("finds the answers and the text as they were left, up to the first screen", async () => {
+      const user = userEvent.setup();
+      open({ answers: { "ru-session": { "ru-q1": 0, "ru-q2": 1, "ru-q3": 1 } }, completedActivityIds: AT_WRITING }, { persist: false });
+      await user.type(text(), "Шум");
+      await user.click(button("J’ai terminé"));
+      await user.click(button(back));
+      expect(text().value).toBe("Шум");
+      for (const heading of ["À retenir", "Lis", session.questions[2].prompt]) {
+        await user.click(button(back));
+        expect(title()).toBe(heading);
+      }
+      expect(screen.getByText("Oui, c’est ça.")).toBeTruthy();
+      for (let i = 0; i < 3; i++) await user.click(button(back));
+      expect(title()).toBe("Avant de lire");
+      expect(screen.queryByRole("button", { name: back })).toBeNull();
+      expect(screen.getByRole("link", { name: "Quitter la quête" })).toBeTruthy();
+    });
+
+    it("keeps a correction that arrives while the learner is on another step, without asking twice", async () => {
+      let finish: (result: unknown) => void = () => {};
+      actions.requestWritingFeedback.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      const user = userEvent.setup();
+      open({ completedActivityIds: AT_WRITING, drafts: { "ru-session": LONG_TEXT } }, { canReviewWriting: true });
+      await user.click(button("Terminer et obtenir une correction"));
+      await user.click(button(back));
+      await user.click(button("Continuer"));
+      expect(button("Terminer et obtenir une correction")).toHaveProperty("disabled", true);
+      await user.click(button(back));
+      await act(async () => finish({ ok: true, data: { status: "ready", feedback: FEEDBACK, reviewedText: LONG_TEXT, attemptsLeft: 2 } }));
+      await user.click(button("Continuer"));
+      expect(screen.getByLabelText("Grammaire : 4 sur 5")).toBeTruthy();
+    });
+
+    it("does not ask a word again after leaving the quiz in the middle", async () => {
+      vocabularyActions.reviewWord.mockResolvedValue({ ok: true, data: {} });
+      const recall = { id: "act-recall", kind: "recall" as const, title: "Quiz", estimatedMinutes: 3 };
+      const word = (id: string, term: string, translation: string) => ({
+        id, term, translation, language: "ru" as const, status: "learning" as const, addedOn: "2026-10-01",
+        review: { box: 3, dueOn: "2026-10-13", lastReviewedOn: "2026-10-05", reviewCount: 3 },
+      });
+      const user = userEvent.setup();
+      open({ completedActivityIds: AT_WRITING }, { session: { ...session, activities: [recall, ...session.activities] }, dueWords: [word("w1", "один", "un"), word("w2", "два", "deux")] });
+      await user.type(screen.getByRole("textbox", { name: "Ta réponse" }), "один");
+      await user.click(button("Vérifier"));
+      await user.click(button("Continuer"));
+      await user.click(button(back));
+      await user.click(button("Continuer"));
+      expect(title()).toBe("Tes mots");
+      expect(screen.getByText("1 / 1")).toBeTruthy();
+      expect(screen.getByText("deux")).toBeTruthy();
+    });
+  });
+
   it("does not count a step left for later: Leo stays where he is", async () => {
     const user = userEvent.setup();
     open({ completedActivityIds: AT_WRITING }, { persist: false });

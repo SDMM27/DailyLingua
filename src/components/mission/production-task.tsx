@@ -27,6 +27,23 @@ const SAVE_DELAY_MS = 800;
 /** The character counter shows once the text passes this share of the limit. */
 const COUNTER_THRESHOLD = 0.8;
 
+/** What is on screen and not saved anywhere else: given back when the learner returns to the task. */
+export interface ProductionDraft {
+  text: string;
+  fromSpeech: boolean;
+  way: "speak" | "write";
+}
+
+/** The state of the reviews once an attempt got its answer. */
+export function reviewAfter(review: WritingReviewState | undefined, result: WritingFeedbackResult): WritingReviewState {
+  if (result.status === "ready") return { feedback: result.feedback, reviewedText: result.reviewedText, attemptsLeft: result.attemptsLeft };
+  return {
+    feedback: review?.feedback ?? null,
+    reviewedText: review?.reviewedText ?? null,
+    attemptsLeft: result.status === "limit" ? 0 : result.attemptsLeft,
+  };
+}
+
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 /** Recorded speaking for a spoken task: given for a signed-in learner whose language can be transcribed. */
@@ -59,25 +76,33 @@ export function ProductionTask({
   language,
   task,
   initialText = "",
+  draft,
+  onDraft,
   onSave,
   backupId,
   onRequestFeedback,
-  initialReview,
+  review,
+  reviewing = false,
   speech,
 }: {
   language: Language;
   task: ProductionTaskData;
+  /** The text known to be saved. */
   initialText?: string;
+  /** What was left on screen the last time, and where to keep it. */
+  draft?: ProductionDraft;
+  onDraft?: (draft: ProductionDraft) => void;
   onSave?: (text: string) => Promise<boolean>;
   backupId?: string;
   onRequestFeedback?: (text: string, options?: { fromSpeech: true }) => Promise<WritingFeedbackResult | null>;
-  initialReview?: WritingReviewState;
+  review?: WritingReviewState;
+  /** A review asked for is still being written. */
+  reviewing?: boolean;
   speech?: SpeechOptions;
 }) {
-  const [text, setText] = useState(initialText);
+  const [text, setText] = useState(draft?.text ?? initialText);
   const [status, setStatus] = useState<SaveStatus>("idle");
-  const [review, setReview] = useState<WritingReviewState | null>(initialReview ?? null);
-  const [loading, setLoading] = useState(false);
+  const loading = reviewing;
   const [notice, setNotice] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const lastSaved = useRef(initialText);
@@ -90,15 +115,20 @@ export function ProductionTask({
   // Known on the client only: the server renders the written version, the browser may add speaking.
   const canRecord = useSyncExternalStore(noSubscription, canRecordVoice, () => false);
   const speaking = Boolean(speech) && task.mode === "spoken" && canRecord;
-  const [way, setWay] = useState<"speak" | "write">("speak");
+  const [way, setWay] = useState(draft?.way ?? "speak");
   const [consent, setConsent] = useState(speech?.consent ?? false);
-  const [fromSpeech, setFromSpeech] = useState(false);
+  const [fromSpeech, setFromSpeech] = useState(draft?.fromSpeech ?? false);
   const [speechError, setSpeechError] = useState<string | null>(null);
   const speakMode = speaking && way === "speak";
 
   useEffect(() => {
     latest.current = { text, onSave };
   });
+
+  const keepDraft = useRef(onDraft);
+  useEffect(() => {
+    keepDraft.current?.({ text, fromSpeech, way });
+  }, [text, fromSpeech, way]);
 
   // The browser's copy is only readable after hydration; putting it back also saves it (effect below).
   useEffect(() => {
@@ -151,21 +181,14 @@ export function ProductionTask({
   async function handleRequestFeedback() {
     if (!onRequestFeedback || loading) return;
     const body = text;
-    setLoading(true);
     setNotice(null);
     const result = fromSpeech ? await onRequestFeedback(body, { fromSpeech: true }) : await onRequestFeedback(body);
-    setLoading(false);
     if (!result) return;
     // The server saved the text it was sent.
     lastSaved.current = body;
     if (backupId && latest.current.text === body) clearDraftBackup(backupId);
     setStatus("saved");
-    if (result.status === "ready") {
-      setReview({ feedback: result.feedback, reviewedText: result.reviewedText, attemptsLeft: result.attemptsLeft });
-      return;
-    }
-    const attemptsLeft = result.status === "limit" ? 0 : result.attemptsLeft;
-    setReview((r) => ({ feedback: r?.feedback ?? null, reviewedText: r?.reviewedText ?? null, attemptsLeft }));
+    if (result.status === "ready") return;
     setNotice(
       result.status === "limit"
         ? `Tu as utilisé les ${WRITING_FEEDBACK_LIMITS.attemptsPerSession} corrections de ce texte.`
@@ -218,7 +241,7 @@ export function ProductionTask({
   // native version, unavailable, limit reached).
   const nativeVersion = review?.feedback?.nativeVersion;
   const showSpeakAloud =
-    task.mode === "spoken" && (Boolean(nativeVersion) || (!tooShort && (!onRequestFeedback || review !== null)));
+    task.mode === "spoken" && (Boolean(nativeVersion) || (!tooShort && (!onRequestFeedback || review !== undefined)));
 
   return (
     <div>

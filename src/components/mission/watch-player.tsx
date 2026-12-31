@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from "react";
 import { ExternalIcon, PlayIcon } from "@/components/icons";
 import { loadYouTubeApi, type YTPlayer } from "@/components/reading/youtube-api";
 import { youtubeWatchUrl } from "@/lib/content/youtube";
@@ -29,6 +29,7 @@ export function WatchPlayer({
   title,
   language,
   subtitles,
+  stoppedAt,
   ref,
 }: {
   videoId: string;
@@ -36,6 +37,8 @@ export function WatchPlayer({
   language: Language;
   /** Subtitles on from the start; the player's own button changes it at any time. */
   subtitles: boolean;
+  /** Where to start, in seconds; keeps the moment reached when the player goes away. */
+  stoppedAt?: RefObject<number>;
   ref?: Ref<WatchPlayerHandle>;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -66,7 +69,7 @@ export function WatchPlayer({
         created = new YT.Player(mount, {
           videoId,
           host: "https://www.youtube-nocookie.com",
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: "fr", cc_lang_pref: language, ...(subtitles && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: "fr", cc_lang_pref: language, ...(subtitles && { cc_load_policy: 1 }), ...(stoppedAt?.current && { start: Math.floor(stoppedAt.current) }) },
           events: {
             onReady: () => {
               if (cancelled) return;
@@ -82,6 +85,8 @@ export function WatchPlayer({
     return () => {
       clearTimeout(timeout);
       cancelled = true;
+      const time = player.current?.getCurrentTime();
+      if (stoppedAt && time) stoppedAt.current = time;
       player.current = null;
       try {
         created?.destroy();
@@ -90,7 +95,7 @@ export function WatchPlayer({
       }
       mount.remove();
     };
-  }, [launched, videoId, language, subtitles]);
+  }, [launched, videoId, language, subtitles, stoppedAt]);
 
   function back() {
     const time = player.current?.getCurrentTime();
