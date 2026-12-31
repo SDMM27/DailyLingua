@@ -1,22 +1,22 @@
 import Link from "next/link";
-import { Card, Eyebrow } from "@/components/ui/primitives";
+import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
+import type { Language } from "@/lib/schemas/common";
+import { pathHref } from "./quest-frame";
+import { QuestNotice } from "./quest-notice";
 
-/** Shown instead of the mission on a weekday when none of the learner's languages is worked. */
-export function RestDayCard({ homeLink = false }: { homeLink?: boolean }) {
+/** Shown instead of the quest on a weekday when its language is not worked. */
+export function RestDayCard({ language }: { language: Language }) {
   return (
-    <Card>
-      <Eyebrow>Jour de repos</Eyebrow>
-      <p className="mt-2 font-serif text-lg">
-        Pas de mission aujourd’hui : c’est un jour de repos. Les révisions restent disponibles.
-      </p>
-      {homeLink && (
-        <Link
-          href="/"
-          className="mt-4 inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-sm font-semibold text-paper"
-        >
-          Retour à l’accueil
+    <QuestNotice
+      language={language}
+      title="Pas de quête aujourd’hui : c’est un jour de repos."
+      action={
+        <Link href={pathHref(language)} className={ACCENT_BUTTON}>
+          Voir mon chemin
         </Link>
-      )}
-    </Card>
+      }
+    >
+      Les révisions restent disponibles.
+    </QuestNotice>
   );
 }

@@ -15,7 +15,7 @@ export function appendPicks(params: URLSearchParams, picks: readonly string[]): 
   return params;
 }
 
-/** The mission page with these contents picked: the newest pick last, as it wins in its language. */
+/** The quest page with these contents picked: the newest pick last, as it wins in its language. */
 export function missionPickHref(picks: readonly string[], id: string): string {
   return `/mission?${appendPicks(new URLSearchParams(), [...picks.filter((p) => p !== id), id])}`;
 }

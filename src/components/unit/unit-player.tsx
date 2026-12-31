@@ -13,6 +13,7 @@ import { ExerciseRunner } from "./exercise-runner";
 import { ClipButton, PRIMARY_BUTTON, SECONDARY_BUTTON, useClip } from "./item-view";
 import { PinyinContext, PinyinLine } from "./pinyin-context";
 import { Celebration } from "./celebration";
+import { pathHref } from "@/components/mission/quest-frame";
 
 const STEP_LABELS: Record<UnitStep, string> = {
   dialogue: "Dialogue",
@@ -244,7 +245,7 @@ export function UnitPlayer({
         )}
         {bilan && result.passed && (
           <p className="rounded-3xl border border-line bg-surface p-5 text-[15px]">
-            Tu as terminé le parcours débutant. Tes missions te proposent maintenant de vrais contenus dans la langue.
+            Tu as terminé le parcours débutant. Tes quêtes te proposent maintenant de vrais contenus dans la langue.
           </p>
         )}
         {bilan && !result.passed && missedSources(result.missed, unit, sources).length > 0 && (
@@ -294,7 +295,7 @@ export function UnitPlayer({
               {bilan ? "Repasser le bilan" : "Repasser le test"}
             </button>
           )}
-          <Link href={`/chemin?langue=${unit.language}`} className={result.passed ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
+          <Link href={pathHref(unit.language, result.passed)} className={result.passed ? PRIMARY_BUTTON : SECONDARY_BUTTON}>
             {result.passed ? "Continuer mon chemin" : "Revenir au chemin"}
           </Link>
           {result.passed && <ShareButton text={shareText(unit)} />}

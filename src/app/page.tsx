@@ -1,454 +1,482 @@
-import { Suspense, type ComponentProps, type ReactNode } from "react";
+import type { Metadata } from "next";
+import { Suspense, type ComponentProps } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
 import { AssessmentInviteCard } from "@/components/assessment/assessment-invite-card";
+import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
+import { BookIcon, CardsIcon, PenIcon, PlayIcon, SlidersIcon } from "@/components/icons";
 import { InstallBanner } from "@/components/install/install-banner";
+import { canHaveOwnLesson, loadDayQuests, nextQuestAfter, questHref, type DayQuest } from "@/components/path/day-quests";
+import { rowHref } from "@/components/path/path-rows";
+import { Road } from "@/components/path/road";
+import { RoadHeading, RoadStops, WeekGate, actSign, type Stop } from "@/components/path/road-stops";
 import { ReminderBanner } from "@/components/reminders/reminder-banner";
-import { loadPathRows, rowHref } from "@/components/mission/path-mission";
-import { accentVars, languageStyle } from "@/components/ui/language-style";
+import { accentVars } from "@/components/ui/language-style";
 import { DemoNotice } from "@/components/ui/primitives";
 import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
-import { Cover } from "@/components/voyage/cover";
+import { LanguageSwitch } from "@/components/voyage/language-switch";
 import { QuietRow } from "@/components/voyage/quiet-row";
-import { WeekChip } from "@/components/voyage/week-chip";
-import { CafeScene, UnitScene } from "@/components/voyage/scenes";
-import { BookIcon, CardsIcon, CompassIcon, FlameIcon, PenIcon, PlayIcon, SlidersIcon } from "@/components/icons";
-import { appendPicks } from "@/lib/domain/content-pick";
-import { CONTENT_TYPE_LABELS } from "@/lib/domain/labels";
-import { CUSTOM_LESSON_LEVELS } from "@/lib/schemas/custom-lesson";
-import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
-import type { Language } from "@/lib/schemas/common";
-import { getPushConfig } from "@/lib/push/server";
-import { dayPart, formatLongDate, toDateKey } from "@/lib/domain/dates";
-import { languageInfo } from "@/lib/domain/languages";
+import { StreetScene, type Place } from "@/components/voyage/street-scene";
 import { alphabetLanguages } from "@/lib/alphabets";
 import { readAlphabetDraftPolicy, visibleAlphabet } from "@/lib/alphabets/policy";
 import { readAssessmentDraftPolicy, visibleDossiers } from "@/lib/assessment/policy";
-import { assessmentInvite } from "@/lib/domain/assessment";
+import { getRepository, getToday, requirePreferences, type DailyLinguaRepository } from "@/lib/data/repository";
 import { ALPHABET_SCRIPT_NAMES, isAlphabetComplete } from "@/lib/domain/alphabet";
-import { isPinyinComplete } from "@/lib/domain/pinyin";
-import { visiblePinyinCourse } from "@/lib/pinyin";
-import { LEARNING_PATHS, pathInvites, pathStage, type PathModule } from "@/lib/domain/learning-path";
+import { assessmentInvite } from "@/lib/domain/assessment";
+import { appendPicks } from "@/lib/domain/content-pick";
+import { addDays, isoWeekday, toDateKey } from "@/lib/domain/dates";
+import { CONTENT_TYPE_LABELS, WEEKDAY_NAMES, topicLabel } from "@/lib/domain/labels";
+import { languageInfo } from "@/lib/domain/languages";
+import { dueItems } from "@/lib/domain/spaced-repetition";
+import { topicOfTheWeek } from "@/lib/domain/topic-mix";
+import { describeAct, weekRoad, type RoadStop } from "@/lib/domain/week-plan";
 import { grammarLanguages } from "@/lib/grammar/courses";
 import { readGrammarDraftPolicy, visibleGrammarPoints } from "@/lib/grammar/policy";
-import { dueItems, dueToday } from "@/lib/domain/spaced-repetition";
-import { goalsForDate } from "@/lib/domain/schedule";
-import { computeStreak } from "@/lib/domain/stats";
-import { completedMinutes, missionMinutes } from "@/lib/domain/time-budget";
+import { getPushConfig } from "@/lib/push/server";
+import type { DateKey, Language } from "@/lib/schemas/common";
+import { streetStops } from "@/lib/units/street";
 
-/** Secondary actions shown under the main one, on the first screen; the others open on demand. */
-const TILES_SHOWN = 2;
+export const metadata: Metadata = { title: { absolute: "Daily Lingua" } };
+
+type Href = ComponentProps<typeof Link>["href"];
 
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? "s" : ""}`;
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase("fr") + text.slice(1);
+const weekday = (date: DateKey) => WEEKDAY_NAMES[isoWeekday(date) - 1];
 
-export default async function DashboardPage() {
+/**
+ * The home of the app: the street of one language. Today's place fills the first screen with the one thing to do;
+ * the days done are above, the coming ones below. A beginner walks from unit to unit, the others through the week.
+ */
+export default async function PathPage({ searchParams }: { searchParams: Promise<{ langue?: string; avance?: string }> }) {
   await connection(); // depends on today's date
-  const repo = await getRepository();
-  // Reads that do not need each other leave together: each one is a round trip to the database.
-  const [preferences, today, push] = await Promise.all([
-    requirePreferences(),
-    getToday(),
-    repo.isDemo ? null : getPushConfig(),
-  ]);
-  const greetingPart = dayPart(new Date(), preferences.timeZone);
-  const [mission, studyDates, vocabulary, vocabularyLists, correctionCards, grammarCards, alphabetCards, placements, guestTrial, pathRows, reminder] = await Promise.all([
-    repo.getMission(today),
-    repo.getStudyDates(),
-    repo.listVocabulary(),
-    repo.listVocabularyLists(),
-    repo.listCorrectionCards(),
-    repo.listGrammarCards(),
-    repo.listAlphabetCards(),
-    repo.listPlacementTests(),
-    repo.getGuestTrial(),
-    loadPathRows(repo, goalsForDate(preferences.goals, today)),
-    // Reminders are an extra: when they cannot be read, the page goes without the proposal.
-    push && repo.getReminder().catch(() => null),
-  ]);
-  // Beginner path: a language at A1 with an unfinished unit works on that unit as its part of the
-  // day's mission. With only such languages today, the path is the whole mission.
-  const pathOnly = pathRows.length > 0 && pathRows.length === goalsForDate(preferences.goals, today).length;
-  const unassessed = !repo.isDemo && preferences.goals.some((g) => !placements.some((p) => p.language === g.language));
-  // Invitation to the full assessment: the first language that has a dossier to offer and a reason to. The
-  // assessments are only read when some language has a dossier (and never in the demo nor for a guest).
-  const assessmentPolicy = readAssessmentDraftPolicy();
-  const withDossier = new Set(
-    preferences.goals.filter((g) => visibleDossiers(g.language, g.level, assessmentPolicy).length > 0).map((g) => g.language),
-  );
-  const assessments = withDossier.size > 0 && !repo.isDemo && !guestTrial ? await repo.listAssessments() : [];
-  // Not for a pure beginner (A1): 20 minutes on four skills they cannot use yet.
-  const assessmentInviteFor = preferences.goals.filter((g) => g.level !== "A1").flatMap((g) => {
-    const lastGraded = assessments.find((a) => a.language === g.language && a.status === "graded" && a.gradedAt);
-    const kind = assessmentInvite({
-      hasCompletedPlacement: placements.some((p) => p.language === g.language && p.status === "completed"),
-      hasVisibleDossier: withDossier.has(g.language),
-      lastGradedOn: lastGraded?.gradedAt ? toDateKey(new Date(lastGraded.gradedAt), preferences.timeZone) : null,
-      today,
-    });
-    return kind ? [{ language: g.language, kind }] : [];
-  })[0];
-  const dueErrors = dueItems(correctionCards, today).length;
-  // Grammar: only for languages of the user that have a visible course.
-  const grammarPolicy = readGrammarDraftPolicy();
-  const grammarOfUser = preferences.goals
-    .map((g) => g.language)
-    .filter((l) => grammarLanguages().includes(l) && visibleGrammarPoints(l, grammarPolicy).length > 0);
-  const dueGrammar = dueItems(grammarCards, today).filter(
-    (c) => grammarOfUser.includes(c.language) && visibleGrammarPoints(c.language, grammarPolicy).some((p) => p.id === c.pointId),
-  );
-  // Alphabets: for each language of the user with a visible one, the groups to review, or (for
-  // learners of the script) an invitation to learn to read until every group has a card.
-  const alphabetPolicy = readAlphabetDraftPolicy();
-  // Where the learner stands in each language (learning-path.ts): drives which cards are invited and their order.
-  const goalStages = preferences.goals.map((goal) => {
-    const alphabet = alphabetLanguages().includes(goal.language) ? visibleAlphabet(goal.language, alphabetPolicy) : undefined;
-    const cardsOfLanguage = alphabetCards.filter((c) => c.language === goal.language);
-    const pinyin = visiblePinyinCourse(goal.language, alphabetPolicy);
-    const learningScript =
-      (!!alphabet && !isAlphabetComplete(alphabet, cardsOfLanguage)) || (!!pinyin && !isPinyinComplete(pinyin, cardsOfLanguage));
-    return { goal, alphabet, cardsOfLanguage, stage: pathStage(goal.level, { learningScript }) };
-  });
-  const alphabetPreviews = goalStages.flatMap(({ goal, alphabet, cardsOfLanguage, stage }) => {
-    if (!alphabet) return [];
-    const due = dueItems(cardsOfLanguage, today).filter((c) => alphabet.groups.some((g) => g.id === c.groupId));
-    // Already the day's mission for this language: the rail only shows it for reviews due.
-    const isMission = pathRows.some((r) => r.language === goal.language && r.kind === "alphabet");
-    const invite = pathInvites(stage, "alphabet") && !isMission;
-    return due.length > 0 || invite ? [{ language: goal.language, script: alphabet.script, dueCount: due.length }] : [];
-  });
-  // Grammar: shown when something is due, or when a language's stage invites to it.
-  const grammarInvited = goalStages.find(({ goal, stage }) => grammarOfUser.includes(goal.language) && pathInvites(stage, "grammar"));
-  const grammarLanguage = dueGrammar[0]?.language ?? grammarInvited?.goal.language;
-  const primaryStage = goalStages[0].stage; // the first goal is the main language
-  // No language is worked today: no mission is expected (the reviews below stay daily).
-  const restDay = goalsForDate(preferences.goals, today).length === 0;
-  // The weekdays the learner works on; the streak skips the other ones. Current days apply to past dates too.
-  const studyWeekdays = new Set(preferences.goals.flatMap((g) => g.days));
-  const progress = mission ? await repo.getMissionProgress(mission) : null;
-
-  const streak = computeStreak(studyDates, today, studyWeekdays);
-
-  const dueVocabulary = dueToday(vocabulary, today, vocabularyLists);
-  const dueWords = dueVocabulary.length;
-  // Everything to do besides the main action, one line each: the reviews in the order of the primary
-  // language's stage (learning-path.ts). Only the first ones show; the rest opens on demand.
-  const moduleRows: Record<PathModule, Row[]> = {
-    errors:
-      dueErrors > 0
-        ? [{ key: "errors", href: "/productions#revoir", icon: PenIcon, title: `${plural(dueErrors, "erreur")} à revoir`, hint: "Des passages corrigés dans tes textes" }]
-        : [],
-    grammar: grammarLanguage
-      ? [
-          {
-            key: "grammar",
-            href: `/grammaire?langue=${grammarLanguage}`,
-            icon: BookIcon,
-            title: dueGrammar.length > 0 ? `${plural(dueGrammar.length, "fiche")} de grammaire à revoir` : "Une fiche de grammaire",
-            hint: "Une règle, quelques exercices",
-          },
-        ]
-      : [],
-    alphabet: alphabetPreviews.map(({ language, script, dueCount }) => ({
-      key: `alphabet-${language}`,
-      href: `/alphabet?langue=${language}`,
-      icon: BookIcon,
-      title: dueCount > 0 ? `${plural(dueCount, "groupe")} de lettres à revoir` : `Apprendre à lire ${ALPHABET_SCRIPT_NAMES[script]}`,
-      hint: languageInfo(language).nameFr,
-    })),
-    vocabulary:
-      dueWords > 0 ? [{ key: "words", href: "/vocabulaire", icon: CardsIcon, title: `${plural(dueWords, "mot")} à revoir`, hint: "Une révision courte" }] : [],
-  };
-  const [mainRow, ...otherRows] = pathOnly && !mission ? pathRows : [undefined, ...pathRows];
-  // A lesson on a chosen subject comes first where it can be written (from B1): it is the learner's own choice.
-  const lessonRow: Row = { key: "lesson", href: "/lecon", icon: CompassIcon, title: "Ta leçon", hint: "Choisis un sujet que tu aimes" };
-  const lessonFirst = repo.canCreateLessons && preferences.goals.some((g) => CUSTOM_LESSON_LEVELS.includes(g.level));
-  const rows: Row[] = [
-    ...(lessonFirst ? [lessonRow] : []),
-    ...otherRows.flatMap((row) =>
-      row
-        ? [
-            {
-              key: `path-${row.language}`,
-              href: rowHref(row),
-              icon: PlayIcon,
-              title: row.kind === "unit" ? `${languageInfo(row.language).nameFr} : ${row.title}` : row.label,
-              hint: row.kind === "unit" ? (row.bilan ? "Bilan du niveau A1" : `Unité ${row.order}`) : languageInfo(row.language).nameFr,
-            },
-          ]
-        : [],
-    ),
-    ...LEARNING_PATHS[primaryStage].modules.flatMap((name) => moduleRows[name]),
-    ...(repo.canCreateLessons && !lessonFirst ? [lessonRow] : []),
-    ...(unassessed ? [{ key: "level", href: "/niveau", icon: SlidersIcon, title: "Évalue ton niveau", hint: "Un test court par langue" }] : []),
-  ];
-  const doneMinutes = mission ? completedMinutes(mission, new Set(progress?.completedActivityIds)) : 0;
-  const pathLanguages = new Set(pathRows.map((row) => row.language));
-  const todays = goalsForDate(preferences.goals, today);
-  // The language of the main action: with no mission yet, the first one that gets a content.
-  const sceneLanguage =
-    mainRow?.language ?? mission?.sessions[0]?.language ?? (todays.find((g) => !pathLanguages.has(g.language)) ?? todays[0] ?? preferences.goals[0]).language;
-
-  // A language on the beginner path follows its units: only the others have a week.
-  const weekChip = (language: Language) => {
-    const goal = preferences.goals.find((g) => g.language === language);
-    return goal && !pathLanguages.has(language) ? <WeekChip goal={goal} studyDates={studyDates} today={today} /> : null;
-  };
-
-  const session = mission?.sessions[0];
-  const missionDone = mission !== null && doneMinutes >= missionMinutes(mission);
-
-  return (
-    <div className="voyage" style={accentVars(sceneLanguage)}>
-      {/* The first screen holds the day, whatever the height of the phone: the picture gives up its height.
-          Taken off the height: the page's own paddings, with the tab bar. */}
-      <div className="flex min-h-[calc(100dvh-7.25rem-env(safe-area-inset-bottom))] flex-col md:min-h-0">
-        <header className="flex min-h-11 flex-wrap items-center justify-between gap-4">
-          <p className="text-sm font-semibold text-ink-soft">
-            <span lang={sceneLanguage} className={languageStyle(sceneLanguage).text}>
-              {languageInfo(sceneLanguage).greetings[greetingPart]}
-            </span>{" "}
-            · <span className="inline-block first-letter:uppercase">{formatLongDate(today)}</span>
-          </p>
-          {preferences.showStreak && streak > 0 && (
-            <Link href="/moi" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 font-semibold">
-              <FlameIcon className="text-[var(--accent)]" />
-              {plural(streak, "jour")}
-            </Link>
-          )}
-        </header>
-
-        <section className="flex flex-1 flex-col" aria-label="À faire aujourd’hui">
-          {mainRow ? (
-            <Hero
-              picture={mainRow.kind === "unit" ? <UnitScene unitId={mainRow.unitId} number={mainRow.order} className={FILL} /> : <CafeScene className={FILL} />}
-              title={mainRow.kind === "unit" ? mainRow.title : mainRow.label}
-              text={
-                mainRow.kind !== "unit"
-                  ? "On commence par là : les dialogues sont écrits avec ces signes."
-                  : mainRow.bilan
-                    ? "Dix questions pour confirmer ton niveau A1."
-                    : `Unité ${mainRow.order} · ${languageInfo(mainRow.language).nameFr}. Trois leçons courtes, tu t’arrêtes quand tu veux.`
-              }
-              href={rowHref(mainRow)}
-              action={mainRow.kind === "unit" && mainRow.started ? "Continuer" : "Commencer"}
-            />
-          ) : mission && session ? (
-            <Hero
-              picture={<Cover topics={session.content.topics} />}
-              badge={weekChip(session.language)}
-              title={session.content.title}
-              titleLang={session.language}
-              text={`${CONTENT_TYPE_LABELS[session.content.type]} · ${session.content.source.name} · ${missionMinutes(mission)} min aujourd’hui`}
-              href="/mission"
-              action={missionDone ? "Revoir" : doneMinutes > 0 ? "Reprendre" : session.content.type === "video" ? "Regarder" : "Commencer"}
-              play={session.content.type === "video"}
-            />
-          ) : restDay ? (
-            <Hero picture={<CafeScene className={FILL} />} title="Jour de repos" text="Rien de prévu aujourd’hui. Les révisions restent là si tu en as envie." />
-          ) : repo.isDemo || (guestTrial && !guestTrial.canStartToday) ? (
-            <PrepareHero demo={repo.isDemo} />
-          ) : (
-            // Reading the contents to choose from takes several queries: the rest of the page does not wait for it.
-            <Suspense fallback={<HeroLoading />}>
-              <TodayContent weekChip={weekChip} dueWords={(language) => dueVocabulary.filter((word) => word.language === language).length} />
-            </Suspense>
-          )}
-        </section>
-
-        {rows.length > 0 && (
-          <section aria-label="Aussi pour aujourd’hui" className="mt-3">
-            <div className="grid grid-cols-2 gap-2.5">
-              {rows.slice(0, TILES_SHOWN).map((row) => (
-                <Tile key={row.key} row={row} />
-              ))}
-            </div>
-            {rows.length > TILES_SHOWN && (
-              <details>
-                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink-soft underline underline-offset-4">
-                  Voir le reste ({rows.length - TILES_SHOWN})
-                </summary>
-                {rows.slice(TILES_SHOWN).map(({ key, ...row }) => (
-                  <QuietRow key={key} {...row} />
-                ))}
-              </details>
-            )}
-          </section>
-        )}
-      </div>
-
-      {/* After the day's work, not above it. */}
-      <div className="mt-8 space-y-4">
-        {guestTrial && <GuestTrialBanner trial={guestTrial} startedToday={mission !== null} />}
-        {assessmentInviteFor && <AssessmentInviteCard {...assessmentInviteFor} today={today} />}
-        <InstallBanner />
-        {push && reminder && <ReminderBanner publicKey={push.publicKey} endpoints={reminder.endpoints} />}
-        {repo.isDemo && (
-          <DemoNotice>
-            Données de démonstration : les contenus citent de vraies sources, mais titres et exercices sont
-            fictifs. Rien n’est encore enregistré.
-          </DemoNotice>
-        )}
-      </div>
-    </div>
-  );
-}
-
-type Row = ComponentProps<typeof QuietRow> & { key: string };
-
-/** Makes a scene fill the space the screen leaves it. */
-const FILL = "absolute inset-0 !h-full";
-
-/** The main act of the day: its content ready to start in one tap, the learner's own lesson, their choice, or the words of the week. */
-async function TodayContent({ weekChip, dueWords }: { weekChip: (language: Language) => ReactNode; dueWords: (language: Language) => number }) {
-  const repo = await getRepository();
-  const proposals = await repo.listContentChoices().catch((error: unknown) => {
-    console.warn("home: no content choices:", error);
-    return [];
-  });
-  const first = proposals[0];
-  if (!first) return <PrepareHero />;
-  const [content] = first.options;
-  const badge = weekChip(first.language);
-  const words = dueWords(first.language);
-  if (first.act === "lesson") {
-    const lesson = await ownLesson(first.language);
-    if (lesson) return <Hero picture={<Cover topics={content.topics} />} badge={badge} other {...lesson} />;
-  }
-  if (first.act === "recall" && words > 0) {
-    return (
-      <Hero
-        picture={<CafeScene className={FILL} />}
-        badge={badge}
-        title="Retour sur ta semaine"
-        text={`${plural(words, "mot")} à revoir avant de passer à autre chose.`}
-        href="/vocabulaire"
-        action="Réviser"
-        other
-      />
-    );
-  }
-  if (first.act === "free" && first.options.length > 1) {
-    return (
-      <Hero
-        picture={<Cover topics={content.topics} />}
-        badge={badge}
-        title="Aujourd’hui, c’est toi qui choisis"
-        text="Prends ce qui te fait envie."
-        href="/mission"
-        action="Choisir"
-      />
-    );
-  }
-  // The contents shown here are the ones the mission is written on.
-  const params = appendPicks(new URLSearchParams({ direct: "1" }), proposals.map((p) => p.options[0].id));
-  return (
-    <Hero
-      picture={<Cover topics={content.topics} />}
-      badge={badge}
-      title={content.title}
-      titleLang={first.language}
-      text={`${CONTENT_TYPE_LABELS[content.type]} · ${content.sourceName} · ${content.durationMinutes} min · ${content.difficulty}`}
-      href={`/mission?${params}` as ComponentProps<typeof Link>["href"]}
-      action={content.type === "video" ? "Regarder" : "Commencer"}
-      play={content.type === "video"}
-      other
-    />
-  );
-}
-
-/** The learner's own lesson as the act of the day, or null where none can be written for them. */
-async function ownLesson(language: Language): Promise<Pick<ComponentProps<typeof Hero>, "title" | "text" | "href" | "action"> | null> {
+  const { langue, avance } = await searchParams;
   const repo = await getRepository();
   const [preferences, today] = await Promise.all([requirePreferences(), getToday()]);
-  const goal = preferences.goals.find((g) => g.language === language);
-  if (!goal || !repo.canCreateLessons || repo.isGuest || !CUSTOM_LESSON_LEVELS.includes(goal.level)) return null;
-  const lessons = await repo.listCustomLessons().catch(() => []);
-  const mine = lessons.filter((l) => l.language === language);
-  if (mine.some((l) => l.finishedAt && toDateKey(new Date(l.finishedAt), preferences.timeZone) === today)) {
-    return { title: "Ta leçon est terminée", text: "C’est fait pour aujourd’hui." };
+  const [quests, unitProgress, guestTrial] = await Promise.all([
+    loadDayQuests(repo, preferences, today),
+    repo.listUnitProgress(),
+    repo.getGuestTrial(),
+  ]);
+  const quest =
+    quests.find((q) => q.goal.language === langue) ??
+    quests.find((q) => q.worked && !q.done && !q.leftOut) ??
+    quests.find((q) => q.worked && !q.done) ??
+    quests[0];
+  const { goal, row, done } = quest;
+  const { language } = goal;
+  const units = streetStops(goal, unitProgress);
+  const describe = (act: RoadStop["act"]) =>
+    describeAct(act, goal.level, { ownLesson: canHaveOwnLesson(repo, goal), contentTypes: goal.contentTypes });
+
+  let past: Stop[];
+  let here: Stop | null;
+  let ahead: Stop[];
+  let chip: string;
+  if (row) {
+    const stops = units.map(
+      ({ unit, number, state }): Stop => ({
+        key: unit.id,
+        index: number - 1,
+        sign: `UNITÉ ${number}`,
+        // The script comes before the first unit, which is written in it.
+        state: state === "now" && row.kind !== "unit" ? "later" : state,
+        when: `Unité ${number}`,
+        title: unit.title.fr,
+        href: `/parcours/${language}/${unit.id}`,
+      }),
+    );
+    const at = row.kind === "unit" ? stops.findIndex((s) => s.key === row.unitId) : -1;
+    past = stops.slice(0, Math.max(at, 0));
+    here = at < 0 ? { key: "script", index: 5, sign: "ÉCOLE", state: "now", when: "Pour commencer", title: row.kind === "unit" ? row.title : row.label } : stops[at];
+    ahead = stops.slice(at + 1);
+    const doneUnits = units.filter((s) => s.state === "done").length;
+    chip = `${languageInfo(language).street ?? "Ton chemin"} · ${plural(doneUnits, "unité")} sur ${units.length}`;
+  } else {
+    const road = weekRoad(goal.days, quest.studied, today, done);
+    const all = [...road.past, ...(road.here ? [road.here] : []), ...road.ahead];
+    const stop = (s: RoadStop): Stop => ({
+      key: s.date,
+      index: all.indexOf(s),
+      sign: actSign(s.act, goal.contentTypes),
+      state: s.state,
+      when: capital(weekday(s.date)),
+      ...describe(s.act),
+    });
+    past = road.past.map(stop);
+    here = road.here && stop(road.here);
+    ahead = road.ahead.map(stop);
+    const topic = topicOfTheWeek(goal.topics, today);
+    chip = [here ? `Étape ${past.length + 1} sur ${all.length}` : "Semaine terminée", topic && topicLabel(topic)].filter(Boolean).join(" · ");
   }
-  const open = mine.find((l) => !l.finished);
-  if (open) return { title: open.title ?? open.subject, text: "Ta leçon t’attend, sur le sujet que tu as choisi.", href: `/lecon/${open.id}`, action: "Ouvrir ma leçon" };
-  return { title: "Ta leçon, sur un sujet que tu aimes", text: "Choisis le sujet : tu reçois une histoire vraie à ton niveau.", href: "/lecon", action: "Choisir mon sujet" };
-}
+  const topicAt = (days: number) => {
+    const topic = row ? undefined : topicOfTheWeek(goal.topics, addDays(today, days));
+    return topic && topicLabel(topic);
+  };
+  const lastTopic = topicAt(-7);
+  const nextTopic = topicAt(7);
+  const resting: Place = { index: past.length, sign: "À BIENTÔT", state: "later" };
 
-function PrepareHero({ demo = false }: { demo?: boolean }) {
   return (
-    <Hero
-      picture={<CafeScene className={FILL} />}
-      title="Ta mission du jour"
-      text={demo ? "La mission de ce matin n’est pas encore prête." : "Choisis ce que tu veux regarder, écouter ou lire."}
-      href={demo ? undefined : "/mission"}
-      action="Choisir"
-    />
-  );
-}
-
-function HeroLoading() {
-  return (
-    <div role="status" aria-label="Chargement de ta séance" className="flex flex-1 animate-pulse flex-col">
-      <div className="-mx-4 min-h-36 flex-1 bg-surface-sunk sm:mx-0 sm:rounded-3xl md:min-h-72" />
-      <div className="mt-4 h-8 w-4/5 rounded-full bg-surface-sunk" />
-      <div className="mt-3 h-4 w-1/2 rounded-full bg-surface-sunk" />
-      <div className="mt-4 h-14 rounded-2xl bg-surface-sunk" />
+    <div className="voyage" style={accentVars(language)}>
+      <Road
+        key={`${language}-${past.length}`}
+        header={
+          quests.length > 1 && (
+            <div className="mx-auto w-full max-w-md shrink-0 px-4 pt-2 pb-2 md:max-w-xl">
+              <LanguageSwitch page="/" languages={quests.map((q) => q.goal.language)} active={language} />
+            </div>
+          )
+        }
+        past={
+          <div className="pt-4">
+            {lastTopic && <WeekGate side="past" label="La semaine dernière" topic={lastTopic} />}
+            {past.length > 0 && (
+              <>
+                <RoadHeading>{row ? "Le chemin parcouru" : "Tes pas cette semaine"}</RoadHeading>
+                <RoadStops stops={past} />
+              </>
+            )}
+          </div>
+        }
+        today={
+          <section aria-label="Aujourd’hui" className="flex min-h-0 flex-1 flex-col">
+            <div className="relative mx-auto min-h-25 w-full max-w-xl flex-1 overflow-hidden sm:rounded-3xl">
+              <StreetScene before={past.at(-1)} here={here ?? resting} after={ahead[0] ?? (here ? resting : undefined)} walk={avance === "1" && done} />
+              <p className="absolute top-3 left-3 rounded-xl bg-paper px-3 py-1.5 text-[13px] font-bold">{chip}</p>
+            </div>
+            <div className="mx-auto w-full max-w-md shrink-0 px-5 pt-4 pb-8 text-center [@media(max-height:620px)]:pt-2.5 [@media(max-height:620px)]:pb-4">
+              <Today quest={quest} quests={quests} repo={repo} here={here} actTitle={describe(quest.act).title} trialOver={guestTrial !== null && !guestTrial.canStartToday} />
+            </div>
+          </section>
+        }
+        ahead={
+          <div className="pb-10">
+            <Suspense>
+              <Reviews quest={quest} repo={repo} today={today} />
+            </Suspense>
+            {ahead.length > 0 && (
+              <>
+                <RoadHeading>Devant toi</RoadHeading>
+                <RoadStops stops={ahead} />
+              </>
+            )}
+            {nextTopic && <WeekGate side="next" label="La semaine prochaine" topic={nextTopic} />}
+            <div className="mx-auto max-w-md space-y-4 px-5 pt-6">
+              <Around quest={quest} units={row ? [] : units} />
+              {guestTrial && <GuestTrialBanner trial={guestTrial} startedToday={quests.some((q) => q.started)} />}
+              <Suspense>
+                <Notices repo={repo} today={today} isGuest={guestTrial !== null} />
+              </Suspense>
+            </div>
+          </div>
+        }
+      />
     </div>
   );
 }
 
-function Tile({ row: { href, title, hint } }: { row: Row }) {
+/** The words and the one button of today's place. */
+async function Today({
+  quest,
+  quests,
+  repo,
+  here,
+  actTitle,
+  trialOver,
+}: {
+  quest: DayQuest;
+  quests: readonly DayQuest[];
+  repo: DailyLinguaRepository;
+  here: Stop | null;
+  actTitle: string;
+  trialOver: boolean;
+}) {
+  const { goal, row, session, ownAct } = quest;
+  const { language } = goal;
+  const other = nextQuestAfter(quests, language);
+  const elsewhere = other && { href: other.href, label: other.label.replace("Envie de continuer ? Ta quête", "Faire la quête") };
+
+  if (row) {
+    const unit = row.kind === "unit";
+    return (
+      <Act
+        eyebrow={unit ? (row.bilan ? "Bilan" : `Unité ${row.order}`) : "Pour commencer"}
+        title={unit ? row.title : row.label}
+        text={unit ? (row.bilan ? "Dix questions pour confirmer ton niveau A1." : "De courtes leçons, tu t’arrêtes quand tu veux.") : "Les dialogues sont écrits avec ces signes."}
+        href={rowHref(row) as Href}
+        action={unit && row.started ? "Continuer la quête" : "Faire la quête du jour"}
+      />
+    );
+  }
+  if (!quest.worked) {
+    return (
+      <Act
+        eyebrow="Jour de repos"
+        title="Rien de prévu, profite."
+        text={here ? `Prochaine étape ${here.when.toLowerCase()} : ${here.title.toLowerCase()}.` : "Un nouveau sujet t’attend lundi."}
+        second={elsewhere ?? { href: `/lire?langue=${language}`, label: "Explorer quand même" }}
+      />
+    );
+  }
+  if (quest.done) {
+    return (
+      <Act
+        eyebrow="Quête faite"
+        title={here ? `Prochaine étape : ${here.title.toLowerCase()}` : "Ta semaine est faite !"}
+        text={here ? `Elle s’ouvre ${here.when.toLowerCase()}. À bientôt !` : "Un nouveau sujet t’attend lundi."}
+        second={elsewhere}
+        link={session && quest.started ? { href: questHref(language), label: "Revoir ma quête" } : undefined}
+      />
+    );
+  }
+  const eyebrow = `Aujourd’hui : ${actTitle.toLowerCase()}`;
+  const another = quest.leftOut ? undefined : ({ href: questHref(language), label: "Choisir autre chose" } as const);
+  if (ownAct?.kind === "lesson") {
+    return ownAct.open ? (
+      <Act eyebrow={eyebrow} title={ownAct.open.title ?? ownAct.open.subject} text="Ta leçon t’attend, sur le sujet que tu as choisi." href={`/lecon/${ownAct.open.id}`} action="Continuer la quête" link={another} />
+    ) : (
+      <Act eyebrow={eyebrow} title="Une leçon sur un sujet que tu aimes" text="Choisis le sujet : tu reçois une histoire vraie à ton niveau." href="/lecon" action="Faire la quête du jour" link={another} />
+    );
+  }
+  if (ownAct?.kind === "recall") {
+    return (
+      <Act eyebrow={eyebrow} title={`${plural(quest.dueWords.length, "mot")} à retrouver`} text="Avant de passer à un nouveau sujet." href="/vocabulaire" action="Faire la quête du jour" link={another} />
+    );
+  }
+  if (session) {
+    const { content } = session;
+    return (
+      <Act
+        eyebrow={eyebrow}
+        title={content.title}
+        titleLang={language}
+        text={`${CONTENT_TYPE_LABELS[content.type]} · ${content.source.name} · ${content.difficulty}`}
+        href={questHref(language)}
+        action={quest.started ? "Continuer la quête" : `Faire la quête du jour · ${quest.minutes} min`}
+      />
+    );
+  }
+  if (quest.leftOut) return <NoContent eyebrow={eyebrow} language={language} />;
+  if (trialOver) {
+    return (
+      <Act eyebrow="Ton essai est terminé" title="Garde ton chemin" text="Crée ton compte : tout ce que tu as fait est conservé." href="/creer-mon-compte" action="Créer mon compte" />
+    );
+  }
+  if (repo.isDemo) return <Act eyebrow={eyebrow} title="Ta quête n’est pas encore prête" text="Reviens dans un instant." />;
   return (
-    <Link href={href} className="min-h-16 min-w-0 [@media(max-height:620px)]:min-h-11 rounded-2xl border border-line bg-surface px-3.5 py-2.5 transition-transform active:scale-[0.98]">
-      <span className="line-clamp-2 text-[15px] leading-tight font-semibold">{title}</span>
-      {hint && <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-soft [@media(max-height:620px)]:hidden">{hint}</span>}
-    </Link>
+    // Reading the contents to choose from takes several queries: the street does not wait for it.
+    <Suspense fallback={<Act eyebrow={eyebrow} title="…" text="On cherche ce qui te plaira." href={questHref(language)} action="Faire la quête du jour" />}>
+      <Proposed quest={quest} repo={repo} eyebrow={eyebrow} />
+    </Suspense>
   );
 }
 
-/** The one thing to do now, under its picture. Without `href`, there is nothing to start. */
-function Hero({
-  picture,
-  badge,
+/** The content the quest will be written on, before it is. */
+async function Proposed({ quest, repo, eyebrow }: { quest: DayQuest; repo: DailyLinguaRepository; eyebrow: string }) {
+  const { language } = quest.goal;
+  const proposals = await repo.listContentChoices().catch((error: unknown) => {
+    console.warn("path: no content choices:", error);
+    return null;
+  });
+  // They cannot be read: the quest page prepares without asking.
+  if (!proposals) return <Act eyebrow={eyebrow} title="Ta quête t’attend" text="Un contenu récent, à ton niveau." href={questHref(language)} action="Faire la quête du jour" />;
+  const mine = proposals.find((p) => p.language === language);
+  if (!mine) return <NoContent eyebrow={eyebrow} language={language} />;
+  const asks = (p: (typeof proposals)[number]) => p.act === "free" && p.options.length > 1;
+  if (asks(mine)) {
+    return <Act eyebrow={eyebrow} title="C’est toi qui choisis" text="Prends ce qui te fait envie." href={questHref(language)} action="Faire la quête du jour" />;
+  }
+  const [content] = mine.options;
+  // The quests of the day are written together, on the contents each street shows: at once, unless one of them lets
+  // the learner choose.
+  const params = new URLSearchParams({ langue: language });
+  if (!proposals.some(asks)) {
+    params.set("direct", "1");
+    appendPicks(params, proposals.map((p) => p.options[0].id));
+  }
+  return (
+    <Act
+      eyebrow={eyebrow}
+      title={content.title}
+      titleLang={language}
+      text={`${CONTENT_TYPE_LABELS[content.type]} · ${content.sourceName} · ${content.difficulty}`}
+      href={`/mission?${params}` as Href}
+      action={`Faire la quête du jour · ${quest.minutes} min`}
+      link={{ href: questHref(language), label: "Choisir autre chose" }}
+    />
+  );
+}
+
+function NoContent({ eyebrow, language }: { eyebrow: string; language: Language }) {
+  return (
+    <Act
+      eyebrow={eyebrow}
+      title="Pas encore de contenu à ton niveau"
+      text="Les nouveautés arrivent chaque jour."
+      second={{ href: `/lire?langue=${language}`, label: "Explorer en attendant" }}
+    />
+  );
+}
+
+/** `second`: an outlined button, where there is no main one. */
+function Act({
+  eyebrow,
   title,
   titleLang,
   text,
   href,
   action,
-  play = false,
-  other = false,
+  second,
+  link,
 }: {
-  picture: ReactNode;
-  /** Shown on the picture: where the learner is in the week. */
-  badge?: ReactNode;
+  eyebrow: string;
   title: string;
   titleLang?: string;
   text: string;
-  href?: ComponentProps<typeof Link>["href"];
+  href?: Href;
   action?: string;
-  play?: boolean;
-  /** Offers to choose another content. */
-  other?: boolean;
+  second?: { href: string; label: string };
+  link?: { href: string; label: string };
 }) {
   return (
     <>
-      <div className="relative -mx-4 min-h-36 flex-1 overflow-hidden [@media(max-height:620px)]:min-h-20 sm:mx-0 sm:rounded-3xl md:min-h-72">
-        {picture}
-        {badge}
-      </div>
-      <h1 lang={titleLang} dir="auto" className="mt-4 [@media(max-height:620px)]:mt-3 line-clamp-3 [@media(max-height:620px)]:line-clamp-2 font-serif text-[1.65rem] leading-[1.15] font-semibold tracking-tight text-balance">
+      <p className="text-[13px] font-bold text-[color-mix(in_srgb,var(--accent)_80%,var(--ink))]">{eyebrow}</p>
+      <h1 lang={titleLang} dir="auto" className="mt-0.5 line-clamp-2 font-serif text-[1.45rem] leading-tight font-semibold text-balance [@media(max-height:620px)]:text-[1.2rem]">
         {title}
       </h1>
-      <p className="mt-1.5 text-[15px] leading-snug text-ink-soft">{text}</p>
+      <p className="mt-1 text-sm text-ink-soft">{text}</p>
       {href && (
-        <Link href={href} className={`mt-4 sm:max-w-sm ${ACCENT_BUTTON}`}>
-          {play && <PlayIcon width={20} height={20} />}
+        <Link href={href} className={`mt-3.5 ${ACCENT_BUTTON} [@media(max-height:620px)]:mt-2.5 [@media(max-height:620px)]:min-h-12 max-[359px]:px-2 max-[359px]:text-[15px]`}>
+          <PlayIcon width={20} height={20} className="shrink-0 max-[359px]:hidden" />
           {action}
         </Link>
       )}
-      {other && (
-        <Link href="/mission" className="mt-1 inline-flex min-h-11 items-center self-start text-sm text-ink-soft underline underline-offset-4">
-          Choisir autre chose
+      {second && (
+        <Link href={second.href as Href} className="mt-3.5 flex min-h-14 items-center justify-center rounded-2xl border-2 border-line px-4 font-bold">
+          {second.label}
         </Link>
+      )}
+      {link && (
+        <Link href={link.href as Href} className="-mb-4 inline-flex min-h-11 items-center px-3 text-sm text-ink-soft underline underline-offset-4">
+          {link.label}
+        </Link>
+      )}
+    </>
+  );
+}
+
+/** Everything due in this language, on one line. */
+async function Reviews({ quest, repo, today }: { quest: DayQuest; repo: DailyLinguaRepository; today: DateKey }) {
+  const { language } = quest.goal;
+  const [corrections, grammar, letters] = await Promise.all([repo.listCorrectionCards(), repo.listGrammarCards(), repo.listAlphabetCards()]);
+  const grammarPoints = visibleGrammarPoints(language, readGrammarDraftPolicy());
+  const alphabet = visibleAlphabet(language, readAlphabetDraftPolicy());
+  const rows = [
+    { count: quest.dueWords.length, word: "mot", name: "mots", href: "/vocabulaire", icon: CardsIcon },
+    { count: dueItems(corrections, today).filter((c) => c.language === language).length, word: "erreur", name: "erreurs", href: "/productions#revoir", icon: PenIcon },
+    {
+      count: dueItems(grammar, today).filter((c) => c.language === language && grammarPoints.some((p) => p.id === c.pointId)).length,
+      word: "fiche",
+      name: "grammaire",
+      href: `/grammaire?langue=${language}`,
+      icon: BookIcon,
+    },
+    {
+      count: dueItems(letters, today).filter((c) => c.language === language && alphabet?.groups.some((g) => g.id === c.groupId)).length,
+      word: "groupe",
+      name: "lettres",
+      href: `/alphabet?langue=${language}`,
+      icon: BookIcon,
+    },
+  ].filter((r) => r.count > 0);
+  if (rows.length === 0) return null;
+  const label = (r: (typeof rows)[number]) => (r.word === "groupe" ? `${plural(r.count, "groupe")} de lettres` : r.word === "fiche" ? `${plural(r.count, "fiche")} de grammaire` : plural(r.count, r.word));
+  // The details are one tap away: the line stays short.
+  const summary = `À revoir : ${rows.length === 1 ? label(rows[0]) : rows.map((r) => r.name).join(", ")}`;
+  const line = "mx-auto flex min-h-11 max-w-md cursor-pointer items-center justify-center px-5 text-center text-sm text-ink-soft underline underline-offset-4";
+  if (rows.length === 1) {
+    return (
+      <Link href={rows[0].href as Href} className={line}>
+        {summary}
+      </Link>
+    );
+  }
+  return (
+    <details>
+      <summary className={line}>{summary}</summary>
+      <div className="mx-auto max-w-md px-5">
+        {rows.map((r) => (
+          <QuietRow key={r.word} href={r.href as Href} icon={r.icon} title={capital(label(r))} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** What is beside the road: reading, grammar, the level, and the beginner's units to go back to. */
+function Around({ quest, units }: { quest: DayQuest; units: ReturnType<typeof streetStops> }) {
+  const { language } = quest.goal;
+  const hasGrammar = grammarLanguages().includes(language) && visibleGrammarPoints(language, readGrammarDraftPolicy()).length > 0;
+  return (
+    <section aria-label="Autour du chemin">
+      <Suspense>
+        <LearnScript quest={quest} />
+      </Suspense>
+      {hasGrammar && <QuietRow href={`/grammaire?langue=${language}`} icon={PenIcon} title="Fiches de grammaire" hint="Une règle, quelques exercices" />}
+      <QuietRow href="/niveau" icon={SlidersIcon} title="Évaluer mon niveau" hint="Un test court par langue" />
+      {units.length > 0 && (
+        <details className="border-t border-line">
+          <summary className="flex min-h-16 cursor-pointer items-center font-semibold">Revoir les bases ({plural(units.length, "unité")})</summary>
+          {units.map(({ unit, number, state }) => (
+            <QuietRow key={unit.id} href={`/parcours/${language}/${unit.id}`} icon={BookIcon} title={`${number}. ${unit.title.fr}`} hint={state === "done" ? "Terminée" : undefined} />
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}
+
+/** Learning to read the script, for a learner who does not know it all yet and is not on the beginner path. */
+async function LearnScript({ quest: { goal, row } }: { quest: DayQuest }) {
+  const alphabet = alphabetLanguages().includes(goal.language) ? visibleAlphabet(goal.language, readAlphabetDraftPolicy()) : undefined;
+  if (!alphabet || (row && row.kind !== "unit")) return null;
+  const cards = (await (await getRepository()).listAlphabetCards()).filter((c) => c.language === goal.language);
+  if (isAlphabetComplete(alphabet, cards)) return null;
+  return <QuietRow href={`/alphabet?langue=${goal.language}`} icon={BookIcon} title={`Apprendre à lire ${ALPHABET_SCRIPT_NAMES[alphabet.script]}`} />;
+}
+
+/** Proposals that can wait: at the very end of the street. */
+async function Notices({ repo, today, isGuest }: { repo: DailyLinguaRepository; today: DateKey; isGuest: boolean }) {
+  const [preferences, placements, push] = await Promise.all([requirePreferences(), repo.listPlacementTests(), repo.isDemo ? null : getPushConfig()]);
+  // Not for a pure beginner (A1): 20 minutes on four skills they cannot use yet.
+  const policy = readAssessmentDraftPolicy();
+  const assessable = repo.isDemo || isGuest ? [] : preferences.goals.filter((g) => g.level !== "A1" && visibleDossiers(g.language, g.level, policy).length > 0);
+  const [assessments, reminder] = await Promise.all([
+    assessable.length > 0 ? repo.listAssessments() : [],
+    // Reminders are an extra: when they cannot be read, the page goes without the proposal.
+    push && repo.getReminder().catch(() => null),
+  ]);
+  const [invite] = assessable.flatMap(({ language }) => {
+    const graded = assessments.find((a) => a.language === language && a.status === "graded" && a.gradedAt);
+    const kind = assessmentInvite({
+      hasCompletedPlacement: placements.some((p) => p.language === language && p.status === "completed"),
+      hasVisibleDossier: true,
+      lastGradedOn: graded?.gradedAt ? toDateKey(new Date(graded.gradedAt), preferences.timeZone) : null,
+      today,
+    });
+    return kind ? [{ language, kind }] : [];
+  });
+  return (
+    <>
+      {invite && <AssessmentInviteCard {...invite} today={today} />}
+      <InstallBanner />
+      {push && reminder && <ReminderBanner publicKey={push.publicKey} endpoints={reminder.endpoints} />}
+      {repo.isDemo && (
+        <DemoNotice>
+          Données de démonstration : les contenus citent de vraies sources, mais titres et exercices sont fictifs. Rien
+          n’est encore enregistré.
+        </DemoNotice>
       )}
     </>
   );

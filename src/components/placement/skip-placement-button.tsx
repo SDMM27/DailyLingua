@@ -43,7 +43,7 @@ export function SkipPlacementButton({ languages, persist }: { languages: Languag
         className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-paper transition-transform active:scale-[0.98] disabled:opacity-60"
       >
         {pending && <Spinner className="mr-2" />}
-        {pending ? "Enregistrement…" : "Plus tard, voir ma mission"}
+        {pending ? "Enregistrement…" : "Plus tard, voir ma quête"}
         {!pending && <ArrowRightIcon width={16} height={16} />}
       </button>
       {error && (

@@ -52,9 +52,9 @@ export default function PrivacyPage() {
           <li>Ton adresse e-mail et ton mot de passe (géré par Supabase Auth, qui ne le stocke que haché).</li>
           <li>
             Tes préférences : langues, niveaux, objectifs, centres d’intérêt, temps quotidien, fuseau horaire et
-            heure de la mission.
+            heure de la quête.
           </li>
-          <li>Tes missions, ta progression et tes réponses aux quiz.</li>
+          <li>Tes quêtes, ta progression et tes réponses aux quiz.</li>
           <li>Les textes que tu écris pour les productions écrites, leurs corrections et les cartes d’erreurs à revoir.</li>
           <li>Ton vocabulaire, tes listes de mots et tes révisions.</li>
           <li>Tes leçons sur mesure : le sujet que tu choisis, la leçon écrite et l’avis que tu y donnes.</li>
@@ -86,7 +86,7 @@ export default function PrivacyPage() {
 
       <Section title="Pourquoi, et sur quelle base légale ?">
         <p>
-          Tes données servent uniquement à fournir le service : te connecter, choisir les contenus de ta mission,
+          Tes données servent uniquement à fournir le service : te connecter, choisir les contenus de ta quête,
           suivre ta progression et gérer ton vocabulaire. La base légale est l’exécution du contrat (RGPD, art. 6.1.b).
         </p>
       </Section>
@@ -100,8 +100,8 @@ export default function PrivacyPage() {
             <strong>Vercel</strong> : hébergement de l’application.
           </li>
           <li>
-            <strong>Anthropic</strong> : rédaction des exercices de la mission, correction de tes textes et traduction des
-            mots que tu importes ou que tu touches dans une mission ou une leçon. Pour les
+            <strong>Anthropic</strong> : rédaction des exercices de la quête, correction de tes textes et traduction des
+            mots que tu importes ou que tu touches dans une quête ou une leçon. Pour les
             exercices, le modèle reçoit le titre, l’accroche, le média, le type, le niveau habituel et la durée des
             contenus proposés, ainsi que ton niveau, ton niveau visé, ton objectif libre s’il est renseigné, tes
             centres d’intérêt, le temps prévu et la date. Pour la correction, il reçoit le texte que tu as écrit, la
@@ -114,7 +114,7 @@ export default function PrivacyPage() {
             écris, la langue et ton niveau, mais pas l’avis que tu donnes à la fin. Pour les idées
             de leçons, il reçoit tes passions, les sujets de tes dernières leçons et ton choix à la fin de chacune, la langue et
             ton niveau. Il ne reçoit jamais ton adresse e-mail, ni le reste de
-            ton vocabulaire, ni tes réponses aux quiz des missions. Anthropic n’utilise pas les données reçues par son API pour
+            ton vocabulaire, ni tes réponses aux quiz des quêtes. Anthropic n’utilise pas les données reçues par son API pour
             entraîner ses modèles.
           </li>
           <li>

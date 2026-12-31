@@ -225,9 +225,9 @@ export function OnboardingWizard({
             text: "Le parcours débutant avance unité par unité : des mots, des phrases et un quiz. Une unité prend environ 30 minutes.",
           }
         : {
-            label: "Voir ma mission du jour",
+            label: "Voir ma quête du jour",
             href: "/",
-            text: "Ta mission du jour est réglée sur ton niveau : des contenus et des exercices à ta mesure.",
+            text: "Ta quête du jour est réglée sur ton niveau : des contenus et des exercices à ta mesure.",
           };
     const preview = start?.preview ?? [];
     return (

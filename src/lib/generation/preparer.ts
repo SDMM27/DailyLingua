@@ -5,7 +5,7 @@ import type { ExerciseGenerator } from "@/lib/schemas/generation";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClaudeGenerator } from "./claude-generator";
 import { readGenerationConfig } from "./config";
-import { generateMission, proposeContents, type ContentProposal, type GenerateMissionOutcome } from "./generate-mission";
+import { generateMission, proposeContents, type ContentProposal, type GenerateMissionOutcome, type StudyDates } from "./generate-mission";
 import type { Language } from "@/lib/schemas/common";
 import { replaceMissionSession, type ReplaceSessionOutcome } from "./replace-session";
 import { createSupabaseMissionStore } from "./supabase-store";
@@ -33,7 +33,7 @@ function resolveGenerator(options: MissionPreparerOptions): ExerciseGenerator {
 export function createMissionPreparer(
   client: SupabaseClient<Database>,
   options: MissionPreparerOptions = {},
-): (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>, studyDates?: readonly DateKey[]) => Promise<GenerateMissionOutcome> {
+): (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>, studyDates?: StudyDates) => Promise<GenerateMissionOutcome> {
   // Configuration errors surface when the preparer is built, not on the first user.
   const policy = readContentLicensePolicy();
   const generator = resolveGenerator(options);
@@ -49,7 +49,7 @@ export function createMissionPreparer(
 export function createContentProposer(
   client: SupabaseClient<Database>,
   options: Pick<MissionPreparerOptions, "log"> = {},
-): (userId: string, date: DateKey, pickedIds?: readonly string[], studyDates?: readonly DateKey[]) => Promise<ContentProposal[]> {
+): (userId: string, date: DateKey, pickedIds?: readonly string[], studyDates?: StudyDates) => Promise<ContentProposal[]> {
   const store = createSupabaseMissionStore(client, { policy: readContentLicensePolicy() });
   return (userId, date, pickedIds, studyDates) => proposeContents({ userId, date, store, log: options.log, pickedIds, studyDates });
 }

@@ -20,8 +20,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="mx-auto max-w-md pt-6">
-      <PageHeader eyebrow="Daily Lingua" title="Une mission de langues chaque matin">
-        Connecte-toi pour retrouver tes mots, ta progression et la mission du jour.
+      <PageHeader eyebrow="Daily Lingua" title="Une quête de langues chaque matin">
+        Connecte-toi pour retrouver tes mots, ta progression et la quête du jour.
       </PageHeader>
       <AuthForm
         turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || undefined}

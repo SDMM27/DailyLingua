@@ -48,7 +48,7 @@ export async function handleTranscribeRequest(request: Request, deps: Transcribe
   if (session.mode !== "spoken") return fail(400, "Cette production n’est pas orale.");
   const today = await repo.getToday();
   if (session.missionDate !== today && session.missionDate !== addDays(today, -1)) {
-    return fail(400, "L’enregistrement n’est possible que le jour de la mission.");
+    return fail(400, "L’enregistrement n’est possible que le jour de la quête.");
   }
   // The size bounds the length billed by the provider, before anything is sent.
   if (audio.size > maxSpeechBytes(session.level)) return fail(413, "Enregistrement trop long.");

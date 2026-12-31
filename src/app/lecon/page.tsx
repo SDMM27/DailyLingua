@@ -48,7 +48,7 @@ export default async function LessonsPage({ searchParams }: { searchParams: Prom
       ) : (
         <Card className="text-[15px] leading-relaxed text-ink-soft">
           Les leçons sur mesure commencent au niveau B1 : avant, un texte sur un sujet choisi serait trop difficile pour être
-          agréable. Continue ta mission du jour, elles t’attendent ici.
+          agréable. Continue ta quête du jour, elles t’attendent ici.
         </Card>
       )}
 

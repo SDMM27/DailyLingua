@@ -539,6 +539,8 @@ describe.skipIf(!stackIsUp)("Supabase repository writes (local database, throw-a
 
       // Today's mission with progress shows up in the history and the study days.
       expect((await repo.getHistory()).map((h) => h.date)).toEqual([today()]);
+      // Italian: the lesson finished above.
+      expect(await repo.getWeekDates()).toEqual({ ru: [today()], it: [today()] });
       expect((await repo.getHistory())[0].sessions[0].writing).toBe("Шум в городе мешает спать");
 
       // Emptying the text removes it.

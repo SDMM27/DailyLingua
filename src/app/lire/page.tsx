@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { loadPathRows } from "@/components/mission/path-mission";
+import { loadPathRows } from "@/components/path/path-rows";
 import { ContentItem } from "@/components/reading/content-item";
 import { accentVars, languageStyle } from "@/components/ui/language-style";
 import { MarketScene } from "@/components/voyage/scenes";
@@ -215,7 +215,7 @@ export default async function ReadingPage({
             <>
               <p className="text-sm text-ink-soft">Pas encore de contenu à ton niveau ici.</p>
               <p className="mt-1 text-xs text-muted">
-                Les sources faciles sont rares au début. Continue ta mission du jour, ou{" "}
+                Les sources faciles sont rares au début. Continue ta quête du jour, ou{" "}
                 <Link href={readingHref({ ...filters, allLevels: true })} className="underline underline-offset-2 hover:text-ink">
                   regarde tous les niveaux
                 </Link>

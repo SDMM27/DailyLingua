@@ -22,16 +22,21 @@ export function ExpressionList({
       {expressions.map((e) => {
         const isSaved = saved.has(e.id);
         return (
-          <li key={e.id} className="flex gap-3 py-3.5 first:pt-0 last:pb-0">
+          <li key={e.id} className="flex gap-3 pt-4 pb-1.5 first:pt-0">
             <div className="min-w-0 flex-1">
-              <p lang={language} className="font-serif text-[17px] font-semibold">
+              <p lang={language} className="font-serif text-xl leading-snug font-semibold">
                 {e.text}
               </p>
-              <p className="text-sm text-ink-soft">{e.translation}</p>
-              <p lang={language} className="mt-1.5 font-serif-italic text-[15px] text-ink-soft italic">
-                <TappableText language={language} text={e.example} />
-              </p>
-              {e.note && <p className="mt-1 text-xs text-muted">{e.note}</p>}
+              <p className="text-[15px] text-ink-soft">{e.translation}</p>
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm text-ink-soft underline underline-offset-4">
+                  Voir un exemple<span className="sr-only"> avec « {e.text} »</span>
+                </summary>
+                <p lang={language} className="font-serif-italic text-[15px] text-ink-soft italic">
+                  <TappableText language={language} text={e.example} />
+                </p>
+                {e.note && <p className="mt-1 text-sm text-muted">{e.note}</p>}
+              </details>
             </div>
             <button
               type="button"

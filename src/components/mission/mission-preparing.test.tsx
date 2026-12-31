@@ -26,10 +26,10 @@ describe("MissionPreparing", () => {
     prepare.mockResolvedValue({ ok: true, data: { status: "ready" } });
     render(
       <StrictMode>
-        <MissionPreparing />
+        <MissionPreparing language="it" />
       </StrictMode>,
     );
-    expect(screen.getByRole("status").textContent).toContain("Préparation de ta mission…");
+    expect(screen.getByRole("status").textContent).toContain("Ta quête se prépare…");
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     expect(prepare).toHaveBeenCalledOnce();
     expect(prepare).toHaveBeenCalledWith({});
@@ -40,7 +40,7 @@ describe("MissionPreparing", () => {
     prepare
       .mockResolvedValueOnce({ ok: true, data: { status: "pending" } })
       .mockResolvedValueOnce({ ok: true, data: { status: "ready" } });
-    render(<MissionPreparing />);
+    render(<MissionPreparing language="it" />);
     await act(() => vi.advanceTimersByTimeAsync(4000));
     expect(prepare).toHaveBeenCalledTimes(2);
     expect(refresh).toHaveBeenCalledOnce();
@@ -51,7 +51,7 @@ describe("MissionPreparing", () => {
     prepare
       .mockResolvedValueOnce({ ok: true, data: { status: "failed" } })
       .mockResolvedValueOnce({ ok: true, data: { status: "ready" } });
-    render(<MissionPreparing />);
+    render(<MissionPreparing language="it" />);
     await user.click(await screen.findByRole("button", { name: "Réessayer" }));
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     expect(prepare).toHaveBeenCalledTimes(2);
@@ -59,31 +59,31 @@ describe("MissionPreparing", () => {
 
   it("shows the server's message when the action is refused", async () => {
     prepare.mockResolvedValue({ ok: false, error: "Choisis d’abord tes langues." });
-    render(<MissionPreparing />);
+    render(<MissionPreparing language="it" />);
     expect(await screen.findByText("Choisis d’abord tes langues.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Réessayer" })).toBeTruthy();
   });
 
   it("points to the reading list when there is no content yet", async () => {
     prepare.mockResolvedValue({ ok: true, data: { status: "no-content" } });
-    render(<MissionPreparing />);
-    const link = await screen.findByRole("link", { name: "Voir les lectures" });
+    render(<MissionPreparing language="it" />);
+    const link = await screen.findByRole("link", { name: "Explorer en attendant" });
     expect(link.getAttribute("href")).toBe("/lire");
   });
 
   it("shows the rest day message with a link home when no language is worked today", async () => {
     prepare.mockResolvedValue({ ok: true, data: { status: "rest-day" } });
-    render(<MissionPreparing />);
+    render(<MissionPreparing language="it" />);
     expect(await screen.findByText(/c’est un jour de repos/)).toBeTruthy();
     expect(screen.getByText(/Les révisions restent disponibles/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Retour à l’accueil" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Voir mon chemin" }).getAttribute("href")).toBe("/?langue=it");
     expect(prepare).toHaveBeenCalledTimes(1);
   });
 
   it("never writes the mission by itself when the picked content could not be loaded", () => {
-    render(<MissionPreparing pickMissing />);
+    render(<MissionPreparing language="it" pickMissing />);
     expect(screen.getByText("Le contenu que tu as choisi n’a pas pu être chargé.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Continuer sans ce contenu" }).getAttribute("href")).toBe("/mission");
+    expect(screen.getByRole("link", { name: "Continuer sans ce contenu" }).getAttribute("href")).toBe("/mission?langue=it");
     expect(prepare).not.toHaveBeenCalled();
   });
 
@@ -100,7 +100,7 @@ describe("MissionPreparing", () => {
     ];
 
     it("waits for the learner, the first content recommended and selected", () => {
-      render(<MissionPreparing proposals={proposals} />);
+      render(<MissionPreparing language="it" proposals={proposals} />);
       expect(prepare).not.toHaveBeenCalled();
       expect(screen.getByText("Recommandé")).toBeTruthy();
       expect((screen.getByRole("radio", { name: /La pausa caffè/ }) as HTMLInputElement).checked).toBe(true);
@@ -108,42 +108,48 @@ describe("MissionPreparing", () => {
 
     it("writes the mission at once, a single time, on the contents chosen on the home page", async () => {
       prepare.mockResolvedValue({ ok: true, data: { status: "ready" } });
-      render(<StrictMode><MissionPreparing proposals={proposals} autoStart /></StrictMode>);
+      render(<StrictMode><MissionPreparing language="it" proposals={proposals} autoStart /></StrictMode>);
       await vi.waitFor(() => expect(prepare).toHaveBeenCalledWith({ choices: { it: "c1" } }));
       expect(prepare).toHaveBeenCalledTimes(1);
     });
 
     it("asks again instead of starting when the content chosen on the home page is gone", () => {
-      render(<MissionPreparing proposals={proposals} autoStart pickMissing />);
+      render(<MissionPreparing language="it" proposals={proposals} autoStart pickMissing />);
       expect(prepare).not.toHaveBeenCalled();
       expect(screen.getByText("Recommandé")).toBeTruthy();
     });
 
     it("says which content comes from the reading list", () => {
-      render(<MissionPreparing proposals={[{ ...proposals[0], picked: true }]} />);
+      render(<MissionPreparing language="it" proposals={[{ ...proposals[0], picked: true }]} />);
       expect(screen.getByText("Ton choix")).toBeTruthy();
       expect(screen.queryByText("Recommandé")).toBeNull();
     });
 
     it("says when the content picked in the reading list cannot be used", () => {
-      render(<MissionPreparing proposals={proposals} pickMissing />);
+      render(<MissionPreparing language="it" proposals={proposals} pickMissing />);
       expect(screen.getByRole("status").textContent).toContain("Ce contenu ne peut pas servir aujourd’hui");
     });
 
-    it("links to the reading list of the language, keeping the choices of the others", async () => {
+    it("asks one language per screen, that of the quest first, and keeps the choices of the others for the reading list", async () => {
+      prepare.mockResolvedValue({ ok: true, data: { status: "ready" } });
       const user = userEvent.setup();
       const es = { language: "es" as const, act: "watch" as const, options: proposals[0].options.map((o) => ({ ...o, id: `es-${o.id}`, title: `ES ${o.title}` })) };
-      render(<MissionPreparing proposals={[proposals[0], es]} />);
+      render(<MissionPreparing language="es" proposals={[proposals[0], es]} />);
+      const more = () => screen.getByRole("link", { name: "Voir d’autres contenus" }).getAttribute("href");
+      expect(more()).toBe("/lire?langue=es");
       await user.click(screen.getByRole("radio", { name: /ES Buongiorno/ }));
-      const links = screen.getAllByRole("link", { name: "Voir d’autres contenus" });
-      expect(links.map((l) => l.getAttribute("href"))).toEqual(["/lire?langue=it&contenu=es-c2", "/lire?langue=es"]);
+      await user.click(screen.getByRole("button", { name: "Continuer" }));
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Et pour ta quête en italien ?");
+      expect(more()).toBe("/lire?langue=it&contenu=es-c2");
+      await user.click(screen.getByRole("button", { name: "Préparer ma quête" }));
+      expect(prepare).toHaveBeenCalledWith({ choices: { it: "c1", es: "es-c2" } });
     });
 
     it("offers to choose again when the picked content is no longer available", async () => {
       const user = userEvent.setup();
       prepare.mockResolvedValue({ ok: true, data: { status: "choice-unavailable" } });
-      render(<MissionPreparing proposals={proposals} />);
-      await user.click(screen.getByRole("button", { name: /Préparer ma mission/ }));
+      render(<MissionPreparing language="it" proposals={proposals} />);
+      await user.click(screen.getByRole("button", { name: /Préparer ma quête/ }));
       expect(await screen.findByText("Un contenu choisi n’est plus disponible.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Choisir un autre contenu" })).toBeTruthy();
       expect(prepare).toHaveBeenCalledOnce();
@@ -152,9 +158,9 @@ describe("MissionPreparing", () => {
     it("prepares the mission on the picked content", async () => {
       const user = userEvent.setup();
       prepare.mockResolvedValue({ ok: true, data: { status: "ready" } });
-      render(<MissionPreparing proposals={proposals} />);
+      render(<MissionPreparing language="it" proposals={proposals} />);
       await user.click(screen.getByRole("radio", { name: /Buongiorno/ }));
-      await user.click(screen.getByRole("button", { name: /Préparer ma mission/ }));
+      await user.click(screen.getByRole("button", { name: /Préparer ma quête/ }));
       expect(prepare).toHaveBeenCalledWith({ choices: { it: "c2" } });
       await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     });

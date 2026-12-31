@@ -60,7 +60,7 @@ test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ p
   const { errors } = collectErrors(page);
   await signIn(page, EMAIL, PASSWORD);
 
-  const start = page.getByRole("link", { name: "Commencer", exact: true });
+  const start = page.getByRole("link", { name: "Faire la quête du jour" });
   await expect(start).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await start.click();
@@ -109,9 +109,8 @@ test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ p
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Au café");
   await page.waitForLoadState("networkidle");
-  await page.goto("/chemin");
-  await expect(page.getByRole("link", { name: /1\. Saluer.*Terminé/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /2\. Au café.*Tu es ici/ })).toBeVisible();
+  // The finished unit is behind on the street.
+  await expect(page.getByRole("link", { name: /Unité 1 · fait.*Saluer/ })).toBeAttached();
   await expectNoHorizontalOverflow(page);
   await page.waitForLoadState("networkidle");
   await page.goto("/vocabulaire");

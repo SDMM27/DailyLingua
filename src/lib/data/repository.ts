@@ -19,6 +19,7 @@ import {
   writingFeedbackReviewer,
 } from "@/lib/generation/server";
 import { addDays, toDateKey } from "@/lib/domain/dates";
+import { weekStart } from "@/lib/domain/week-plan";
 import type { ProgressFacts } from "@/lib/domain/progress";
 import type { GuestTrialStatus } from "@/lib/domain/guest-trial";
 import type { PushSubscriptionInput, ReminderHours, ReminderSettings } from "@/lib/schemas/push";
@@ -228,6 +229,8 @@ export interface DailyLinguaRepository {
 
   getHistory(): Promise<MissionHistoryEntry[]>;
   getStudyDates(): Promise<DateKey[]>;
+  /** The days studied since Monday, per language: where each one stands in its week. */
+  getWeekDates(): Promise<Partial<Record<Language, DateKey[]>>>;
   /**
    * The raw facts behind the Progress page: activities completed, vocabulary reviews, words saved and
    * written productions, each with its language and instant. Nothing is stored for the page; it is
@@ -462,6 +465,10 @@ export function createMockRepository(): DailyLinguaRepository {
     },
     async getStudyDates() {
       return z.array(dateKeySchema).parse(buildMockStudyDates(today()));
+    },
+    async getWeekDates() {
+      const dates = buildMockStudyDates(today()).filter((date) => date >= weekStart(today()));
+      return Object.fromEntries(MOCK_PREFERENCES.goals.map((goal) => [goal.language, dates]));
     },
     async getProgressData() {
       return buildMockProgressFacts(today(), MOCK_PREFERENCES.timeZone);

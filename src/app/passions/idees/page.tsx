@@ -29,7 +29,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
           gardée d’ici là.
         </PageHeader>
         <Link href="/mission" className={BUTTON}>
-          Aller à ma mission
+          Aller à ma quête
         </Link>
       </>
     );

@@ -443,13 +443,13 @@ function PlacementNextStep({
         }
       : level === "A1" && beginnerUnit
         ? {
-            text: `Ton parcours débutant ${beginnerUnit.started ? "reprend" : "commence"} à l’unité ${beginnerUnit.number} : ${beginnerUnit.title}. Une unité par jour, c’est ta mission.`,
+            text: `Ton parcours débutant ${beginnerUnit.started ? "reprend" : "commence"} à l’unité ${beginnerUnit.number} : ${beginnerUnit.title}. Une unité par jour, c’est ta quête.`,
             label: `${beginnerUnit.started ? "Continuer" : "Commencer"} l’unité ${beginnerUnit.number}`,
             href: `/parcours/${language}/${beginnerUnit.id}`,
           }
         : {
-            text: "Ta mission du jour est réglée sur ce niveau : des contenus et des exercices à ta mesure.",
-            label: "Voir ma mission du jour",
+            text: "Ta quête du jour est réglée sur ce niveau : des contenus et des exercices à ta mesure.",
+            label: "Voir ma quête du jour",
             href: "/",
           };
   const primary = nextLanguage

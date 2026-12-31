@@ -9,7 +9,9 @@ import { RestDayCard } from "@/components/mission/rest-day-card";
 import { ContentChoice } from "@/components/mission/content-choice";
 import type { ContentProposal } from "@/lib/generation/generate-mission";
 import type { Language } from "@/lib/schemas/common";
-import { Card, Eyebrow, Spinner } from "@/components/ui/primitives";
+import { Spinner } from "@/components/ui/primitives";
+import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
+import { QuestNotice } from "./quest-notice";
 
 /** Another request is writing the mission: ask again after this delay, at most this many times. */
 const POLL_DELAY_MS = 4000;
@@ -25,23 +27,23 @@ type State =
   | { kind: "rest-day" }
   | { kind: "signup-required" };
 
-const BUTTON =
-  "mt-4 inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-sm font-semibold text-paper";
-
 /**
- * Shown instead of the mission while there is none. With contents to choose from, the learner picks
+ * Shown instead of the quest while it is not written. With contents to choose from, the learner picks
  * one per language first; otherwise the server is asked right away. Writing the mission can take
  * several seconds, then the page reloads. The server is idempotent, so asking again is safe.
  */
 export function MissionPreparing({
+  language,
   proposals = [],
   pickMissing,
   autoStart = false,
 }: {
+  /** The language of the quest being opened. */
+  language: Language;
   proposals?: ContentProposal[];
   /** The content picked in the reading list cannot be used. */
   pickMissing?: boolean;
-  /** The learner chose on the home page: write the mission on the first contents without asking again. */
+  /** The learner chose on the path: write the mission on the first contents without asking again. */
   autoStart?: boolean;
 }) {
   const router = useRouter();
@@ -68,7 +70,7 @@ export function MissionPreparing({
           // The action already refreshed the page; this is only a safety net.
           return router.refresh();
         case "failed":
-          return setState({ kind: "failed", message: "La mission n’a pas pu être préparée." });
+          return setState({ kind: "failed", message: "Ta quête n’a pas pu être préparée." });
         case "no-content":
           return setState({ kind: "no-content" });
         case "choice-unavailable":
@@ -82,7 +84,7 @@ export function MissionPreparing({
           if (cancelled.current) return;
       }
     }
-    setState({ kind: "failed", message: "La mission n’a pas pu être préparée." });
+    setState({ kind: "failed", message: "Ta quête n’a pas pu être préparée." });
   }, [router]);
 
   useEffect(() => {
@@ -98,11 +100,12 @@ export function MissionPreparing({
     };
   }, [run, choosing, pickNotLoaded]);
 
-  if (state.kind === "signup-required") return <TrialOverCard />;
+  if (state.kind === "signup-required") return <TrialOverCard language={language} />;
   if (state.kind === "choosing") {
     return (
       <ContentChoice
         proposals={proposals}
+        language={language}
         pickMissing={pickMissing}
         onPrepare={(picked) => {
           choices.current = picked;
@@ -111,63 +114,60 @@ export function MissionPreparing({
       />
     );
   }
-  if (state.kind === "rest-day") return <RestDayCard homeLink />;
+  if (state.kind === "rest-day") return <RestDayCard language={language} />;
 
-  return (
-    <Card>
-      <Eyebrow>Mission du jour</Eyebrow>
-      <div role="status" aria-live="polite">
-        {state.kind === "working" && (
-          <>
-            <p className="mt-2 flex items-center gap-3 font-serif text-lg">
-              <Spinner className="text-ink-soft" />
-              Préparation de ta mission…
-            </p>
-            <p className="mt-2 text-sm text-ink-soft">
-              On choisit un contenu récent dans chacune de tes langues et on rédige les exercices. Ça prend
-              quelques secondes.
-            </p>
-          </>
-        )}
-        {state.kind === "failed" && <p className="mt-2 font-serif text-lg">{state.message}</p>}
-        {state.kind === "choice-unavailable" && (
-          <p className="mt-2 font-serif text-lg">Un contenu choisi n’est plus disponible.</p>
-        )}
-        {state.kind === "pick-not-loaded" && (
-          <p className="mt-2 font-serif text-lg">Le contenu que tu as choisi n’a pas pu être chargé.</p>
-        )}
-        {state.kind === "no-content" && (
-          <p className="mt-2 font-serif text-lg">
-            Pas encore de contenu récent dans tes langues. Reviens un peu plus tard.
-          </p>
-        )}
-      </div>
-      {state.kind === "failed" && (
-        <button type="button" className={BUTTON} onClick={() => void run()}>
-          Réessayer
-        </button>
-      )}
-      {state.kind === "choice-unavailable" && (
-        // A full load, so that the proposals are read again.
-        <button type="button" className={BUTTON} onClick={() => window.location.reload()}>
-          Choisir un autre contenu
-        </button>
-      )}
-      {state.kind === "pick-not-loaded" && (
-        <div className="flex flex-wrap items-center gap-x-5">
-          <button type="button" className={BUTTON} onClick={() => window.location.reload()}>
-            Réessayer
-          </button>
-          <Link href="/mission" className="mt-4 inline-flex min-h-11 items-center text-sm underline underline-offset-4">
-            Continuer sans ce contenu
+  if (state.kind === "working") {
+    return (
+      <QuestNotice
+        language={language}
+        title={
+          <span className="flex items-center justify-center gap-3">
+            <Spinner className="text-ink-soft" />
+            Ta quête se prépare…
+          </span>
+        }
+      >
+        Les exercices s’écrivent. Ça prend quelques secondes.
+      </QuestNotice>
+    );
+  }
+  if (state.kind === "no-content") {
+    return (
+      <QuestNotice
+        language={language}
+        title="Pas encore de contenu récent dans tes langues."
+        action={
+          <Link href="/lire" className={ACCENT_BUTTON}>
+            Explorer en attendant
           </Link>
-        </div>
-      )}
-      {state.kind === "no-content" && (
-        <Link href="/lire" className={BUTTON}>
-          Voir les lectures
-        </Link>
-      )}
-    </Card>
+        }
+      >
+        Reviens un peu plus tard.
+      </QuestNotice>
+    );
+  }
+  // A full load where the proposals must be read again.
+  const [title, label, onClick] = {
+    failed: [state.kind === "failed" ? state.message : "", "Réessayer", () => void run()] as const,
+    "choice-unavailable": ["Un contenu choisi n’est plus disponible.", "Choisir un autre contenu", () => window.location.reload()] as const,
+    "pick-not-loaded": ["Le contenu que tu as choisi n’a pas pu être chargé.", "Réessayer", () => window.location.reload()] as const,
+  }[state.kind];
+  return (
+    <QuestNotice
+      language={language}
+      title={title}
+      action={
+        <>
+          <button type="button" className={ACCENT_BUTTON} onClick={onClick}>
+            {label}
+          </button>
+          {state.kind === "pick-not-loaded" && (
+            <Link href={`/mission?langue=${language}`} className="flex min-h-12 items-center justify-center text-sm font-semibold text-ink-soft underline underline-offset-4">
+              Continuer sans ce contenu
+            </Link>
+          )}
+        </>
+      }
+    />
   );
 }

@@ -7,6 +7,7 @@ import type { PushSubscriptionInput, ReminderHours, ReminderSettings } from "@/l
 import { PINYIN_PRACTICE_LENGTH } from "@/lib/schemas/pinyin";
 import { buildAlphabetCheck, gradeAlphabetCheck, type AlphabetCheckResult, type AlphabetPracticeResult } from "@/lib/domain/alphabet";
 import { addDays, toDateKey } from "@/lib/domain/dates";
+import { weekStart } from "@/lib/domain/week-plan";
 import { GRAMMAR_MASTERED_BOX, planGrammarPractice, type GrammarPracticeResult } from "@/lib/domain/grammar";
 import { recurringCorrectionIndexes } from "@/lib/domain/production-stats";
 import { guestTrialStatus, type GuestTrialStatus } from "@/lib/domain/guest-trial";
@@ -110,7 +111,7 @@ import {
   type WordLookupResult,
 } from "@/lib/schemas/vocabulary";
 import { normalizeTermKey } from "@/lib/domain/vocabulary-import";
-import { CHOICE_UNAVAILABLE, type ContentProposal, type GenerateMissionOutcome } from "@/lib/generation/generate-mission";
+import { CHOICE_UNAVAILABLE, type ContentProposal, type GenerateMissionOutcome, type StudyDates } from "@/lib/generation/generate-mission";
 import type { ReplaceSessionOutcome } from "@/lib/generation/replace-session";
 import { generationMetaSchema } from "@/lib/schemas/generation";
 import {
@@ -398,9 +399,9 @@ export function createSupabaseRepository(
      */
     reserveGuestMission?: (userId: string, date: DateKey) => Promise<boolean>;
     /** Writes the mission of a day (service role, server only). Absent: preparing is not configured. */
-    prepareMission?: (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>, studyDates?: readonly DateKey[]) => Promise<GenerateMissionOutcome>;
+    prepareMission?: (userId: string, date: DateKey, choices?: Partial<Record<Language, string>>, studyDates?: StudyDates) => Promise<GenerateMissionOutcome>;
     /** Lists the contents to choose from for a day's mission (service role, server only). Absent: no choice. */
-    proposeContents?: (userId: string, date: DateKey, pickedIds?: readonly string[], studyDates?: readonly DateKey[]) => Promise<ContentProposal[]>;
+    proposeContents?: (userId: string, date: DateKey, pickedIds?: readonly string[], studyDates?: StudyDates) => Promise<ContentProposal[]>;
     /** Swaps the content of a session for another readable one (service role, server only). Absent: not configured. */
     replaceSession?: (userId: string, sessionId: string) => Promise<ReplaceSessionOutcome>;
     /** Reviews a written production (service role, server only). Absent: reviews are off. */
@@ -521,9 +522,9 @@ export function createSupabaseRepository(
   }
 
   /** The days studied place the learner in the week; when they cannot be read, the calendar does. */
-  async function studyDatesForWeek(): Promise<DateKey[] | undefined> {
+  async function studyDatesForWeek(): Promise<StudyDates | undefined> {
     try {
-      return await getStudyDates();
+      return await getWeekDates();
     } catch (error) {
       console.warn("week: no study dates:", error);
       return undefined;
@@ -532,7 +533,7 @@ export function createSupabaseRepository(
 
   async function prepareTodayMission(choices?: Partial<Record<Language, string>>): Promise<PrepareMissionResult> {
     if (!options.prepareMission) {
-      throw new UserFacingError("La préparation des missions n’est pas configurée sur ce serveur.");
+      throw new UserFacingError("La préparation des quêtes n’est pas configurée sur ce serveur.");
     }
     // The trial limits are checked before the model is called.
     const today = await getToday();
@@ -544,7 +545,7 @@ export function createSupabaseRepository(
         guestDates.includes(today) || !options.reserveGuestMission || (await options.reserveGuestMission(userId, today));
       if (!reserved) {
         throw new UserFacingError(
-          "Trop de missions d’essai aujourd’hui. Réessaie demain, ou crée un compte pour continuer.",
+          "Trop de quêtes d’essai aujourd’hui. Réessaie demain, ou crée un compte pour continuer.",
         );
       }
     }
@@ -577,7 +578,7 @@ export function createSupabaseRepository(
     if (!session) throw new UserFacingError("Cette session est introuvable.");
     // Only today's mission: the daily limit is per mission, so past ones would make it unbounded.
     if (session.missions.mission_date !== (await getToday())) {
-      throw new UserFacingError("Seul le contenu de la mission du jour peut être remplacé.");
+      throw new UserFacingError("Seul le contenu de la quête du jour peut être remplacé.");
     }
     // Recorded first and kept whatever the outcome: the content is not proposed again, and the
     // rows tell the editor which contents cannot be read.
@@ -691,6 +692,53 @@ export function createSupabaseRepository(
     const lessonDays = unwrap(lessons, "jours étudiés (leçons)").flatMap((row) => (row.finished_at ? [toDateKey(new Date(row.finished_at), timeZone)] : []));
     const days = new Set([...unwrap(missions, "jours étudiés").map((r) => r.mission_date), ...reviews, ...unitDays, ...lessonDays]);
     return z.array(dateKeySchema).parse([...days].sort());
+  }
+
+  async function getWeekDates(): Promise<Partial<Record<Language, DateKey[]>>> {
+    // Same events as `getStudyDates`, kept apart per language and read from Monday only.
+    const monday = weekStart(await getToday());
+    // Instants are read from the day before: Monday starts earlier than in UTC for some learners.
+    const since = `${addDays(monday, -1)}T00:00:00Z`;
+    const [missions, reviews, units, lessons, profile] = await Promise.all([
+      client
+        .from("mission_sessions")
+        .select("language, missions!inner ( mission_date ), mission_activities!inner ( activity_progress!inner ( completed_at ) )")
+        .eq("user_id", userId)
+        .gte("missions.mission_date", monday)
+        .not("mission_activities.activity_progress.completed_at", "is", null),
+      readAll("jours de révision de la semaine", (from, to) =>
+        client
+          .from("vocabulary_reviews")
+          .select("reviewed_on, vocabulary_items!inner ( language )")
+          .eq("user_id", userId)
+          .gte("reviewed_on", monday)
+          .order("id")
+          .range(from, to),
+      ),
+      client.from("unit_progress").select("unit_id, steps, passed_at").eq("user_id", userId),
+      client.from("custom_lessons").select("language, finished_at").eq("user_id", userId).gte("finished_at", since),
+      client.from("profiles").select("time_zone").eq("id", userId).single(),
+    ]);
+    const timeZone = unwrap(profile, "profil").time_zone;
+    const dates: Partial<Record<Language, DateKey[]>> = {};
+    const add = (language: string | undefined, date: string) => {
+      const parsed = languageSchema.safeParse(language);
+      if (!parsed.success || date < monday) return;
+      const days = (dates[parsed.data] ??= []);
+      if (!days.includes(date)) days.push(date);
+    };
+    const addInstant = (language: string | undefined, instant: string) => {
+      const at = new Date(instant);
+      if (!Number.isNaN(at.getTime())) add(language, toDateKey(at, timeZone));
+    };
+    for (const row of unwrap(missions, "jours de la semaine")) add(row.language, row.missions.mission_date);
+    for (const row of reviews) add(row.vocabulary_items.language, row.reviewed_on);
+    for (const row of unwrap(units, "jours de la semaine (parcours)")) {
+      const language = getUnit(row.unit_id)?.language;
+      for (const instant of [...Object.values((row.steps ?? {}) as Record<string, string>), row.passed_at]) if (instant) addInstant(language, instant);
+    }
+    for (const row of unwrap(lessons, "jours de la semaine (leçons)")) if (row.finished_at) addInstant(row.language, row.finished_at);
+    return dates;
   }
 
   /** Distinct days with a vocabulary review, read page by page (PostgREST caps a response at 1000 rows). */
@@ -1079,7 +1127,7 @@ export function createSupabaseRepository(
       case "not-writing":
         throw new UserFacingError("Seule la production écrite peut être corrigée.");
       case "expired":
-        throw new UserFacingError("La correction n’est possible que le jour de la mission.");
+        throw new UserFacingError("La correction n’est possible que le jour de la quête.");
       case "ready":
         await addRecurringCorrectionCards(sessionId, outcome.feedback, today);
         return outcome;
@@ -2224,6 +2272,7 @@ export function createSupabaseRepository(
     saveExpression,
     getHistory,
     getStudyDates,
+    getWeekDates,
     getProgressData,
     listProductions,
     listCorrectionCards,

@@ -18,14 +18,14 @@ export default async function HistoryPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Historique" title="Missions passées">
+      <PageHeader eyebrow="Historique" title="Quêtes passées">
         Les contenus restent accessibles à leur source d’origine.{" "}
         <Link href="/productions" className="font-medium text-ink underline underline-offset-4">
           Voir mes productions écrites
         </Link>
       </PageHeader>
       {history.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">Aucune mission terminée pour l’instant.</p>
+        <p className="py-8 text-center text-sm text-muted">Aucune quête terminée pour l’instant.</p>
       ) : (
         <ol className="space-y-4">
           {history.map((entry) => (
@@ -41,7 +41,7 @@ export default async function HistoryPage() {
                 </div>
                 <ProgressBar
                   value={entry.completedMinutes / entry.budgetMinutes}
-                  label={`Mission du ${formatLongDate(entry.date)}`}
+                  label={`Quête du ${formatLongDate(entry.date)}`}
                   className="mt-3"
                 />
                 <ul className="mt-4 space-y-3">

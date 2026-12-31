@@ -265,7 +265,7 @@ export function PreferencesForm({
               </label>
               {!languages.includes(goal.language) && (
                 <p className="mt-2 rounded-xl bg-surface-sunk px-3 py-2 text-xs leading-relaxed text-ink-soft">
-                  Plus aucune source de contenus n’est disponible pour cette langue : les missions ne pourront
+                  Plus aucune source de contenus n’est disponible pour cette langue : les quêtes ne pourront
                   pas en proposer. Tu peux la garder ou la retirer.
                 </p>
               )}
@@ -436,7 +436,7 @@ export function PreferencesForm({
         </div>
       </Section>
 
-      <Section title="Mission du matin" hint="Heure de préparation de la mission quotidienne.">
+      <Section title="Quête du matin" hint="Heure de préparation de la quête quotidienne.">
         <div className="flex items-center justify-between gap-4">
           <label htmlFor="generation-time" className="text-sm text-ink-soft">
             Prête chaque jour à

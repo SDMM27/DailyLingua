@@ -45,20 +45,13 @@ function details() {
 }
 
 describe("FurtherBlock", () => {
-  it("stays folded while the mission is not finished", () => {
-    render(<FurtherBlock {...base} languages={[...base.languages]} finished={false} musicStyles={["rock"]} />);
+  it("starts folded", () => {
+    render(<FurtherBlock {...base} languages={[...base.languages]} musicStyles={["rock"]} />);
     expect(details().open).toBe(false);
-    expect(screen.queryByText("Mission terminée")).toBeNull();
-  });
-
-  it("opens once the mission is finished", () => {
-    render(<FurtherBlock {...base} languages={[...base.languages]} finished musicStyles={["rock"]} />);
-    expect(details().open).toBe(true);
-    expect(screen.getByText("Mission terminée")).toBeTruthy();
   });
 
   it("shows each language's contents and the words still due", () => {
-    render(<FurtherBlock {...base} languages={[...base.languages]} finished musicStyles={["rock"]} />);
+    render(<FurtherBlock {...base} languages={[...base.languages]} musicStyles={["rock"]} />);
     expect(screen.getByText("Contenus russes")).toBeTruthy();
     expect(screen.getByText("Contenus italiens")).toBeTruthy();
     const link = screen.getByRole("link", { name: /4 mots encore à revoir/ });
@@ -67,7 +60,7 @@ describe("FurtherBlock", () => {
   });
 
   it("shows the song of the day without loading YouTube before the tap", () => {
-    const { container } = render(<FurtherBlock {...base} languages={[...base.languages]} finished musicStyles={["rock"]} />);
+    const { container } = render(<FurtherBlock {...base} languages={[...base.languages]} musicStyles={["rock"]} />);
     expect(screen.getByText(/Chanson du jour/)).toBeTruthy();
     expect(container.querySelector("iframe")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Écouter la playlist/ }));
@@ -77,12 +70,12 @@ describe("FurtherBlock", () => {
   });
 
   it("has no music card for a language without songs", () => {
-    render(<FurtherBlock {...base} languages={[...base.languages]} finished musicStyles={["rock"]} />);
+    render(<FurtherBlock {...base} languages={[...base.languages]} musicStyles={["rock"]} />);
     expect(screen.getAllByText(/Musique ·/)).toHaveLength(1);
   });
 
   it("asks for styles when none is chosen and saves them once", async () => {
-    render(<FurtherBlock {...base} languages={[...base.languages]} finished musicStyles={[]} />);
+    render(<FurtherBlock {...base} languages={[...base.languages]} musicStyles={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Rock" }));
     fireEvent.click(screen.getByRole("button", { name: "Pop" }));
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer mes styles" }));
@@ -93,7 +86,7 @@ describe("FurtherBlock", () => {
 
   it("goes back to the previous styles when saving fails", async () => {
     saveMusicStyles.mockResolvedValue({ ok: false, error: "Une erreur est survenue." });
-    render(<FurtherBlock {...base} languages={[...base.languages]} finished musicStyles={["rock"]} />);
+    render(<FurtherBlock {...base} languages={[...base.languages]} musicStyles={["rock"]} />);
     fireEvent.click(screen.getByRole("button", { name: "Changer mes styles" }));
     fireEvent.click(screen.getByRole("button", { name: "Pop" }));
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer mes styles" }));
@@ -102,7 +95,7 @@ describe("FurtherBlock", () => {
   });
 
   it("never saves in the demo", async () => {
-    render(<FurtherBlock {...base} languages={[...base.languages]} finished musicStyles={[]} persist={false} />);
+    render(<FurtherBlock {...base} languages={[...base.languages]} musicStyles={[]} persist={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Rap / hip-hop" }));
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer mes styles" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Changer mes styles" })).toBeTruthy());

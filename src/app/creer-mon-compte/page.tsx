@@ -14,7 +14,7 @@ export default async function CreateAccountPage() {
   return (
     <div className="mx-auto max-w-md pt-6">
       <PageHeader eyebrow="Compte d’essai" title="Créer mon compte">
-        Ton compte garde tout ce que tu as fait pendant l’essai : langues, missions, vocabulaire et progression.
+        Ton compte garde tout ce que tu as fait pendant l’essai : langues, quêtes, vocabulaire et progression.
         Indique ton adresse e-mail : tu recevras un lien pour la confirmer et choisir ton mot de passe.
       </PageHeader>
       <UpgradeGuestForm />

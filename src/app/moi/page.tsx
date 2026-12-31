@@ -124,7 +124,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         <QuietRow href="/vocabulaire" icon={CardsIcon} title="Mes mots" hint={`${vocabulary.length} mot${vocabulary.length > 1 ? "s" : ""} gardé${vocabulary.length > 1 ? "s" : ""}`} />
         <QuietRow href={`/progres?langue=${goal.language}`} icon={FlameIcon} title="Progrès" hint="Semaine, activité, badges" />
         <QuietRow href="/productions" icon={PenIcon} title="Mes textes corrigés" />
-        <QuietRow href="/historique" icon={HistoryIcon} title="Historique des missions" />
+        <QuietRow href="/historique" icon={HistoryIcon} title="Historique des quêtes" />
         <QuietRow href="/preferences" icon={SlidersIcon} title="Réglages" hint="Langues, temps, sujets, compte" />
       </nav>
     </div>

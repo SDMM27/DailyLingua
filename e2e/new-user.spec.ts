@@ -79,7 +79,7 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   await page.getByLabel("Mot de passe").fill(PASSWORD);
   await page.getByRole("button", { name: "Créer mon compte" }).click();
 
-  // First run: one question per screen (language, level, tastes, time). « Je me débrouille » keeps the mission on
+  // First run: one question per screen (language, level, tastes, time). « Je me débrouille » keeps the quest on
   // authentic content (a beginner would follow the unit path instead) and sends the learner to the level test.
   await expect(page).toHaveURL(/\/bienvenue$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Quelle langue veux-tu apprendre ?");
@@ -102,18 +102,30 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   await expect(page).toHaveURL(/\/niveau$/);
   await expect(page.getByText("Pas encore évalué")).toBeVisible();
   // The one way on while the language is untested: records the skip, then opens the mission.
-  await page.getByRole("button", { name: "Plus tard, voir ma mission" }).click();
+  await page.getByRole("button", { name: "Plus tard, voir ma quête" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-  // Today's mission: the learner picks a content (the recommended one is selected), then the
-  // mission is written (template generator).
-  await page.goto("/mission");
+  // Today's quest, from the path: the learner picks a content (the recommended one is selected), then
+  // the quest is written (template generator).
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /Faire la quête du jour/ })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.goto("/mission?langue=it");
   await expect(page.getByText("Recommandé").first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await page.getByRole("button", { name: "Préparer ma mission" }).click();
+  await page.getByRole("button", { name: "Préparer ma quête" }).click();
   await expect(page.getByText("Exercices simplifiés")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mission du jour");
+  await expectNoHorizontalOverflow(page);
+  // One step at a time, up to the end; Leo then walks to the next place.
+  await page.getByRole("button", { name: /^J’ai (lu|écouté|regardé)$/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Réagis");
+  await page.waitForTimeout(500); // a second tap this soon is taken for a double tap
+  await page.getByRole("button", { name: "J’ai terminé" }).click();
+  await expectNoHorizontalOverflow(page);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("link", { name: "Voir mon chemin" }).click();
+  await expect(page.getByText("Quête faite")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   // Vocabulary: add a word.

@@ -22,7 +22,7 @@ import type { LessonIdeasResult } from "@/lib/schemas/passion";
 import { createFailoverParseClient } from "./anthropic-client";
 import { createSupabaseLessonIdeasStore, suggestLessonIdeas, type IdeasParseClient, type LessonIdeasRequest } from "./lesson-ideas";
 import { createLessonWriterDeps } from "./write-custom-lesson";
-import type { ContentProposal, GenerateMissionOutcome } from "./generate-mission";
+import type { ContentProposal, GenerateMissionOutcome, StudyDates } from "./generate-mission";
 import { createContentProposer, createMissionPreparer, createSessionReplacer } from "./preparer";
 import type { Language } from "@/lib/schemas/common";
 import type { ReplaceSessionOutcome } from "./replace-session";
@@ -49,7 +49,7 @@ export async function prepareMission(
   userId: string,
   date: DateKey,
   choices?: Partial<Record<Language, string>>,
-  studyDates?: readonly DateKey[],
+  studyDates?: StudyDates,
 ): Promise<GenerateMissionOutcome> {
   return createMissionPreparer(createSupabaseAdminClient(), { log: console.warn })(userId, date, choices, studyDates);
 }
@@ -59,7 +59,7 @@ export async function proposeMissionContents(
   userId: string,
   date: DateKey,
   pickedIds?: readonly string[],
-  studyDates?: readonly DateKey[],
+  studyDates?: StudyDates,
 ): Promise<ContentProposal[]> {
   return createContentProposer(createSupabaseAdminClient(), { log: console.warn })(userId, date, pickedIds, studyDates);
 }
