@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 const show = (props: Partial<Parameters<typeof WeekTopicChoice>[0]> = {}) =>
-  render(<WeekTopicChoice language="ru" interests={["sport", "cinéma"]} current="sport" next="/mission?langue=ru" questReady={false} {...props} />);
+  render(<WeekTopicChoice language="ru" interests={["sport", "cinéma"]} current="sport" next="/mission?langue=ru" skip="/mission?langue=ru&sujet=plus-tard" questReady={false} {...props} />);
 
 describe("WeekTopicChoice", () => {
   it("saves the subject, then goes on", async () => {
@@ -26,6 +26,12 @@ describe("WeekTopicChoice", () => {
     await user.click(screen.getByRole("button", { name: "C’est parti" }));
     expect(setWeekTopic).toHaveBeenCalledWith({ language: "ru", topic: "cinéma" });
     expect(router.push).toHaveBeenCalledWith("/mission?langue=ru");
+  });
+
+  it("goes back to the language asked before", async () => {
+    show({ language: "it", back: "/sujet?langue=ru&pour=ru" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Étape précédente" }));
+    expect(router.push).toHaveBeenCalledWith("/sujet?langue=ru&pour=ru");
   });
 
   it("offers a surprise", async () => {

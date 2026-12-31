@@ -19,6 +19,8 @@ export function WeekTopicChoice({
   interests,
   current,
   next,
+  back,
+  skip,
   questReady,
 }: {
   language: Language;
@@ -29,6 +31,10 @@ export function WeekTopicChoice({
   current: Topic | null;
   /** Where to go once the choice is saved. */
   next: Route;
+  /** The subject asked just before, in another language. */
+  back?: Route;
+  /** The way on when the choice cannot be saved. */
+  skip: Route;
   /** Today's quest is written: the choice counts from the next one. */
   questReady: boolean;
 }) {
@@ -62,6 +68,7 @@ export function WeekTopicChoice({
   return (
     <QuestFrame
       language={language}
+      onBack={back && (() => router.push(back))}
       footer={
         <>
           {error && (
@@ -73,7 +80,7 @@ export function WeekTopicChoice({
             {pending ? "Un instant…" : "C’est parti"}
           </button>
           {error && (
-            <Link href={`/mission?langue=${language}&sujet=plus-tard`} className="flex min-h-12 items-center justify-center text-sm font-semibold text-ink-soft underline underline-offset-4">
+            <Link href={skip} className="flex min-h-12 items-center justify-center text-sm font-semibold text-ink-soft underline underline-offset-4">
               Continuer sans choisir
             </Link>
           )}

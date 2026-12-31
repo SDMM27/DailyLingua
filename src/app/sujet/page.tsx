@@ -35,6 +35,8 @@ export default async function SubjectPage({ searchParams }: { searchParams: Prom
       interests={topics}
       current={quest.subject.chosen === undefined ? (quest.subject.topic ?? null) : quest.subject.chosen}
       next={next as Route}
+      back={target && target !== language ? (`/sujet?langue=${target}&pour=${target}` as Route) : undefined}
+      skip={(target ? `${questHref(target)}&sujet=plus-tard` : pathHref(language)) as Route}
       questReady={quest.worked && (quest.session !== null || quest.leftOut)}
     />
   );

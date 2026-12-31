@@ -544,7 +544,13 @@ export async function proposeContents(
   const actOf = (goal: Preferences["goals"][number]) => weekStep(goal.days, studiedOn(input.studyDates, goal.language), input.date).act;
   const leads = new Map(
     await Promise.all(
-      [...poolOptions].map(async ([language, options]) => [language, await loadLeads(input.store, options, actOf(options.goal), input.log ?? (() => {}))] as const),
+      [...poolOptions].map(async ([language, options]) => {
+        const found = await loadLeads(input.store, options, actOf(options.goal), input.log ?? (() => {}));
+        // The pool of a chosen subject holds nothing else: with too few contents of it, the others complete the choice.
+        const known = new Map([...(pools.get(language) ?? []), ...found].map((c) => [c.id, c]));
+        const enough = !options.topic || [...known.values()].filter((c) => !excludeIds.has(c.id)).length >= PROPOSALS;
+        return [language, enough ? found : [...found, ...((await loadUsablePool(input.store, { ...options, topic: undefined })) ?? [])]] as const;
+      }),
     ),
   );
   return todays.flatMap((goal) => {
@@ -561,8 +567,13 @@ export async function proposeContents(
     const subject = act === "free" ? undefined : ranking.featuredTopic;
     const varied = diversePicks(all.slice(0, PROPOSAL_WINDOW), PROPOSALS, featured);
     // The subject was chosen for the week: the choice of the day is between contents of it, of the act's kind first.
-    const alike = subject && all[0] && isFeatured(all[0], options) ? all.filter((c) => c.type === all[0].type && isFeatured(c, options)) : [];
-    const proposed = [...new Set([...alike, ...varied])].slice(0, PROPOSALS);
+    const onSubject = subject ? all.filter((c) => isFeatured(c, options)) : [];
+    const alike = onSubject.filter((c) => c.type === all[0].type);
+    const proposed =
+      options.topic && onSubject.length > 0
+        ? // Chosen by the learner: the subject comes before the kind of content, which keeps the last place when the subject has none.
+          [...new Set([...alike, ...onSubject.slice(0, alike.length > 0 ? undefined : PROPOSALS - 1), ...varied])].slice(0, PROPOSALS)
+        : [...new Set([...(alike[0]?.id === all[0]?.id ? alike : []), ...varied])].slice(0, PROPOSALS);
     const picks = picked ? [picked, ...proposed.filter((c) => c.id !== picked.id)].slice(0, PROPOSALS) : proposed;
     if (picks.length === 0) return [];
     return [
