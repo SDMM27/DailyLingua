@@ -241,6 +241,15 @@ describe("VocabularyView", () => {
     expect((await screen.findByRole("heading", { level: 1, name: "Mes mots" }))).toBeTruthy();
   });
 
+  it("closes what was open over a screen when the phone goes back", async () => {
+    const user = setup();
+    await user.click(screen.getByRole("button", { name: /Chercher ou ajouter un mot/ }));
+    await user.click(screen.getByRole("button", { name: "Filtrer" }));
+    window.history.back();
+    expect(await screen.findByRole("heading", { level: 1, name: "Mes mots" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("goes back to the first screen when the page was opened on another one", async () => {
     window.history.replaceState(null, "", "/vocabulaire?vue=listes");
     const user = setup({ vue: "listes" });

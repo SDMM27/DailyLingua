@@ -72,7 +72,7 @@ export const FIELD = "min-h-13 w-full rounded-[14px] border-2 border-line bg-sur
 /** For a `<select>`: the same look on every device, with its own arrow. */
 export const SELECT = `${FIELD} select-arrow`;
 export const QUIET_LINK = "mx-auto flex min-h-11 items-center px-2 text-sm text-ink-soft underline underline-offset-4";
-export const OUTLINE_BUTTON = "flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-line px-5 text-[17px] font-bold disabled:opacity-40";
+export const OUTLINE_BUTTON = "flex min-h-14 w-full items-center justify-center rounded-2xl border-2 border-line px-5 py-2 text-[17px] font-bold wrap-anywhere disabled:opacity-40";
 const CHIP = "min-h-11 rounded-full border px-4 text-[15px] transition-colors disabled:opacity-60";
 
 export function chipClass(on: boolean): string {

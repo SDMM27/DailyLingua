@@ -111,6 +111,13 @@ export function VocabularyView({
   /** The words being reviewed, fixed when the session starts: grading one doesn't reshuffle them. */
   const [queue, setQueue] = useState<VocabularyItem[] | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  // The phone's « back » changes the screen underneath: what was open over it goes away too.
+  const [under, setUnder] = useState(screen);
+  if (under !== screen) {
+    setUnder(screen);
+    setSheet(null);
+    setQueue(null);
+  }
   const [query, setQuery] = useState("");
   /** Until the learner picks one, the language shown. */
   const [languageChoice, setLanguageFilter] = useState<Language | "all" | null>(null);
