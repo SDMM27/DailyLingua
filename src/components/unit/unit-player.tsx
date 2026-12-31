@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransiti
 import { recordUnitStep, submitUnitTest } from "@/app/actions/units";
 import { callAction } from "@/components/app-update/call-action";
 import { EpisodePlayer, type EpisodeScore } from "@/components/episode/episode-player";
+import { Settling } from "@/components/episode/settling";
 import { Stage } from "@/components/episode/stage";
 import { ArrowLeftIcon, CloseIcon } from "@/components/icons";
 import { accentVars } from "@/components/ui/language-style";
@@ -237,7 +238,7 @@ export function UnitPlayer({
     const finished = played ? 1 : Number(current.lesson.slice(1)) - 1;
     const phrases = unit.keyPhrases.slice((finished - 1) * PHRASES_PER_LESSON, finished * PHRASES_PER_LESSON);
     return (
-      <div className="voyage space-y-6" style={accentVars(unit.language)}>
+      <Settling className="voyage space-y-6" style={accentVars(unit.language)}>
         {played ? (
           <Celebration
             eyebrow={`${played.score.first} sur ${played.score.total} du premier coup`}
@@ -314,7 +315,7 @@ export function UnitPlayer({
             M’arrêter là pour aujourd’hui
           </Link>
         </div>
-      </div>
+      </Settling>
     );
   }
 

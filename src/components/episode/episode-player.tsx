@@ -7,6 +7,7 @@ import { PRIMARY_BUTTON } from "@/components/unit/item-view";
 import { accentVars } from "@/components/ui/language-style";
 import { clipOf, unbroken, type Arrow, type Beat, type BuildBeat, type ChoiceBeat, type Clip, type Episode, type PairsBeat } from "@/lib/episodes";
 import type { SituationUnit } from "@/lib/schemas/unit";
+import { Settling } from "./settling";
 import { useMuted, useSound } from "./sound";
 import { Stage } from "./stage";
 
@@ -127,7 +128,7 @@ export function EpisodePlayer({ unit, episode, onLeave, onDone }: { unit: Situat
             {unbroken(beat.ask)}
           </h1>
           {failed && <p className="text-sm text-muted">Le son ne passe pas. Tu peux lire la phrase.</p>}
-          <Settling key={`${index}:${solved}`}>
+          <Settling key={`${index}:${solved}`} className="space-y-4">
             {solved ? (
               <>
                 {shownClip && <Line clip={clip(shownClip)} language={unit.language} onPlay={play} />}
@@ -156,16 +157,6 @@ export function EpisodePlayer({ unit, episode, onLeave, onDone }: { unit: Situat
       </section>
     </div>
   );
-}
-
-/** What has just appeared does not take a tap at once: the second tap of a quick double one would answer it. */
-function Settling({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setReady(true), 400);
-    return () => clearTimeout(timer);
-  }, []);
-  return <div className={`space-y-4 ${ready ? "" : "pointer-events-none"}`}>{children}</div>;
 }
 
 function SpeakerIcon({ off = false, size = 22 }: { off?: boolean; size?: number }) {

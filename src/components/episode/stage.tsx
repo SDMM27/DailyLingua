@@ -23,9 +23,9 @@ export function Stage({
     return (
       <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
         <CafeScene height={300} className="!h-full" />
-        <svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 size-full">
-          {/* In the foreground, on this side of the counter: cut at the waist. */}
-          <g transform="translate(76 372) scale(1.25)">
+        <svg viewBox="0 0 390 300" preserveAspectRatio="xMinYMax slice" className="absolute inset-0 size-full">
+          {/* In the foreground, on this side of the counter: cut at the waist, whole on the left at any height. */}
+          <g transform="translate(60 372) scale(1.25)">
             <g className="episode-hero">
               <Figure who="leo" mood={mood} />
             </g>
