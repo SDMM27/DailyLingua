@@ -57,7 +57,7 @@ export function WeekTopicChoice({
   const option = (value: Topic | null, label: string, hint?: string) => (
     <label
       key={label}
-      className={`flex min-h-14 cursor-pointer flex-col justify-center rounded-2xl border-2 border-line bg-surface px-4 py-2 has-checked:border-[var(--accent)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${value ? "" : "col-span-2"}`}
+      className={`relative flex min-h-14 cursor-pointer flex-col justify-center rounded-2xl border-2 border-line bg-surface px-4 py-2 has-checked:border-[var(--accent)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${value ? "" : "col-span-2"}`}
     >
       <input type="radio" name="topic" checked={topic === value} onChange={() => setTopic(value)} className="sr-only" />
       <span className="font-semibold">{label}</span>

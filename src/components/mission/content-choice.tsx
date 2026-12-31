@@ -89,7 +89,7 @@ export function ContentChoice({
         {options.map((option, index) => (
           <label
             key={option.id}
-            className="flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-3.5 has-checked:border-[var(--accent)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+            className="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-3.5 has-checked:border-[var(--accent)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
           >
             <input
               type="radio"
@@ -101,7 +101,7 @@ export function ContentChoice({
             />
             <span className="min-w-0 flex-1">
               {index === 0 && <span className="block text-[13px] font-bold text-[color-mix(in_srgb,var(--accent)_80%,var(--ink))]">{picked ? "Ton choix" : "Recommandé"}</span>}
-              <span lang={language} dir="auto" className="line-clamp-3 font-serif text-[17px] leading-snug font-semibold">
+              <span lang={language} dir="auto" className="line-clamp-3 font-serif text-[17px] wrap-anywhere leading-snug font-semibold">
                 {option.title}
               </span>
               <span className="mt-1 block text-sm text-ink-soft">
