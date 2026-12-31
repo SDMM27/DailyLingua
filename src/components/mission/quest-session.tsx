@@ -135,7 +135,12 @@ export function QuestSession({
         language={language}
         bodyRef={body}
         footer={
-          <>
+          // The links take the place of the last button: a double tap on it must not leave this screen.
+          <div onClickCapture={(event) => {
+            if (Date.now() - settledAt.current >= DOUBLE_TAP_MS) return;
+            event.preventDefault();
+            event.stopPropagation();
+          }}>
             {alert}
             <Link href={pathHref(language, finished)} className={ACCENT_BUTTON}>
               Voir mon chemin
@@ -145,7 +150,7 @@ export function QuestSession({
                 {nextQuest.label}
               </Link>
             )}
-          </>
+          </div>
         }
       >
         <div className="-mx-1 pt-1 sm:mx-0">
@@ -229,7 +234,11 @@ export function QuestSession({
                 <p className="mt-1 text-[15px] leading-relaxed text-ink-soft">{content.summary}</p>
               </details>
             )}
-            <QuestionStep language={language} question={question} chosen={answers[question.id]} onAnswer={(index) => onAnswer(question.id, index)} />
+            <QuestionStep language={language} question={question} chosen={answers[question.id]} onAnswer={(index) => {
+                onAnswer(question.id, index);
+                // The answer pressed is no longer a button: the keyboard goes on from the question.
+                heading.current?.focus({ preventScroll: true });
+              }} />
             {!answered && (!content.transcriptAvailable || aiWritten) && (
               <p className="mt-4 text-[13px] leading-snug text-muted">
                 {!content.transcriptAvailable && `Question sur le titre et la présentation, pas sur ${verbs.notAbout}. `}

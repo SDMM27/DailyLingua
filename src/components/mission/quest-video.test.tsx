@@ -156,6 +156,21 @@ describe("video session", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("À retenir");
   });
 
+  it("stays on the last screen on a double tap", async () => {
+    const user = userEvent.setup();
+    open({ completedActivityIds: ["it-quiz", "it-watch", "it-vocab"] });
+    vi.spyOn(Date, "now").mockImplementation(() => 6_000_000);
+    await user.click(button("J’ai terminé"));
+    const followed = vi.fn((event: Event) => event.preventDefault());
+    const link = screen.getByRole("link", { name: "Voir mon chemin" });
+    link.addEventListener("click", followed);
+    await user.click(link);
+    expect(followed).not.toHaveBeenCalled();
+    vi.spyOn(Date, "now").mockImplementation(() => 6_001_000);
+    await user.click(link);
+    expect(followed).toHaveBeenCalledOnce();
+  });
+
   it("leaves with Escape, but not from a field", async () => {
     const user = userEvent.setup();
     open({ completedActivityIds: ["it-quiz", "it-watch", "it-vocab"] });

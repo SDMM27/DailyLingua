@@ -48,7 +48,7 @@ export function RoadStops({ stops }: { stops: readonly Stop[] }) {
             <span className="block font-serif text-[17px] leading-tight font-semibold">{stop.title}</span>
           </>
         );
-        const card = "relative block w-full rounded-2xl border border-line bg-surface px-4 py-3 text-left";
+        const card = "relative block w-full rounded-2xl border border-line bg-surface text-left";
         return (
           <li
             key={stop.key}
@@ -61,13 +61,13 @@ export function RoadStops({ stops }: { stops: readonly Stop[] }) {
             </div>
             <div className="min-w-0 flex-1">
               {stop.href ? (
-                <Link href={stop.href} className={card}>
+                <Link href={stop.href} className={`${card} px-4 py-3`}>
                   {label}
                 </Link>
               ) : (
                 <details className={card}>
-                  <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">{label}</summary>
-                  <p className="mt-2 text-sm leading-snug text-ink-soft">{stop.text}</p>
+                  <summary className="cursor-pointer list-none px-4 py-3 [&::-webkit-details-marker]:hidden">{label}</summary>
+                  <p className="px-4 pb-3 text-sm leading-snug text-ink-soft">{stop.text}</p>
                 </details>
               )}
             </div>
