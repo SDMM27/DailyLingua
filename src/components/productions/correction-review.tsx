@@ -1,33 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { deleteCorrectionCard, reviewCorrection } from "@/app/actions/correction-cards";
-import { languageStyle } from "@/components/ui/language-style";
+import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
+import { COVER, Fold } from "@/components/voyage/notebook";
 import { applyReview, dueItems, relativeDueLabel } from "@/lib/domain/spaced-repetition";
-import type { DateKey } from "@/lib/schemas/common";
+import type { DateKey, Language } from "@/lib/schemas/common";
 import type { CorrectionCard } from "@/lib/schemas/correction-card";
 import type { ReviewGrade } from "@/lib/schemas/vocabulary";
 import { CORRECTION_CATEGORY_LABELS } from "@/lib/schemas/writing-feedback";
 import { CorrectionReviewSession } from "./correction-review-session";
 
 /**
- * "Mes erreurs à revoir": the review of the cards due today and the list of all cards. Grades are
- * applied on screen at once and saved by a server action; a change the server refuses is rolled
- * back and reported. `persist` is false in the demo, where changes only live in memory.
+ * "Mes erreurs" in one language: how many wait today, one button to review them, and all of them in
+ * a fold. Grades are applied on screen at once and saved by a server action; a change the server
+ * refuses is rolled back and reported. `persist` is false in the demo, where changes only live in memory.
  */
 export function CorrectionReview({
-  initialCards,
+  cards: allCards,
+  setCards,
+  language,
   today,
   persist,
 }: {
-  initialCards: CorrectionCard[];
+  cards: CorrectionCard[];
+  setCards: Dispatch<SetStateAction<CorrectionCard[]>>;
+  language: Language;
   today: DateKey;
   persist: boolean;
 }) {
-  const [cards, setCards] = useState(initialCards);
-  // Fixed at load so grading a card doesn't reshuffle the session.
-  const [queue] = useState(() => dueItems(initialCards, today));
+  // Fixed when the session starts, so grading a card doesn't reshuffle it.
+  const [queue, setQueue] = useState<CorrectionCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const cards = allCards.filter((c) => c.language === language);
+  const due = dueItems(cards, today);
 
   const update = (id: string, change: (card: CorrectionCard) => CorrectionCard) =>
     setCards((list) => list.map((card) => (card.id === id ? change(card) : card)));
@@ -55,34 +61,50 @@ export function CorrectionReview({
     setError(null);
   };
 
+  if (cards.length === 0) {
+    return (
+      <p className="rounded-[20px] bg-surface-sunk p-4.5">
+        Aucune erreur gardée pour l’instant. Ouvre un texte corrigé et touche « Garder pour réviser ».
+      </p>
+    );
+  }
+
   return (
-    <div className="space-y-5">
-      {error && (
+    <>
+      {error && !queue && (
         <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}
-
-      <CorrectionReviewSession queue={queue} today={today} onReviewed={handleReviewed} />
-
-      <details className="text-sm">
-        <summary className="cursor-pointer text-xs font-medium text-ink-soft">
-          Toutes mes erreurs ({cards.length})
-        </summary>
-        <ul className="mt-3 space-y-2">
+      <div className={`px-3 py-7 text-center ${COVER}`}>
+        <p className="font-serif text-7xl leading-none font-semibold text-[var(--accent)]">{due.length}</p>
+        <p className="mt-2">
+          {due.length === 0 ? "Aucune erreur à revoir aujourd’hui." : due.length === 1 ? "erreur à revoir aujourd’hui" : "erreurs à revoir aujourd’hui"}
+        </p>
+      </div>
+      {due.length > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setQueue(due);
+          }}
+          className={ACCENT_BUTTON}
+        >
+          Revoir {due.length} erreur{due.length > 1 ? "s" : ""}
+        </button>
+      )}
+      <Fold summary={`Toutes mes erreurs (${cards.length})`}>
+        <ul className="divide-y divide-line">
           {[...cards]
             .sort((a, b) => a.review.dueOn.localeCompare(b.review.dueOn))
             .map((card) => (
-              <li key={card.id} className="flex items-start gap-3 rounded-2xl border border-line px-4 py-3">
-                <span
-                  className={`mt-2 size-2 shrink-0 rounded-full ${languageStyle(card.language).bg}`}
-                  aria-hidden="true"
-                />
+              <li key={card.id} className="flex items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
-                  <p lang={card.language} className="font-serif leading-snug">
+                  <p lang={card.language} className="font-serif text-lg leading-snug wrap-anywhere">
                     {card.corrected}
                   </p>
-                  <p className="mt-1 text-xs text-muted">
+                  <p className="mt-0.5 text-sm text-ink-soft">
                     {card.category && `${CORRECTION_CATEGORY_LABELS[card.category]} · `}
                     Révision {relativeDueLabel(card.review.dueOn, today)}
                   </p>
@@ -91,14 +113,15 @@ export function CorrectionReview({
                   type="button"
                   onClick={() => handleDelete(card)}
                   aria-label={`Retirer « ${card.corrected} » des erreurs à revoir`}
-                  className="shrink-0 text-xs font-medium text-muted hover:text-danger"
+                  className="min-h-11 shrink-0 px-2 text-sm text-ink-soft underline underline-offset-4"
                 >
                   Retirer
                 </button>
               </li>
             ))}
         </ul>
-      </details>
-    </div>
+      </Fold>
+      {queue && <CorrectionReviewSession queue={queue} today={today} error={error} onReviewed={handleReviewed} onClose={() => setQueue(null)} />}
+    </>
   );
 }

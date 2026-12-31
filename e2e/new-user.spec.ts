@@ -137,15 +137,20 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
 
   // Vocabulary: add a word.
   await page.goto("/vocabulaire");
-  await page.getByRole("button", { name: "Ajouter" }).click();
+  await page.getByRole("button", { name: "Chercher ou ajouter un mot" }).click();
+  await page.getByRole("button", { name: "Ajouter un mot" }).click();
   await page.getByLabel("Mot ou expression").fill("arrivederci");
   await page.getByLabel("Traduction").fill("au revoir");
-  await page.getByRole("button", { name: "Ajouter", exact: true }).last().click();
-  await expect(page.getByText("arrivederci")).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter à mes mots" }).click();
+  await expect(page.getByRole("list", { name: "Mes mots" }).getByText("arrivederci")).toBeVisible();
   await expectNoHorizontalOverflow(page);
+  // The phone's « back » goes to the first screen of the page, not out of it.
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mes mots");
 
   // Feedback, from the settings.
   await page.goto("/preferences");
+  await page.getByRole("button", { name: /^Aide et application/ }).click();
   await page.getByRole("link", { name: "Envoyer un retour" }).click();
   await expect(page).toHaveURL(/\/retour\?depuis=(%2F|\/)preferences$/);
   await page.getByRole("radio", { name: "Idée" }).check({ force: true });
@@ -161,6 +166,7 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
 
   // Settings: delete the account.
   await page.goto("/preferences");
+  await page.getByRole("button", { name: /^Compte/ }).click();
   await page.getByRole("button", { name: "Supprimer mon compte…" }).click();
   await page.getByLabel("Ton adresse e-mail pour confirmer").fill(EMAIL);
   await page.getByRole("button", { name: "Supprimer définitivement" }).click();

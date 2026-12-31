@@ -4,35 +4,36 @@ import { ProductionsView } from "@/components/productions/productions-view";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
 import { suggestGrammarPoints, type GrammarSuggestion } from "@/lib/domain/grammar-suggestions";
 import { readGrammarDraftPolicy, visibleGrammarPoints } from "@/lib/grammar/policy";
-import { languageSchema, type Language } from "@/lib/schemas/common";
+import type { Language } from "@/lib/schemas/common";
 
-export const metadata: Metadata = { title: "Mes productions" };
+export const metadata: Metadata = { title: "Mes textes" };
 
-export default async function ProductionsPage({ searchParams }: { searchParams: Promise<{ langue?: string }> }) {
+export default async function ProductionsPage({ searchParams }: { searchParams: Promise<{ langue?: string; vue?: string }> }) {
   await connection(); // depends on today's date
   const repo = await getRepository();
   const preferences = await requirePreferences();
   const today = await getToday();
-  const [{ langue }, entries, cards, grammarCards] = await Promise.all([
+  const [{ langue, vue }, entries, cards, grammarCards] = await Promise.all([
     searchParams,
     repo.listProductions(),
     repo.listCorrectionCards(),
     repo.listGrammarCards(),
   ]);
-  // An unknown language is ignored (all languages are shown).
-  const parsed = languageSchema.safeParse(langue);
+  // A language no longer studied keeps its texts within reach.
+  const languages = [...new Set([...preferences.goals.map((g) => g.language), ...entries.map((e) => e.language), ...cards.map((c) => c.language)])];
+  const language = languages.find((l) => l === langue) ?? languages[0];
 
   // Grammar points to work on, for each language of the user that has a visible course.
   const policy = readGrammarDraftPolicy();
   const grammarSuggestions: Partial<Record<Language, GrammarSuggestion[]>> = {};
-  for (const { language, level } of preferences.goals) {
-    const points = visibleGrammarPoints(language, policy);
+  for (const { language: studied, level } of preferences.goals) {
+    const points = visibleGrammarPoints(studied, policy);
     if (points.length === 0) continue;
-    grammarSuggestions[language] = suggestGrammarPoints({
-      language,
+    grammarSuggestions[studied] = suggestGrammarPoints({
+      language: studied,
       entries,
       points,
-      cards: grammarCards.filter((c) => c.language === language),
+      cards: grammarCards.filter((c) => c.language === studied),
       level,
       today,
     });
@@ -42,8 +43,9 @@ export default async function ProductionsPage({ searchParams }: { searchParams: 
     <ProductionsView
       entries={entries}
       cards={cards}
-      userLanguages={preferences.goals.map((g) => g.language)}
-      selected={parsed.success ? parsed.data : undefined}
+      languages={languages}
+      language={language}
+      initialScreen={vue}
       today={today}
       grammarSuggestions={grammarSuggestions}
       persist={!repo.isDemo}

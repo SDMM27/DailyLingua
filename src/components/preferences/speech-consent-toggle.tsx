@@ -22,7 +22,7 @@ export function SpeechConsentToggle({ initial }: { initial: boolean }) {
   }
 
   return (
-    <div className="flex min-h-11 items-start gap-3 text-sm">
+    <div className="flex min-h-11 items-start gap-3">
       <input
         id="speech-consent"
         type="checkbox"
@@ -30,18 +30,18 @@ export function SpeechConsentToggle({ initial }: { initial: boolean }) {
         disabled={pending}
         onChange={(e) => change(e.target.checked)}
         aria-describedby="speech-consent-hint"
-        className="mt-0.5 size-5 shrink-0 accent-[var(--ink)]"
+        className="mt-0.5 size-6 shrink-0 accent-[var(--ink)]"
       />
       <div>
-        <label htmlFor="speech-consent" className="block">
+        <label htmlFor="speech-consent" className="block font-semibold">
           M’enregistrer pour la production orale
         </label>
-        <p id="speech-consent-hint" className="text-xs text-muted">
+        <p id="speech-consent-hint" className="text-sm text-ink-soft">
           Ta voix est envoyée à AssemblyAI (serveurs dans l’Union européenne) pour être transcrite, puis supprimée ;
           seul le texte est gardé. Décoche pour retirer ton accord.
         </p>
         {error && (
-          <p role="alert" className="mt-1 text-xs text-danger">
+          <p role="alert" className="mt-1 text-sm text-danger">
             {error}
           </p>
         )}

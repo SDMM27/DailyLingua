@@ -144,7 +144,7 @@ function StatRow({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-t border-line py-3.5">
       <span>{label}</span>
-      <span className="font-serif text-[1.375rem]">{value}</span>
+      <span className="shrink-0 font-serif text-[1.375rem] whitespace-nowrap">{value}</span>
     </div>
   );
 }

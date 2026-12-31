@@ -2,27 +2,29 @@
 
 import { useState } from "react";
 import { addCorrectionCard } from "@/app/actions/correction-cards";
-import { CheckIcon, PlusIcon } from "@/components/icons";
+import { CheckIcon } from "@/components/icons";
+import { OUTLINE_BUTTON } from "@/components/voyage/notebook";
 
-/** Keeps one correction as a review card ("Mes erreurs à revoir"). */
+/** Keeps one correction as a review card ("Mes erreurs"). */
 export function AddCorrectionCardButton({
   sessionId,
   correctionIndex,
-  added: initiallyAdded,
+  added,
+  onAdded,
 }: {
   sessionId: string;
   correctionIndex: number;
   added: boolean;
+  onAdded: () => void;
 }) {
-  const [added, setAdded] = useState(initiallyAdded);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (added) {
     return (
-      <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-success">
-        <CheckIcon width={13} height={13} />
-        Ajoutée aux erreurs à revoir
+      <p role="status" className="flex min-h-14 items-center justify-center gap-2 font-semibold text-success">
+        <CheckIcon width={20} height={20} />
+        Gardée dans tes erreurs à revoir
       </p>
     );
   }
@@ -31,26 +33,17 @@ export function AddCorrectionCardButton({
     setPending(true);
     const result = await addCorrectionCard({ sessionId, correctionIndex });
     setPending(false);
-    if (result.ok) {
-      setAdded(true);
-      setError(null);
-    } else {
-      setError(result.error);
-    }
+    if (result.ok) onAdded();
+    else setError(result.error);
   };
 
   return (
-    <div className="mt-2">
-      <button
-        type="button"
-        onClick={add}
-        disabled={pending}
-        className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line px-3 text-xs font-semibold text-ink-soft transition-colors hover:bg-surface-sunk disabled:opacity-60"
-      >
-        <PlusIcon width={13} height={13} />À réviser
+    <div>
+      <button type="button" onClick={add} disabled={pending} className={OUTLINE_BUTTON}>
+        Garder pour réviser
       </button>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-danger">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {error}
         </p>
       )}

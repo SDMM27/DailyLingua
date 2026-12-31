@@ -139,7 +139,7 @@ test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ p
   await expect(page.getByRole("link", { name: /Unité 1 · fait.*Saluer/ })).toBeAttached();
   await expectNoHorizontalOverflow(page);
   await page.waitForLoadState("networkidle");
-  await page.goto("/vocabulaire");
+  await page.goto("/vocabulaire?langue=it&vue=mots");
   await expect(page.getByText("piacere", { exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

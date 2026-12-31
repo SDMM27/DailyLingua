@@ -97,7 +97,7 @@ export function ReminderSettings({ initial, publicKey }: { initial: Settings; pu
         </div>
       )}
       {error && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -121,7 +121,7 @@ function Checkbox({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex min-h-11 flex-1 items-start gap-3 text-sm">
+    <div className="flex min-h-11 flex-1 items-start gap-3">
       <input
         id={id}
         type="checkbox"
@@ -129,13 +129,13 @@ function Checkbox({
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
         aria-describedby={`${id}-hint`}
-        className="mt-0.5 size-5 shrink-0 accent-[var(--ink)]"
+        className="mt-0.5 size-6 shrink-0 accent-[var(--ink)]"
       />
       <div>
-        <label htmlFor={id} className="block">
+        <label htmlFor={id} className="block font-semibold">
           {label}
         </label>
-        <p id={`${id}-hint`} className="text-xs text-muted">
+        <p id={`${id}-hint`} className="text-sm text-ink-soft">
           {hint}
         </p>
       </div>

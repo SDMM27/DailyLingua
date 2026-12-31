@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { ActionResult } from "@/app/actions/result";
+import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
+import { FIELD, Fold, OUTLINE_BUTTON, QUIET_LINK, SELECT } from "@/components/voyage/notebook";
 import { languageInfo } from "@/lib/domain/languages";
 import { markExisting, parseVocabularyPaste, type ParseError } from "@/lib/domain/vocabulary-import";
 import type { Language } from "@/lib/schemas/common";
@@ -18,8 +20,7 @@ import {
   type VocabularyTranslationResult,
 } from "@/lib/schemas/vocabulary";
 
-const inputClass =
-  "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 placeholder:text-muted focus:border-ink-soft focus:outline-none";
+const inputClass = FIELD;
 
 /** Value of the "list" select for "a new list" (list ids are uuids, they never collide with it). */
 const NEW_LIST = "__new";
@@ -57,6 +58,7 @@ function translationNotice(status: "guest" | "limit" | "unavailable"): string {
  */
 export function ImportWordsForm({
   languages,
+  initialLanguage,
   lists,
   items,
   canTranslate,
@@ -66,6 +68,8 @@ export function ImportWordsForm({
   onClose,
 }: {
   languages: Language[];
+  /** The language the learner is in. */
+  initialLanguage: Language;
   lists: VocabularyList[];
   /** The user's words, to spot the ones they already have. */
   items: VocabularyItem[];
@@ -77,7 +81,7 @@ export function ImportWordsForm({
   onClose: () => void;
 }) {
   const [step, setStep] = useState<Step>("paste");
-  const [language, setLanguage] = useState<Language>(languages[0]);
+  const [language, setLanguage] = useState<Language>(initialLanguage);
   const [target, setTarget] = useState("");
   const [newListName, setNewListName] = useState("");
   const [text, setText] = useState("");
@@ -207,7 +211,7 @@ export function ImportWordsForm({
           {added} mot{added > 1 ? "s" : ""} ajouté{added > 1 ? "s" : ""}, {present} déjà présent{present > 1 ? "s" : ""}
           {listName ? ` · liste « ${listName} »` : ""}
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-col-reverse gap-2">
           <button
             type="button"
             onClick={() => {
@@ -216,12 +220,12 @@ export function ImportWordsForm({
               setOutcome(null);
               setStep("paste");
             }}
-            className="flex-1 rounded-2xl border border-line py-3 font-semibold text-ink-soft"
+            className={OUTLINE_BUTTON}
           >
             Importer d’autres mots
           </button>
-          <button type="button" onClick={onClose} className="flex-1 rounded-2xl bg-ink py-3 font-semibold text-paper">
-            Fermer
+          <button type="button" onClick={onClose} className={ACCENT_BUTTON}>
+            Voir mes listes
           </button>
         </div>
       </div>
@@ -311,7 +315,7 @@ export function ImportWordsForm({
                 type="button"
                 onClick={() => translate(toComplete)}
                 disabled={translating}
-                className="w-full rounded-2xl border border-line py-3 font-semibold text-ink-soft hover:bg-surface-sunk disabled:opacity-60"
+                className={`${QUIET_LINK} disabled:opacity-50`}
               >
                 {translating ? "Traduction et exemples en cours…" : `Traduire et ajouter des exemples (${toComplete.length})`}
               </button>
@@ -329,24 +333,24 @@ export function ImportWordsForm({
           </p>
         )}
 
-        <div className="flex gap-2">
+        <div className="flex flex-col-reverse gap-1">
           <button
             type="button"
             onClick={() => {
               setFormError(null);
               setStep("paste");
             }}
-            className="flex-1 rounded-2xl border border-line py-3 font-semibold text-ink-soft"
+            className={QUIET_LINK}
           >
-            Retour
+            Corriger le texte
           </button>
           <button
             type="button"
             onClick={save}
             disabled={pending || translating || kept.length === 0 || missing.length > 0}
-            className="flex-1 rounded-2xl bg-ink py-3 font-semibold text-paper disabled:opacity-60"
+            className={ACCENT_BUTTON}
           >
-            Enregistrer {kept.length} mot{kept.length > 1 ? "s" : ""}
+            Importer {kept.length} mot{kept.length > 1 ? "s" : ""}
           </button>
         </div>
         {missing.length > 0 && (
@@ -365,7 +369,7 @@ export function ImportWordsForm({
         analyse();
       }}
       noValidate
-      className="space-y-3"
+      className="space-y-4"
     >
       <div className="flex gap-2" role="radiogroup" aria-label="Langue des mots">
         {languages.map((lang) => (
@@ -378,7 +382,7 @@ export function ImportWordsForm({
               onChange={() => chooseLanguage(lang)}
               className="peer sr-only"
             />
-            <span className="block cursor-pointer rounded-xl border border-line py-2 text-center text-sm font-medium text-ink-soft transition-colors peer-checked:border-ink peer-checked:bg-ink peer-checked:text-paper peer-focus-visible:ring-2 peer-focus-visible:ring-ink">
+            <span className="flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-2 text-center text-[15px] text-ink-soft transition-colors peer-checked:border-ink peer-checked:bg-ink peer-checked:text-paper peer-focus-visible:ring-2 peer-focus-visible:ring-ink">
               {languageInfo(lang).nameFr}
             </span>
           </label>
@@ -386,8 +390,8 @@ export function ImportWordsForm({
       </div>
 
       <label className="block">
-        <span className="mb-1 block text-xs font-medium text-ink-soft">Liste</span>
-        <select value={target} onChange={(event) => setTarget(event.target.value)} className={inputClass}>
+        <span className="mb-1.5 block text-sm font-semibold">Liste</span>
+        <select value={target} onChange={(event) => setTarget(event.target.value)} className={SELECT}>
           <option value="">Aucune liste</option>
           {languageLists.map((list) => (
             <option key={list.id} value={list.id}>
@@ -399,7 +403,7 @@ export function ImportWordsForm({
       </label>
       {target === NEW_LIST && (
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-ink-soft">Nom de la nouvelle liste</span>
+          <span className="mb-1.5 block text-sm font-semibold">Nom de la nouvelle liste</span>
           <input
             value={newListName}
             onChange={(event) => setNewListName(event.target.value)}
@@ -411,7 +415,7 @@ export function ImportWordsForm({
       )}
 
       <label className="block">
-        <span className="mb-1 block text-xs font-medium text-ink-soft">Mots à importer</span>
+        <span className="mb-1.5 block text-sm font-semibold">Mots à importer</span>
         <textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -423,27 +427,27 @@ export function ImportWordsForm({
           className={`${inputClass} font-mono`}
         />
       </label>
-      <p className="text-xs text-muted">
-        Un mot par ligne : <span className="font-mono">mot ; traduction ; exemple</span> (la traduction et l’exemple sont
-        facultatifs). Tu peux aussi séparer par une tabulation, un signe = ou un tiret entouré d’espaces : un copier-coller
+      <p className="text-sm text-ink-soft">
+        Un mot par ligne : <span className="font-mono">mot ; traduction ; exemple</span>. La traduction et l’exemple sont
+        facultatifs.
+      </p>
+      <Fold summary="Autres formats acceptés">
+        <p className="text-sm text-ink-soft">
+        Tu peux aussi séparer par une tabulation, un signe = ou un tiret entouré d’espaces : un copier-coller
         depuis un tableur fonctionne. Les lignes vides et celles qui commencent par # sont ignorées.{" "}
         {autoTranslate && "Pour les mots sans traduction ni exemple, l’appli te les propose, à vérifier avant d’enregistrer. "}
         {VOCABULARY_IMPORT_LIMITS.entries} mots au plus par import.
-      </p>
+        </p>
+      </Fold>
 
       {formError && (
         <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
           {formError}
         </p>
       )}
-      <div className="flex gap-2 pt-1">
-        <button type="button" onClick={onClose} className="flex-1 rounded-2xl border border-line py-3 font-semibold text-ink-soft">
-          Annuler
-        </button>
-        <button type="submit" className="flex-1 rounded-2xl bg-ink py-3 font-semibold text-paper">
-          Analyser
-        </button>
-      </div>
+      <button type="submit" className={ACCENT_BUTTON}>
+        Analyser
+      </button>
     </form>
   );
 }

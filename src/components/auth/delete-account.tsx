@@ -19,7 +19,7 @@ export function DeleteAccount({ email }: { email: string | null }) {
   const matches = typed.trim().toLowerCase() === expected.toLowerCase();
 
   return (
-    <Card className="mt-6">
+    <Card>
       <Eyebrow>Supprimer mon compte</Eyebrow>
       {!open ? (
         <>
