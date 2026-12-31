@@ -51,7 +51,7 @@ export default function PrivacyPage() {
         <ul className={list}>
           <li>Ton adresse e-mail et ton mot de passe (géré par Supabase Auth, qui ne le stocke que haché).</li>
           <li>
-            Tes préférences : langues, niveaux, objectifs, centres d’intérêt, temps quotidien, fuseau horaire et
+            Tes préférences : langues, niveaux, objectifs, centres d’intérêt, sujet choisi chaque semaine, temps quotidien, fuseau horaire et
             heure de la quête.
           </li>
           <li>Tes quêtes, ta progression et tes réponses aux quiz.</li>

@@ -6,7 +6,7 @@ import { AssessmentInviteCard } from "@/components/assessment/assessment-invite-
 import { GuestTrialBanner } from "@/components/auth/guest-trial-banner";
 import { BookIcon, CardsIcon, PenIcon, PlayIcon, SlidersIcon } from "@/components/icons";
 import { InstallBanner } from "@/components/install/install-banner";
-import { canHaveOwnLesson, loadDayQuests, nextQuestAfter, questHref, type DayQuest } from "@/components/path/day-quests";
+import { canHaveOwnLesson, loadDayQuests, nextQuestAfter, nextSubjectHref, questHref, type DayQuest } from "@/components/path/day-quests";
 import { rowHref } from "@/components/path/path-rows";
 import { Road } from "@/components/path/road";
 import { RoadHeading, RoadStops, WeekGate, actSign, type Stop } from "@/components/path/road-stops";
@@ -106,15 +106,14 @@ export default async function PathPage({ searchParams }: { searchParams: Promise
     past = road.past.map(stop);
     here = road.here && stop(road.here);
     ahead = road.ahead.map(stop);
-    const topic = topicOfTheWeek(goal.topics, today);
+    // Not chosen yet: today's place asks for it.
+    const topic = quest.subject.canChange && quest.subject.chosen === undefined ? undefined : quest.subject.topic;
     chip = [here ? `Étape ${past.length + 1} sur ${all.length}` : "Semaine terminée", topic && topicLabel(topic)].filter(Boolean).join(" · ");
   }
-  const topicAt = (days: number) => {
-    const topic = row ? undefined : topicOfTheWeek(goal.topics, addDays(today, days));
-    return topic && topicLabel(topic);
-  };
-  const lastTopic = topicAt(-7);
-  const nextTopic = topicAt(7);
+  const { subject } = quest;
+  const lastTopic = subject.last && topicLabel(subject.last);
+  const turn = row ? undefined : topicOfTheWeek(goal.topics, addDays(today, 7));
+  const nextTopic = subject.canChange ? "À toi de choisir" : turn && topicLabel(turn);
   const resting: Place = { index: past.length, sign: "À BIENTÔT", state: "later" };
 
   return (
@@ -143,7 +142,15 @@ export default async function PathPage({ searchParams }: { searchParams: Promise
           <section aria-label="Aujourd’hui" className="flex min-h-0 flex-1 flex-col">
             <div className="relative mx-auto min-h-25 w-full max-w-xl flex-1 overflow-hidden sm:rounded-3xl">
               <StreetScene before={past.at(-1)} here={here ?? resting} after={ahead[0] ?? (here ? resting : undefined)} walk={avance === "1" && done} />
-              <p className="absolute top-3 left-3 rounded-xl bg-paper px-3 py-1.5 text-[13px] font-bold">{chip}</p>
+              {subject.canChange && subject.chosen !== undefined ? (
+                <Link href={`/sujet?langue=${language}`} aria-label={`${chip}. Changer de sujet`} className="absolute top-1.5 left-1.5 flex min-h-11 max-w-[calc(100%-0.75rem)] items-center p-1.5 text-[13px] font-bold">
+                  <span className="rounded-xl bg-paper px-3 py-1.5">
+                    {chip} · <span className="underline underline-offset-4">Changer</span>
+                  </span>
+                </Link>
+              ) : (
+                <p className="absolute top-3 left-3 rounded-xl bg-paper px-3 py-1.5 text-[13px] font-bold">{chip}</p>
+              )}
             </div>
             <div className="mx-auto w-full max-w-md shrink-0 px-5 pt-4 pb-8 text-center [@media(max-height:620px)]:pt-2.5 [@media(max-height:620px)]:pb-4">
               <Today quest={quest} quests={quests} repo={repo} here={here} actTitle={describe(quest.act).title} trialOver={guestTrial !== null && !guestTrial.canStartToday} />
@@ -263,6 +270,18 @@ async function Today({
       <Act eyebrow="Ton essai est terminé" title="Garde ton chemin" text="Crée ton compte : tout ce que tu as fait est conservé." href="/creer-mon-compte" action="Créer mon compte" />
     );
   }
+  // Before the first quest of the week, the learner says what it will be about.
+  if (quest.subject.canChange && quest.subject.chosen === undefined) {
+    return (
+      <Act
+        eyebrow="Nouveau sujet"
+        title="De quoi as‑tu envie cette semaine ?"
+        text="Choisis un thème : tes quêtes partiront de là."
+        href={(nextSubjectHref(quests, language) ?? questHref(language)) as Href}
+        action="Choisir mon sujet"
+      />
+    );
+  }
   if (repo.isDemo) return <Act eyebrow={eyebrow} title="Ta quête n’est pas encore prête" text="Reviens dans un instant." />;
   return (
     // Reading the contents to choose from takes several queries: the street does not wait for it.
@@ -288,10 +307,9 @@ async function Proposed({ quest, repo, eyebrow }: { quest: DayQuest; repo: Daily
     return <Act eyebrow={eyebrow} title="C’est toi qui choisis" text="Prends ce qui te fait envie." href={questHref(language)} action="Faire la quête du jour" />;
   }
   const [content] = mine.options;
-  // The quests of the day are written together, on the contents each street shows: at once, unless one of them lets
-  // the learner choose.
+  // The quests of the day are written together: at once when no language has more than one content to choose from.
   const params = new URLSearchParams({ langue: language });
-  if (!proposals.some(asks)) {
+  if (!proposals.some((p) => p.options.length > 1)) {
     params.set("direct", "1");
     appendPicks(params, proposals.map((p) => p.options[0].id));
   }
@@ -303,7 +321,6 @@ async function Proposed({ quest, repo, eyebrow }: { quest: DayQuest; repo: Daily
       text={`${CONTENT_TYPE_LABELS[content.type]} · ${content.sourceName} · ${content.difficulty}`}
       href={`/mission?${params}` as Href}
       action={`Faire la quête du jour · ${quest.minutes} min`}
-      link={{ href: questHref(language), label: "Choisir autre chose" }}
     />
   );
 }

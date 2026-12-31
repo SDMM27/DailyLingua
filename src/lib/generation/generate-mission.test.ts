@@ -783,6 +783,38 @@ describe("content choice", () => {
     expect(it.options[0].id).toBe("it-2");
   });
 
+  it("offers three videos of the subject chosen for the week, completed when there are fewer", async () => {
+    const goal = { ...preferences.goals[0], topics: ["sport", "culture"] as Topic[], contentTypes: ["article" as const, "video" as const] };
+    const video = (n: number, topic: Topic) => content("it", n, { type: "video", topics: [topic], difficulty: "B1", sourceName: "S" });
+    const propose = async (pool: CandidateContent[]) => {
+      const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools: { it: pool }, requests: { it: "cinéma" } });
+      return (await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW }))[0];
+    };
+    const others = [video(1, "sport"), video(2, "culture"), content("it", 3, { topics: ["cinéma"] })];
+    const full = await propose([...others, video(4, "cinéma"), video(5, "cinéma"), video(6, "cinéma")]);
+    expect(full.subject).toBe("cinéma");
+    expect(full.options.map((o) => o.id).sort()).toEqual(["it-4", "it-5", "it-6"]);
+    // The subject before the kind of content: its article comes before the video of another one.
+    const few = await propose([...others, video(4, "cinéma")]);
+    expect(few.options.map((o) => o.id).slice(0, 2)).toEqual(["it-4", "it-3"]);
+    expect(few.options).toHaveLength(3);
+    // No video of the subject: its articles, and one video to watch all the same.
+    const articles = [7, 8, 9].map((n) => content("it", n, { topics: ["cinéma"], difficulty: "B1" }));
+    const none = await propose([video(1, "sport"), video(2, "culture"), ...articles]);
+    expect(none.options.map((o) => [o.type, o.topics[0] === "cinéma"])).toEqual([["article", true], ["article", true], ["video", false]]);
+  });
+
+  it("completes a rare subject for a learner who accepts articles only", async () => {
+    const goal = { ...preferences.goals[0], topics: ["sport"] as Topic[], contentTypes: ["article" as const] };
+    const all = [content("it", 1, { topics: ["cinéma"] }), ...[2, 3, 4].map((n) => content("it", n, { topics: ["sport"] }))];
+    const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, requests: { it: "cinéma" } });
+    store.listCandidates = async (_language, { contentTypes, topics, levels }) =>
+      all.filter((c) => (!contentTypes || contentTypes.includes(c.type)) && (!topics || c.topics.some((t) => topics.includes(t))) && (!levels || levels.includes(c.difficulty)));
+    const [it] = await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW });
+    expect(it.options[0].id).toBe("it-1");
+    expect(it.options).toHaveLength(3);
+  });
+
   it("asks to speak on the speaking day", async () => {
     const goal = { ...preferences.goals[0], days: [1, 2, 3, 4, 5, 6, 7] };
     const days = ["2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15"];

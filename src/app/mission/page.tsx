@@ -10,7 +10,7 @@ import { pathHref } from "@/components/mission/quest-frame";
 import { QuestNotice } from "@/components/mission/quest-notice";
 import { QuestView } from "@/components/mission/quest-view";
 import { RestDayCard } from "@/components/mission/rest-day-card";
-import { loadDayQuests, nextQuestAfter } from "@/components/path/day-quests";
+import { loadDayQuests, nextQuestAfter, nextSubjectHref } from "@/components/path/day-quests";
 import { rowHref } from "@/components/path/path-rows";
 import { ContentItem } from "@/components/reading/content-item";
 import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
@@ -35,10 +35,10 @@ const FURTHER_POOL = 30;
 export default async function QuestPage({
   searchParams,
 }: {
-  searchParams: Promise<{ langue?: string; contenu?: string | string[]; direct?: string }>;
+  searchParams: Promise<{ langue?: string; contenu?: string | string[]; direct?: string; sujet?: string }>;
 }) {
   await connection();
-  const { langue, contenu, direct } = await searchParams;
+  const { langue, contenu, direct, sujet } = await searchParams;
   const repo = await getRepository();
   const [preferences, today] = await Promise.all([requirePreferences(), getToday()]);
   const [mission, guestTrial, quests] = await Promise.all([repo.getMission(today), repo.getGuestTrial(), loadDayQuests(repo, preferences, today)]);
@@ -46,6 +46,12 @@ export default async function QuestPage({
   // `contenu`: the contents picked in the reading list (« Travailler sur ce contenu »).
   const picks = readPicks(contenu);
   const blocked = guestTrial !== null && !guestTrial.canStartToday;
+  // The subject of the week comes before the contents, unless the learner comes with one.
+  if (!mission && !blocked && picks.length === 0 && sujet !== "plus-tard") {
+    const opened = quests.find((q) => q.goal.language === langue) ?? quests.find((q) => q.worked && !q.done && !q.row);
+    const subjectHref = opened?.worked && !opened.row && nextSubjectHref(quests, opened.goal.language);
+    if (subjectHref) redirect(subjectHref as Route);
+  }
   // The contents to choose from; when they cannot be read, the quests are prepared without asking.
   const proposals =
     mission || repo.isDemo || blocked || !quests.some((q) => q.worked && !q.row)

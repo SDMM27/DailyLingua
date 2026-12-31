@@ -17,7 +17,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 /** Screens shown before the app proper (sign-in, first run) the full-screen lesson and quest: no navigation. */
 export function hidesNavigation(pathname: string): boolean {
-  return ["/connexion", "/bienvenue", "/decouvrir", "/mission"].includes(pathname) || pathname.startsWith("/parcours/");
+  return ["/connexion", "/bienvenue", "/decouvrir", "/mission", "/sujet"].includes(pathname) || pathname.startsWith("/parcours/");
 }
 
 const isUnder = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);

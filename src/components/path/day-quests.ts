@@ -1,17 +1,18 @@
 import { loadPathRows, rowHref, type PathRow } from "@/components/path/path-rows";
 import { nextQuestLabel, type NextQuest } from "@/components/mission/next-quest";
 import type { DailyLinguaRepository } from "@/lib/data/repository";
-import { toDateKey } from "@/lib/domain/dates";
+import { addDays, toDateKey } from "@/lib/domain/dates";
 import { languageInfo } from "@/lib/domain/languages";
 import { sessionDone } from "@/lib/domain/quest";
 import { goalsForDate } from "@/lib/domain/schedule";
 import { dueToday } from "@/lib/domain/spaced-repetition";
 import { sessionMinutes } from "@/lib/domain/time-budget";
-import { weekStep, type WeekAct } from "@/lib/domain/week-plan";
+import { subjectOfWeek } from "@/lib/domain/topic-mix";
+import { weekStart, weekStep, type WeekAct } from "@/lib/domain/week-plan";
 import type { DateKey, Language } from "@/lib/schemas/common";
 import { CUSTOM_LESSON_LEVELS, type CustomLessonSummary } from "@/lib/schemas/custom-lesson";
 import type { LanguageSession } from "@/lib/schemas/mission";
-import type { LanguageGoal, Preferences } from "@/lib/schemas/preferences";
+import type { LanguageGoal, Preferences, Topic } from "@/lib/schemas/preferences";
 import type { VocabularyItem } from "@/lib/schemas/vocabulary";
 
 /** Where one language stands today. */
@@ -34,6 +35,18 @@ export interface DayQuest {
   /** On the lesson or the recall day, what replaces the content; null as soon as the content was started. */
   ownAct: { kind: "lesson"; open: CustomLessonSummary | null } | { kind: "recall" } | null;
   dueWords: VocabularyItem[];
+  subject: WeekSubject;
+}
+
+/** The subject of the week in one language. */
+export interface WeekSubject {
+  /** This week's; none for a learner without any domain, nor on the beginner path. */
+  topic: Topic | undefined;
+  last: Topic | undefined;
+  /** What the learner chose this week: null for « Surprends-moi », undefined when they have not chosen yet. */
+  chosen: Topic | null | undefined;
+  /** They can choose: not in the demo, nor on the beginner path, nor when the choices cannot be read. */
+  canChange: boolean;
 }
 
 /** Whether a lesson on a chosen subject can be written for this learner in this language. */
@@ -43,13 +56,20 @@ export function canHaveOwnLesson(repo: DailyLinguaRepository, goal: Pick<Languag
 
 /** The quest of the day of every language of the learner, in their order. */
 export async function loadDayQuests(repo: DailyLinguaRepository, preferences: Preferences, today: DateKey): Promise<DayQuest[]> {
-  const [mission, weekDates, rows, vocabulary, lists] = await Promise.all([
+  const [mission, weekDates, rows, vocabulary, lists, weekTopics] = await Promise.all([
     repo.getMission(today),
     repo.getWeekDates(),
     loadPathRows(repo, preferences.goals),
     repo.listVocabulary(),
     repo.listVocabularyLists(),
+    // The subject is a preference: without it, the learner's domains take turns.
+    repo.listWeekTopics().catch((error: unknown) => {
+      console.warn("path: no week topics:", error);
+      return null;
+    }),
   ]);
+  const monday = weekStart(today);
+  const chosenOn = (language: Language, week: DateKey) => weekTopics?.find((t) => t.language === language && t.weekStart === week)?.topic;
   const progress = mission && (await repo.getMissionProgress(mission));
   const completed = new Set(progress?.completedActivityIds);
   const due = dueToday(vocabulary, today, lists);
@@ -70,6 +90,12 @@ export async function loadDayQuests(repo: DailyLinguaRepository, preferences: Pr
         session !== null && (session.activities.some((a) => a.kind !== "recall" && completed.has(a.id)) || Object.keys(progress?.answers[session.id] ?? {}).length > 0),
       dueWords: due.filter((word) => word.language === goal.language),
       minutes: session ? sessionMinutes(session) : goal.weight,
+      subject: {
+        topic: row ? undefined : subjectOfWeek(chosenOn(goal.language, monday), goal.topics, today),
+        last: row ? undefined : subjectOfWeek(chosenOn(goal.language, addDays(monday, -7)), goal.topics, addDays(today, -7)),
+        chosen: chosenOn(goal.language, monday),
+        canChange: !repo.isDemo && !row && weekTopics !== null,
+      },
     };
   });
   const lessonDay = quests.some((q) => q.worked && !q.row && q.act === "lesson" && canHaveOwnLesson(repo, q.goal));
@@ -99,6 +125,17 @@ export async function loadDayQuests(repo: DailyLinguaRepository, preferences: Pr
 /** The quest page of a language; the page itself sends a beginner to their unit. */
 export function questHref(language: Language): `/mission?${string}` {
   return `/mission?langue=${language}`;
+}
+
+/**
+ * Where to choose the subject of the week before today's quests are written, the language of the quest being opened
+ * (`target`) first; undefined once every language concerned has one. `asked`: languages being answered already.
+ */
+export function nextSubjectHref(quests: readonly DayQuest[], target: Language, asked: readonly Language[] = []): `/sujet?${string}` | undefined {
+  if (quests.some((q) => q.session || q.leftOut)) return undefined;
+  const missing = quests.filter((q) => q.worked && q.subject.canChange && q.subject.chosen === undefined && !asked.includes(q.goal.language));
+  const next = missing.find((q) => q.goal.language === target) ?? missing[0];
+  return next && `/sujet?langue=${next.goal.language}&pour=${target}`;
 }
 
 /** Another language with a quest left today: its path decides what it is, so the way there goes through it. */
