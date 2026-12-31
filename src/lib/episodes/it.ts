@@ -220,7 +220,7 @@ export const cafe: Episode = {
         { text: "Une bonne journée" },
         { text: "Un bon voyage", bad: "Il vient d’arriver ! Réécoute la fin." },
       ],
-      good: "« Buona giornata! » À dire en partant, toute la matinée.",
+      good: "« Buona giornata! » À dire en partant, en journée.",
     },
     {
       kind: "say",

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { recordUnitStep, submitUnitTest } from "@/app/actions/units";
+import { callAction } from "@/components/app-update/call-action";
 import { EpisodePlayer, type EpisodeScore } from "@/components/episode/episode-player";
 import { Stage } from "@/components/episode/stage";
 import { ArrowLeftIcon, CloseIcon } from "@/components/icons";
@@ -75,6 +76,8 @@ export function UnitPlayer({
   const [spoken, setSpoken] = useState(pinyin ? pinyin.shownByDefault : Object.keys(pronunciation).length > 0);
   const [pending, startTransition] = useTransition();
   const attempts = useRef<UnitAttempt[]>([]);
+  // Steps validated once: playing them again, below their threshold, takes nothing back.
+  const validatedOnce = useRef(new Set(Object.keys(progress?.steps ?? {})));
   /** Set while the end of the episode is shown. */
   const [episodeScore, setEpisodeScore] = useState<EpisodeScore | null>(null);
   // Steps played below their threshold: they are not recorded and will come back.
@@ -110,13 +113,16 @@ export function UnitPlayer({
     // Replayed later on, it leaves the learner where they were.
     if (inEpisode) goTo(steps.findIndex((step) => step.lesson !== "l1"));
     setScreen("lesson");
-    if (!persist) return;
+    if (persist) saveEpisode();
+  }
+
+  function saveEpisode() {
     // One after the other: each save reads the progress, then writes it.
     startTransition(async () => {
       for (const { lesson, step } of steps) {
         if (lesson !== "l1") break;
-        const saved = await recordUnitStep({ unitId: unit.id, lesson, step });
-        if (!saved.ok) return setSaveError(saved.error);
+        const saved = await callAction(() => recordUnitStep({ unitId: unit.id, lesson, step }));
+        if (!saved.ok) return setSaveError(`Ta leçon n’est pas enregistrée : ${saved.error}`);
       }
       setSaveError(null);
     });
@@ -124,9 +130,11 @@ export function UnitPlayer({
 
   function completeStep() {
     const validated = current.step === "test" || stepValidated(unit, current.lesson, current.step, attempts.current);
+    if (validated) validatedOnce.current.add(current.key);
+    const kept = validatedOnce.current.has(current.key);
     setToRedo((keys) => {
       const next = new Set(keys);
-      if (validated) next.delete(current.key);
+      if (kept) next.delete(current.key);
       else next.add(current.key);
       return next;
     });
@@ -249,6 +257,11 @@ export function UnitPlayer({
           <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm">
             {saveError}
           </p>
+        )}
+        {saveError && played && (
+          <button type="button" className={SECONDARY_BUTTON} disabled={pending} onClick={saveEpisode}>
+            {pending ? "Enregistrement…" : "Réessayer d’enregistrer"}
+          </button>
         )}
         {steps.some((step) => step.lesson === `l${finished}` && toRedo.has(step.key)) && (
           <p className="rounded-2xl bg-tint px-4 py-3 text-sm">

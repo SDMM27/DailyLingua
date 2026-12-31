@@ -49,6 +49,9 @@ export function EpisodePlayer({ unit, episode, onLeave, onDone }: { unit: Situat
     play(firstAudio);
   }, [play, firstAudio]);
 
+  // Each question is read from its instruction, by screen readers too.
+  useEffect(() => heading.current?.focus(), [index]);
+
   function show(next: number) {
     setIndex(next);
     setSolved(false);
@@ -56,7 +59,6 @@ export function EpisodePlayer({ unit, episode, onLeave, onDone }: { unit: Situat
     stop();
     const line = opening(beats[next]!);
     if (line && !muted) play(clip(line).audio);
-    heading.current?.focus();
   }
 
   function right() {
@@ -93,7 +95,10 @@ export function EpisodePlayer({ unit, episode, onLeave, onDone }: { unit: Situat
         <div role="progressbar" aria-label="Avancement de l’épisode" aria-valuemin={0} aria-valuemax={beats.length} aria-valuenow={index + (solved ? 1 : 0)} className="h-2 flex-1 overflow-hidden rounded-full bg-line">
           <span className="block h-full rounded-full bg-[var(--accent)] transition-[width] duration-700" style={{ width: `${progress * 100}%` }} />
         </div>
-        <button type="button" aria-label="Sons automatiques" aria-pressed={!muted} onClick={toggleMuted} className="grid size-11 shrink-0 place-items-center">
+        <button type="button" aria-label="Sons automatiques" aria-pressed={!muted} onClick={() => {
+            if (!muted) stop();
+            toggleMuted();
+          }} className="grid size-11 shrink-0 place-items-center">
           <SpeakerIcon off={muted} />
         </button>
         <button type="button" aria-label="Quitter l’épisode" onClick={onLeave} className="grid size-11 shrink-0 place-items-center">
@@ -101,11 +106,14 @@ export function EpisodePlayer({ unit, episode, onLeave, onDone }: { unit: Situat
         </button>
       </header>
 
-      <div key={mishap?.count ?? 0} className={`relative min-h-32 flex-1 overflow-hidden ${mishap && !solved ? "episode-jolt" : ""}`}>
-        <Stage episode={episode} position={progress} mood={mood} cast={beat.cast} />
+      <div className="relative min-h-32 flex-1 overflow-hidden">
+        {/* A new key at each mistake shakes the scene again; the words below stay in place for screen readers. */}
+        <div key={mishap?.count ?? 0} className={`absolute inset-0 ${mishap && !solved ? "episode-jolt" : ""}`}>
+          <Stage episode={episode} position={progress} mood={mood} cast={beat.cast} />
+        </div>
         <div role="status" className="absolute inset-x-3 top-3 mx-auto max-w-lg">
           {bubble && (
-            <p className={`voyage-pop rounded-2xl border-2 bg-paper px-4 py-3 text-[15px] leading-snug font-semibold shadow-lg ${solved ? "border-success" : "border-danger border-dashed"}`}>
+            <p key={bubble} className={`voyage-pop rounded-2xl border-2 bg-paper px-4 py-3 text-[15px] leading-snug font-semibold shadow-lg ${solved ? "border-success" : "border-danger border-dashed"}`}>
               <span className="sr-only">{solved ? "Bravo ! " : "Pas tout à fait. "}</span>
               {unbroken(bubble)}
             </p>

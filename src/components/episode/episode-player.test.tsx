@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UnitPlayer } from "@/components/unit/unit-player";
@@ -69,6 +69,7 @@ describe("EpisodePlayer", () => {
       await solve(user, beat);
       expect(shown(screen.getByRole("status"))).toContain(beat.good);
       await press(user, index + 1 < episode.beats.length ? "Continuer" : "Voir la fin");
+      if (index + 1 < episode.beats.length) expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
     }
     expect(shown(screen.getByRole("heading", { level: 1 }))).toBe(episode.ending);
     expect(screen.getByText("8 sur 9 du premier coup")).toBeTruthy(); // speaking aloud is not graded
@@ -81,6 +82,21 @@ describe("EpisodePlayer", () => {
     // The back arrow of a lesson: its first step leads to the presentation of the unit, where the episode can be replayed.
     await press(user, "Étape précédente");
     expect(screen.getByRole("button", { name: "Rejouer l’épisode" })).toBeTruthy();
+  });
+
+  it("shows the end, and says so, when the lesson cannot be saved", async () => {
+    recordUnitStep.mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = await open();
+    for (const [index, beat] of episode.beats.entries()) {
+      await solve(user, beat);
+      await press(user, index + 1 < episode.beats.length ? "Continuer" : "Voir la fin");
+    }
+    expect((await screen.findByRole("alert")).textContent).toContain("Ta leçon n’est pas enregistrée");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(episode.ending);
+    recordUnitStep.mockResolvedValue({ ok: true });
+    await press(user, "Réessayer d’enregistrer");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(recordUnitStep).toHaveBeenLastCalledWith({ unitId: unit.id, lesson: "l1", step: "key_phrases" });
   });
 
   it("goes back one question at a time, then to the presentation of the unit", async () => {
