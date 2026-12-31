@@ -154,7 +154,7 @@ export function ActivityPanel({ progress }: { progress: LanguageProgress }) {
   return (
     <div>
       <PanelTitle title="Ce que tu as fait">Chiffres réels, depuis le début. Les temps sont des estimations.</PanelTitle>
-      <StatRow label="missions pratiquées" value={c.missions} />
+      <StatRow label="quêtes pratiquées" value={c.missions} />
       <StatRow label="mots sauvés" value={c.words} />
       <StatRow label="révisions" value={c.reviews} />
       <StatRow label="productions écrites" value={c.productions} />

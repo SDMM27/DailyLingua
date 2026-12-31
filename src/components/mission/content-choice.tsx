@@ -62,7 +62,7 @@ export function ContentChoice({
       }
     >
       <h1 ref={heading} tabIndex={-1} className="font-serif text-[1.75rem] leading-tight font-semibold tracking-tight text-balance focus:outline-none">
-        {step === 0 ? "Sur quoi veux-tu travailler ?" : `Et pour ta quête en ${languageInfo(language).nameFr.toLowerCase()} ?`}
+        {step === 0 ? `Sur quoi veux-tu travailler en ${languageInfo(language).nameFr.toLowerCase()} ?` : `Et pour ta quête en ${languageInfo(language).nameFr.toLowerCase()} ?`}
       </h1>
       {step > 0 && <p className="mt-2 text-[15px] text-ink-soft">Tes quêtes du jour sont préparées ensemble.</p>}
       {pickMissing && step === 0 && (

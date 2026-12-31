@@ -114,7 +114,7 @@ export default function PrivacyPage() {
             écris, la langue et ton niveau, mais pas l’avis que tu donnes à la fin. Pour les idées
             de leçons, il reçoit tes passions, les sujets de tes dernières leçons et ton choix à la fin de chacune, la langue et
             ton niveau. Il ne reçoit jamais ton adresse e-mail, ni le reste de
-            ton vocabulaire, ni tes réponses aux quiz des missions. Anthropic n’utilise pas les données reçues par son API pour
+            ton vocabulaire, ni tes réponses aux quiz des quêtes. Anthropic n’utilise pas les données reçues par son API pour
             entraîner ses modèles.
           </li>
           <li>

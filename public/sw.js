@@ -13,7 +13,7 @@ self.addEventListener("push", (event) => {
   }
   event.waitUntil(
     self.registration.showNotification(message.title || "Daily Lingua", {
-      body: message.body || "Ta mission du jour t’attend.",
+      body: message.body || "Ta quête du jour t’attend.",
       icon: "/icon/192",
       lang: "fr",
       tag: message.tag || "daily", // replaces the previous notification with the same tag

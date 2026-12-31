@@ -1,6 +1,7 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   answerQuestion,
   requestWritingFeedback,
@@ -93,21 +94,53 @@ export function QuestView({
   const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(progress.savedExpressionIds));
   const [error, setError] = useState<string | null>(null);
 
+  const router = useRouter();
+  /** Requests still running, and whether the learner has left (or is leaving) the quest. */
+  const pending = useRef(0);
+  const away = useRef(false);
+  const recallSaved = useRef(false);
+
   useEffect(() => {
+    away.current = false;
+    return () => {
+      away.current = true;
+    };
+  }, []);
+
+  /** A page opened before the last save ended shows the quest as it was: it is read again once everything is saved. */
+  async function send<T>(request: () => Promise<ActionResult<T>>, options?: { timeoutMs: number }): Promise<ActionResult<T>> {
+    pending.current += 1;
+    const result = await callAction(request, options);
+    pending.current -= 1;
+    if (pending.current === 0 && away.current) router.refresh();
+    return result;
+  }
+
+  /** Ticks the empty word quiz along with a first real step: opening the quest is not studying. */
+  function saveEmptyRecall() {
+    if (!persist || !emptyRecall || recallSaved.current) return;
+    recallSaved.current = true;
     // Best effort: a step that is not saved is found again on the next visit.
-    if (persist && emptyRecall) void callAction(() => setActivityDone({ activityId: emptyRecall, done: true }));
-  }, [persist, emptyRecall]);
+    void send(() => setActivityDone({ activityId: emptyRecall, done: true }));
+  }
+
+  const resumed = useRef(progress.completedActivityIds.length > 0);
+  useEffect(() => {
+    if (resumed.current) saveEmptyRecall();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the quest opens
+  }, []);
 
   /** Saves a change, rolling it back on screen if the server refuses it. */
   async function save(request: () => Promise<ActionResult>, rollback: () => void) {
     if (!persist) return;
-    const result = await callAction(request);
+    const result = await send(request);
     if (result.ok) return setError(null);
     rollback();
     setError(`Ce changement n’a pas été enregistré : ${result.error}`);
   }
 
   function handleComplete(activityId: string) {
+    saveEmptyRecall();
     if (done.has(activityId)) return;
     setDone((d) => new Set(d).add(activityId));
     void save(
@@ -118,7 +151,7 @@ export function QuestView({
 
   async function handleReviewed(item: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) {
     if (!persist) return;
-    const result = await callAction(() => reviewWord({ id: item.id, grade, mode, expectedReviewCount: item.review.reviewCount }));
+    const result = await send(() => reviewWord({ id: item.id, grade, mode, expectedReviewCount: item.review.reviewCount }));
     setError(result.ok ? null : `« ${item.term} » n’a pas été enregistré : ${result.error}`);
   }
 
@@ -131,14 +164,14 @@ export function QuestView({
   }
 
   async function handleSaveProduction(body: string): Promise<boolean> {
-    const result = await callAction(() => saveProduction({ sessionId, body }), { timeoutMs: SAVE_TIMEOUT_MS });
+    const result = await send(() => saveProduction({ sessionId, body }), { timeoutMs: SAVE_TIMEOUT_MS });
     setError(result.ok ? null : `Ton texte n’a pas été enregistré : ${result.error}`);
     return result.ok;
   }
 
   /** Asks for the review; the server ticks the writing step whatever the outcome, so do the same here. */
   async function handleRequestFeedback(body: string, options?: { fromSpeech: true }): Promise<WritingFeedbackResult | null> {
-    const result = await callAction(() => requestWritingFeedback({ sessionId, body, ...options }));
+    const result = await send(() => requestWritingFeedback({ sessionId, body, ...options }));
     if (!result.ok) {
       setError(`La correction n’a pas pu être demandée : ${result.error}`);
       return null;
@@ -158,64 +191,71 @@ export function QuestView({
 
   return (
     <WordLookupProvider enabled={persist}>
-      <QuestSession
-        session={session}
-        level={level}
-        dueWords={words.length}
-        done={done}
-        answers={answers}
-        persist={persist}
-        aiWritten={exerciseSource === "ai"}
-        error={error}
-        nextQuest={nextQuest}
-        onAnswer={handleAnswer}
-        onComplete={handleComplete}
-        notes={[
-          ...(requestedTopic && !session.content.topics.includes(requestedTopic)
-            ? [`Pas de contenu ${topicLabel(requestedTopic).toLocaleLowerCase("fr")} à ton niveau aujourd’hui : voici un autre sujet.`]
-            : []),
-          ...(exerciseSource === "template" ? ["Exercices simplifiés : la rédaction par IA n’était pas disponible aujourd’hui."] : []),
-        ]}
-        expressions={<ExpressionList language={language} expressions={session.expressions} saved={saved} onSave={handleSaveExpression} />}
-        recall={
-          recallActivity && (
-            <RecallQuiz
-              words={words}
-              target={recallTarget(recallActivity.estimatedMinutes)}
-              today={today}
-              done={done.has(recallActivity.id)}
-              onReviewed={handleReviewed}
-              onComplete={() => handleComplete(recallActivity.id)}
+      {/* Any link leaves the quest. */}
+      <div
+        onClickCapture={(event) => {
+          if ((event.target as Element).closest("a[href^='/']")) away.current = true;
+        }}
+      >
+        <QuestSession
+          session={session}
+          level={level}
+          dueWords={words.length}
+          done={done}
+          answers={answers}
+          persist={persist}
+          aiWritten={exerciseSource === "ai"}
+          error={error}
+          nextQuest={nextQuest}
+          onAnswer={handleAnswer}
+          onComplete={handleComplete}
+          notes={[
+            ...(requestedTopic && !session.content.topics.includes(requestedTopic)
+              ? [`Pas de contenu ${topicLabel(requestedTopic).toLocaleLowerCase("fr")} à ton niveau aujourd’hui : voici un autre sujet.`]
+              : []),
+            ...(exerciseSource === "template" ? ["Exercices simplifiés : la rédaction par IA n’était pas disponible aujourd’hui."] : []),
+          ]}
+          expressions={<ExpressionList language={language} expressions={session.expressions} saved={saved} onSave={handleSaveExpression} />}
+          recall={
+            recallActivity && (
+              <RecallQuiz
+                words={words}
+                target={recallTarget(recallActivity.estimatedMinutes)}
+                today={today}
+                done={done.has(recallActivity.id)}
+                onReviewed={handleReviewed}
+                onComplete={() => handleComplete(recallActivity.id)}
+              />
+            )
+          }
+          production={
+            <ProductionTask
+              language={language}
+              task={session.production}
+              initialText={progress.drafts[sessionId] ?? ""}
+              onSave={persist ? handleSaveProduction : undefined}
+              backupId={persist ? sessionId : undefined}
+              onRequestFeedback={persist && canReviewWriting ? handleRequestFeedback : undefined}
+              initialReview={progress.writingReviews[sessionId]}
+              speech={
+                persist && speech
+                  ? { sessionId, ...speech, onConsent: async () => (await callAction(() => setSpeechConsent(true))).ok }
+                  : undefined
+              }
             />
-          )
-        }
-        production={
-          <ProductionTask
-            language={language}
-            task={session.production}
-            initialText={progress.drafts[sessionId] ?? ""}
-            onSave={persist ? handleSaveProduction : undefined}
-            backupId={persist ? sessionId : undefined}
-            onRequestFeedback={persist && canReviewWriting ? handleRequestFeedback : undefined}
-            initialReview={progress.writingReviews[sessionId]}
-            speech={
-              persist && speech
-                ? { sessionId, ...speech, onConsent: async () => (await callAction(() => setSpeechConsent(true))).ok }
-                : undefined
-            }
-          />
-        }
-        further={
-          <FurtherBlock
-            languages={[language]}
-            contents={{ [language]: furtherContents }}
-            reviewsLeft={{ [language]: reviewsLeft }}
-            musicStyles={musicStyles}
-            today={today}
-            persist={persist}
-          />
-        }
-      />
+          }
+          further={
+            <FurtherBlock
+              languages={[language]}
+              contents={{ [language]: furtherContents }}
+              reviewsLeft={{ [language]: reviewsLeft }}
+              musicStyles={musicStyles}
+              today={today}
+              persist={persist}
+            />
+          }
+        />
+      </div>
     </WordLookupProvider>
   );
 }

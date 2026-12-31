@@ -27,6 +27,8 @@ export interface DayQuest {
   /** Today's session, once written. Its own act may still come first (see `ownAct`). */
   session: LanguageSession | null;
   started: boolean;
+  /** The quests of the day are written, and none is in this language: nothing more to prepare before tomorrow. */
+  leftOut: boolean;
   /** The beginner path takes the place of the week. */
   row: PathRow | null;
   /** On the lesson or the recall day, what replaces the content; null as soon as the content was started. */
@@ -59,16 +61,17 @@ export async function loadDayQuests(repo: DailyLinguaRepository, preferences: Pr
       goal,
       studied,
       session,
+      leftOut: mission !== null && session === null,
       worked: worked.has(goal.language),
       act: weekStep(goal.days, studied, today).act,
       row: rows.find((r) => r.language === goal.language) ?? null,
       started:
-        session !== null && (session.activities.some((a) => completed.has(a.id)) || Object.keys(progress?.answers[session.id] ?? {}).length > 0),
+        session !== null && (session.activities.some((a) => a.kind !== "recall" && completed.has(a.id)) || Object.keys(progress?.answers[session.id] ?? {}).length > 0),
       dueWords: due.filter((word) => word.language === goal.language),
       minutes: session ? sessionMinutes(session) : goal.weight,
     };
   });
-  const lessonDay = quests.some((q) => q.worked && !q.row && !q.started && q.act === "lesson" && canHaveOwnLesson(repo, q.goal));
+  const lessonDay = quests.some((q) => q.worked && !q.row && q.act === "lesson" && canHaveOwnLesson(repo, q.goal));
   // Lessons are an extra: when they cannot be read, the content of the day takes their place.
   const lessons = lessonDay ? await repo.listCustomLessons().catch(() => null) : null;
 
@@ -78,11 +81,12 @@ export async function loadDayQuests(repo: DailyLinguaRepository, preferences: Pr
     if (!quest.worked) return { ...quest, done: false, ownAct: null };
     // A beginner can always go on: a day with something done is a day done.
     if (row) return { ...quest, minutes: row.kind === "unit" ? row.minutes : goal.weight, done: studiedToday, ownAct: null };
-    if (session && started) return { ...quest, done: sessionDone(session, completed), ownAct: null };
-    if (act === "lesson" && lessons && canHaveOwnLesson(repo, goal)) {
-      const mine = lessons.filter((l) => l.language === goal.language);
-      const done = mine.some((l) => l.finishedAt && toDateKey(new Date(l.finishedAt), preferences.timeZone) === today);
-      return { ...quest, done, ownAct: { kind: "lesson" as const, open: mine.find((l) => !l.finished) ?? null } };
+    const mine = act === "lesson" && canHaveOwnLesson(repo, goal) ? lessons?.filter((l) => l.language === goal.language) : undefined;
+    const lessonDone = mine?.some((l) => l.finishedAt && toDateKey(new Date(l.finishedAt), preferences.timeZone) === today) ?? false;
+    // Going on with the content after the lesson of the day does not undo the day.
+    if (session && started) return { ...quest, done: lessonDone || sessionDone(session, completed), ownAct: null };
+    if (mine) {
+      return { ...quest, done: lessonDone, ownAct: { kind: "lesson" as const, open: mine.find((l) => !l.finished) ?? null } };
     }
     if (act === "recall" && (quest.dueWords.length > 0 || studiedToday)) {
       return { ...quest, done: quest.dueWords.length === 0, ownAct: { kind: "recall" as const } };
@@ -98,7 +102,7 @@ export function questHref(language: Language): `/mission?${string}` {
 
 /** Another language with a quest left today: its path decides what it is, so the way there goes through it. */
 export function nextQuestAfter(quests: readonly DayQuest[], language: Language): NextQuest | undefined {
-  const next = quests.find((q) => q.goal.language !== language && q.worked && !q.done);
+  const next = quests.find((q) => q.goal.language !== language && q.worked && !q.done && (!q.leftOut || q.row || q.ownAct));
   if (!next) return undefined;
   const href = next.row ? rowHref(next.row) : next.ownAct ? `/?langue=${next.goal.language}` : questHref(next.goal.language);
   return { label: nextQuestLabel(languageInfo(next.goal.language).nameFr, next.minutes), href: href as NextQuest["href"] };

@@ -33,7 +33,7 @@ import { describeAct, weekRoad, type RoadStop } from "@/lib/domain/week-plan";
 import { grammarLanguages } from "@/lib/grammar/courses";
 import { readGrammarDraftPolicy, visibleGrammarPoints } from "@/lib/grammar/policy";
 import { getPushConfig } from "@/lib/push/server";
-import type { DateKey } from "@/lib/schemas/common";
+import type { DateKey, Language } from "@/lib/schemas/common";
 import { streetStops } from "@/lib/units/street";
 
 export const metadata: Metadata = { title: { absolute: "Daily Lingua" } };
@@ -227,7 +227,7 @@ async function Today({
     );
   }
   const eyebrow = `Aujourd’hui : ${actTitle.toLowerCase()}`;
-  const another = { href: questHref(language), label: "Choisir autre chose" } as const;
+  const another = quest.leftOut ? undefined : ({ href: questHref(language), label: "Choisir autre chose" } as const);
   if (ownAct?.kind === "lesson") {
     return ownAct.open ? (
       <Act eyebrow={eyebrow} title={ownAct.open.title ?? ownAct.open.subject} text="Ta leçon t’attend, sur le sujet que tu as choisi." href={`/lecon/${ownAct.open.id}`} action="Continuer la quête" link={another} />
@@ -253,6 +253,7 @@ async function Today({
       />
     );
   }
+  if (quest.leftOut) return <NoContent eyebrow={eyebrow} language={language} />;
   if (trialOver) {
     return (
       <Act eyebrow="Ton essai est terminé" title="Garde ton chemin" text="Crée ton compte : tout ce que tu as fait est conservé." href="/creer-mon-compte" action="Créer mon compte" />
@@ -272,25 +273,24 @@ async function Proposed({ quest, repo, eyebrow }: { quest: DayQuest; repo: Daily
   const { language } = quest.goal;
   const proposals = await repo.listContentChoices().catch((error: unknown) => {
     console.warn("path: no content choices:", error);
-    return [];
+    return null;
   });
+  // They cannot be read: the quest page prepares without asking.
+  if (!proposals) return <Act eyebrow={eyebrow} title="Ta quête t’attend" text="Un contenu récent, à ton niveau." href={questHref(language)} action="Faire la quête du jour" />;
   const mine = proposals.find((p) => p.language === language);
-  if (!mine) {
-    return (
-      <Act
-        eyebrow={eyebrow}
-        title="Pas encore de contenu à ton niveau"
-        text="Les nouveautés arrivent chaque jour."
-        second={{ href: `/lire?langue=${language}`, label: "Explorer en attendant" }}
-      />
-    );
-  }
-  if (mine.act === "free" && mine.options.length > 1) {
+  if (!mine) return <NoContent eyebrow={eyebrow} language={language} />;
+  const asks = (p: (typeof proposals)[number]) => p.act === "free" && p.options.length > 1;
+  if (asks(mine)) {
     return <Act eyebrow={eyebrow} title="C’est toi qui choisis" text="Prends ce qui te fait envie." href={questHref(language)} action="Faire la quête du jour" />;
   }
   const [content] = mine.options;
-  // The quests of the day are written together: on the contents each street shows.
-  const params = appendPicks(new URLSearchParams({ langue: language, direct: "1" }), proposals.map((p) => p.options[0].id));
+  // The quests of the day are written together, on the contents each street shows: at once, unless one of them lets
+  // the learner choose.
+  const params = new URLSearchParams({ langue: language });
+  if (!proposals.some(asks)) {
+    params.set("direct", "1");
+    appendPicks(params, proposals.map((p) => p.options[0].id));
+  }
   return (
     <Act
       eyebrow={eyebrow}
@@ -300,6 +300,17 @@ async function Proposed({ quest, repo, eyebrow }: { quest: DayQuest; repo: Daily
       href={`/mission?${params}` as Href}
       action={`Faire la quête du jour · ${quest.minutes} min`}
       link={{ href: questHref(language), label: "Choisir autre chose" }}
+    />
+  );
+}
+
+function NoContent({ eyebrow, language }: { eyebrow: string; language: Language }) {
+  return (
+    <Act
+      eyebrow={eyebrow}
+      title="Pas encore de contenu à ton niveau"
+      text="Les nouveautés arrivent chaque jour."
+      second={{ href: `/lire?langue=${language}`, label: "Explorer en attendant" }}
     />
   );
 }

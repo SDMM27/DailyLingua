@@ -121,6 +121,12 @@ export function QuestSession({
     react: "Réagis",
   };
 
+  const alert = error && (
+    <p role="alert" className="mb-3 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
+      {error}
+    </p>
+  );
+
   if (stage === "done") {
     // Finished with nothing left aside: Leo moves on to the next place.
     const finished = session.activities.every((a) => done.has(a.id));
@@ -130,6 +136,7 @@ export function QuestSession({
         bodyRef={body}
         footer={
           <>
+            {alert}
             <Link href={pathHref(language, finished)} className={ACCENT_BUTTON}>
               Voir mon chemin
             </Link>
@@ -186,11 +193,7 @@ export function QuestSession({
       bodyRef={body}
       footer={
         <>
-          {error && (
-            <p role="alert" className="mb-3 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
-              {error}
-            </p>
-          )}
+          {alert}
           {question && <QuestionFeedback key={question.id} question={question} chosen={answers[question.id]} />}
           {stage === "intro" && <MainButton onClick={() => next(true)}>Continuer</MainButton>}
           {question && (

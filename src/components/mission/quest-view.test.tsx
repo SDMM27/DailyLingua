@@ -10,6 +10,7 @@ import { AppUpdateBanner } from "@/components/app-update/app-update-banner";
 import { createFakeStorage } from "@/test/fake-storage";
 import { QuestView } from "./quest-view";
 
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 const actions = vi.hoisted(() => ({
   setActivityDone: vi.fn(),
   answerQuestion: vi.fn(),
@@ -21,7 +22,7 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/app/actions/mission", () => actions);
 const vocabularyActions = vi.hoisted(() => ({ reviewWord: vi.fn() }));
 vi.mock("@/app/actions/vocabulary", () => vocabularyActions);
-vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<object>()), useRouter: () => router }));
 
 /** Every read of the clock is a second later: the taps of a test are not double taps. */
 let clock = 0;
@@ -140,6 +141,15 @@ describe("QuestView", () => {
     await waitFor(() => expect(actions.setActivityDone).toHaveBeenCalledWith({ activityId: "act-recall", done: true }));
   });
 
+  it("does not tick it by opening the quest only", async () => {
+    actions.setActivityDone.mockResolvedValue({ ok: true });
+    const recall = { id: "act-recall", kind: "recall" as const, title: "Quiz de vocabulaire", estimatedMinutes: 1 };
+    open({}, { session: { ...session, questions: [], activities: [recall, ...session.activities] } });
+    expect(actions.setActivityDone).not.toHaveBeenCalled();
+    await userEvent.setup().click(button("J’ai lu"));
+    expect(actions.setActivityDone.mock.calls.map(([input]) => input.activityId)).toEqual(["act-recall", "ru-read"]);
+  });
+
   it("counts words in the writing task, including Cyrillic", async () => {
     const user = userEvent.setup();
     open({ completedActivityIds: AT_WRITING }, { persist: false });
@@ -196,6 +206,21 @@ describe("QuestView", () => {
       await user.click(button("J’ai terminé"));
       // The reading is still to do: the quest is not over.
       expect(screen.getByText("À tout à l’heure !")).toBeTruthy();
+    });
+
+    it("reads the path again when the last save ends after leaving, and says on the last screen when it failed", async () => {
+      let finish: (result: { ok: boolean; error?: string }) => void = () => {};
+      actions.setActivityDone.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      const user = userEvent.setup();
+      mount();
+      await user.click(button("J’ai terminé"));
+      const link = screen.getByRole("link", { name: "Voir mon chemin" });
+      link.addEventListener("click", (event) => event.preventDefault());
+      await user.click(link);
+      expect(router.refresh).not.toHaveBeenCalled();
+      await act(async () => finish({ ok: false, error: "Hors ligne" }));
+      expect(router.refresh).toHaveBeenCalledOnce();
+      expect(screen.getByRole("alert").textContent).toMatch(/Hors ligne/);
     });
 
     it("saves the written text shortly after the user stops typing", async () => {
