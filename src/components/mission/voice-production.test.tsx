@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Activity } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProductionTask as ProductionTaskData } from "@/lib/schemas/mission";
@@ -101,6 +102,52 @@ describe("ProductionTask, recorded speaking", () => {
     fireEvent.click(screen.getByRole("button", { name: "Écrire plutôt" }));
     const textarea = screen.getByPlaceholderText("Écris ici…") as HTMLTextAreaElement;
     expect(textarea.readOnly).toBe(false);
+  });
+
+  describe("when the learner leaves the step and comes back", () => {
+    const at = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <ProductionTask language="ru" task={spoken} onSave={async () => true} speech={{ sessionId: "s1", consent: true, maxSeconds: 180, onConsent: vi.fn() }} />
+      </Activity>
+    );
+
+    it("closes the microphone and keeps what was said", async () => {
+      const { track } = installRecorder();
+      const { rerender } = render(at("visible"));
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: /Enregistrer/ })));
+      await act(async () => rerender(at("hidden")));
+      expect(track.stop).toHaveBeenCalled();
+      await act(async () => rerender(at("visible")));
+      expect(screen.getByRole("button", { name: "Envoyer" })).toBeTruthy();
+      expect(document.querySelector("audio")!.src).toBe("blob:rec");
+    });
+
+    it("finds the transcription that arrived meanwhile", async () => {
+      installRecorder();
+      let answer: (response: Response) => void = () => {};
+      fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const { rerender } = render(at("visible"));
+      await record();
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Envoyer" })));
+      await act(async () => rerender(at("hidden")));
+      await act(async () => answer(new Response(JSON.stringify({ text: "Вчера я смотрел фильм." }), { status: 200 })));
+      await act(async () => rerender(at("visible")));
+      expect(screen.getByDisplayValue("Вчера я смотрел фильм.")).toBeTruthy();
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("does not open the microphone when it is allowed after leaving", async () => {
+      const { track, getUserMedia } = installRecorder();
+      let allow: (stream: { getTracks: () => (typeof track)[] }) => void = () => {};
+      getUserMedia.mockReturnValue(new Promise((resolve) => (allow = resolve)));
+      const { rerender } = render(at("visible"));
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: /Enregistrer/ })));
+      await act(async () => rerender(at("hidden")));
+      await act(async () => allow({ getTracks: () => [track] }));
+      expect(track.stop).toHaveBeenCalled();
+      await act(async () => rerender(at("visible")));
+      expect(screen.getByRole("button", { name: /Enregistrer/ })).toBeTruthy();
+    });
   });
 
   it("stops recording by itself at the time limit", async () => {

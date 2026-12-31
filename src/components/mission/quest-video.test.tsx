@@ -43,6 +43,7 @@ beforeEach(() => {
         queueMicrotask(events.onReady);
       }
       getCurrentTime = () => player.time;
+      getDuration = () => 600;
       seekTo = player.seekTo;
       playVideo = player.playVideo;
       pauseVideo = player.pauseVideo;
@@ -139,6 +140,24 @@ describe("video session", () => {
     await user.click(button("Étape précédente"));
     await user.click(button(/^Lire la vidéo/));
     await waitFor(() => expect(started).toEqual([undefined, 252]));
+    // Watched to its end: it starts over.
+    player.time = 599;
+    await user.click(button("J’ai regardé"));
+    await user.click(button("Étape précédente"));
+    await user.click(button(/^Lire la vidéo/));
+    await waitFor(() => expect(started).toEqual([undefined, 252, undefined]));
+    player.time = 252;
+  });
+
+  it("finds a phrase half written after leaving the video", async () => {
+    const user = userEvent.setup();
+    open({ completedActivityIds: ["it-quiz"] });
+    await user.click(button(/^J’ai attrapé une phrase/));
+    await user.type(screen.getByLabelText("Qu’as-tu entendu ?"), "in fondo");
+    await user.click(button("J’ai regardé"));
+    expect(screen.queryByRole("textbox", { name: "Qu’as-tu entendu ?" })).toBeNull();
+    await user.click(button("Étape précédente"));
+    expect((screen.getByLabelText("Qu’as-tu entendu ?") as HTMLInputElement).value).toBe("in fondo");
   });
 
   it("keeps what was typed when the phrase is refused", async () => {

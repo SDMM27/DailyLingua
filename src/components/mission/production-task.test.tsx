@@ -81,7 +81,7 @@ describe("ProductionTask, spoken mode", () => {
   });
 
   it("proposes the three steps after a correction", () => {
-    render(<ProductionTask language="de" task={spoken} initialText={TEXT} review={review} />);
+    render(<ProductionTask language="de" task={spoken} initialText={TEXT} initialReview={review} />);
     const block = screen.getByRole("region", { name: "À voix haute" });
     expect(block.textContent).toContain("Lis la version du natif à voix haute, deux fois.");
     expect(block.textContent).toContain("redis ton texte de mémoire, en reprenant les corrections");
@@ -90,7 +90,7 @@ describe("ProductionTask, spoken mode", () => {
   });
 
   it("hides and shows the native version", () => {
-    render(<ProductionTask language="de" task={spoken} initialText={TEXT} review={review} />);
+    render(<ProductionTask language="de" task={spoken} initialText={TEXT} initialReview={review} />);
     fireEvent.click(screen.getByRole("button", { name: "Masquer" }));
     expect(screen.queryByText(NATIVE)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
@@ -99,7 +99,7 @@ describe("ProductionTask, spoken mode", () => {
 
   it("does not offer 'Écouter' without speech synthesis or without a local voice", () => {
     const { unmount } = render(
-      <ProductionTask language="de" task={spoken} initialText={TEXT} review={review} />,
+      <ProductionTask language="de" task={spoken} initialText={TEXT} initialReview={review} />,
     );
     expect(screen.queryByRole("button", { name: "Écouter" })).toBeNull();
     unmount();
@@ -108,13 +108,13 @@ describe("ProductionTask, spoken mode", () => {
       { name: "cloud", lang: "de-DE", localService: false },
       { name: "local en", lang: "en-US", localService: true },
     ]);
-    render(<ProductionTask language="de" task={spoken} initialText={TEXT} review={review} />);
+    render(<ProductionTask language="de" task={spoken} initialText={TEXT} initialReview={review} />);
     expect(screen.queryByRole("button", { name: "Écouter" })).toBeNull();
   });
 
   it("offers 'Écouter' once a local voice of the language is loaded, and reads the native version", () => {
     const speech = installSpeech([]);
-    render(<ProductionTask language="de" task={spoken} initialText={TEXT} review={review} />);
+    render(<ProductionTask language="de" task={spoken} initialText={TEXT} initialReview={review} />);
     expect(screen.queryByRole("button", { name: "Écouter" })).toBeNull();
 
     const voice = { name: "Anna", lang: "de_DE", localService: true };
@@ -137,7 +137,7 @@ describe("ProductionTask, spoken mode", () => {
     URL.createObjectURL = vi.fn(() => "blob:1");
     render(
       <WordAudioProvider enabled>
-        <ProductionTask language="de" task={spoken} initialText={TEXT} review={review} />
+        <ProductionTask language="de" task={spoken} initialText={TEXT} initialReview={review} />
       </WordAudioProvider>,
     );
     expect(fetchMock).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ describe("ProductionTask, spoken mode", () => {
         task={spoken}
         initialText={TEXT}
         onRequestFeedback={onRequestFeedback}
-        review={{ feedback: null, reviewedText: null, attemptsLeft: 0 }}
+        initialReview={{ feedback: null, reviewedText: null, attemptsLeft: 0 }}
       />,
     );
     expect(screen.getByRole("region", { name: "À voix haute" })).toBeTruthy();
@@ -187,7 +187,7 @@ describe("ProductionTask, spoken mode", () => {
 describe("ProductionTask, other modes", () => {
   it("keeps a written task without the speaking steps", () => {
     const writing: ProductionTaskData = { mode: "writing", prompt: "Schreib.", hints: [] };
-    render(<ProductionTask language="de" task={writing} initialText={TEXT} review={review} />);
+    render(<ProductionTask language="de" task={writing} initialText={TEXT} initialReview={review} />);
     expect(screen.getByText("Production écrite")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "À voix haute" })).toBeNull();
   });

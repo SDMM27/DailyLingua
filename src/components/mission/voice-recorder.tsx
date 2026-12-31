@@ -26,7 +26,7 @@ type Phase = "idle" | "recording" | "recorded" | "sending";
 
 /**
  * Records the learner, at most `maxSeconds`, then lets them listen before sending. The microphone
- * is released as soon as recording stops, and on unmount; playback URLs are revoked.
+ * is released as soon as recording stops, and when the screen is left: what was said until then is kept.
  */
 export function VoiceRecorder({
   maxSeconds,
@@ -38,12 +38,13 @@ export function VoiceRecorder({
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [elapsed, setElapsed] = useState(0);
-  const [audio, setAudio] = useState<{ blob: Blob; url: string } | null>(null);
+  const [audio, setAudio] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const url = useRef<string | null>(null);
+  const playback = useRef<HTMLAudioElement>(null);
+  const onScreen = useRef(false);
 
   function release() {
     if (timer.current) clearInterval(timer.current);
@@ -52,29 +53,36 @@ export function VoiceRecorder({
     stream.current = null;
   }
 
-  function forgetAudio() {
-    if (url.current) URL.revokeObjectURL(url.current);
-    url.current = null;
-    setAudio(null);
-  }
-
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
       if (recorder.current?.state === "recording") recorder.current.stop();
       release();
-      if (url.current) URL.revokeObjectURL(url.current);
-    },
-    [],
-  );
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!audio || !playback.current) return;
+    const url = URL.createObjectURL(audio);
+    playback.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [audio]);
 
   async function start() {
     setError(null);
-    forgetAudio();
+    setAudio(null);
     let media: MediaStream;
     try {
       media = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
       setError("Micro inaccessible. Autorise-le dans les réglages du navigateur, ou écris ton texte.");
+      return;
+    }
+    // Allowed after the learner left the screen: the microphone must not stay open.
+    if (!onScreen.current) {
+      media.getTracks().forEach((t) => t.stop());
+      setPhase("idle");
       return;
     }
     stream.current = media;
@@ -86,9 +94,7 @@ export function VoiceRecorder({
     };
     rec.onstop = () => {
       release();
-      const blob = new Blob(chunks, { type: rec.mimeType || mimeType || "audio/webm" });
-      url.current = URL.createObjectURL(blob);
-      setAudio({ blob, url: url.current });
+      setAudio(new Blob(chunks, { type: rec.mimeType || mimeType || "audio/webm" }));
       setPhase("recorded");
     };
     recorder.current = rec;
@@ -111,9 +117,9 @@ export function VoiceRecorder({
     if (!audio) return;
     setPhase("sending");
     try {
-      await onSend(audio.blob);
+      await onSend(audio);
     } finally {
-      forgetAudio();
+      setAudio(null);
       setPhase("idle");
     }
   }
@@ -137,7 +143,7 @@ export function VoiceRecorder({
       )}
       {(phase === "recorded" || phase === "sending") && audio && (
         <div className="space-y-3">
-          <audio controls src={audio.url} className="w-full" />
+          <audio ref={playback} controls className="w-full" />
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={send} disabled={phase === "sending"} className={PILL_BUTTON_CLASS}>
               {phase === "sending" ? "Transcription…" : "Envoyer"}

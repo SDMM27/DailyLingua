@@ -151,7 +151,7 @@ describe("QuestView", () => {
       await user.click(button(back));
       await user.click(button("Continuer"));
       expect(title()).toBe("Tes mots");
-      expect(screen.getByText("1 / 1")).toBeTruthy();
+      expect(screen.getByText("2 / 2")).toBeTruthy();
       expect(screen.getByText("deux")).toBeTruthy();
     });
   });

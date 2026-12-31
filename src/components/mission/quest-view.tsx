@@ -25,7 +25,7 @@ import type { WritingFeedbackResult } from "@/lib/schemas/writing-feedback";
 import { ExpressionList } from "./expression-list";
 import { FurtherBlock } from "./further-block";
 import type { NextQuest } from "./next-quest";
-import { ProductionTask, reviewAfter, type ProductionDraft } from "./production-task";
+import { ProductionTask } from "./production-task";
 import { QuestSession } from "./quest-session";
 import { RecallQuiz } from "./recall-quiz";
 
@@ -92,13 +92,6 @@ export function QuestView({
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set([...progress.completedActivityIds, ...(emptyRecall ? [emptyRecall] : [])]));
   const [answers, setAnswers] = useState<Readonly<Record<string, number>>>(progress.answers[sessionId] ?? {});
   const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(progress.savedExpressionIds));
-  // What the steps would lose when the learner moves on, then comes back.
-  const [savedText, setSavedText] = useState(progress.drafts[sessionId] ?? "");
-  const [draft, setDraft] = useState<ProductionDraft>();
-  const [review, setReview] = useState(progress.writingReviews[sessionId]);
-  const [reviewing, setReviewing] = useState(false);
-  const [consent, setConsent] = useState(speech?.consent ?? false);
-  const [reviewed, setReviewed] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
   const router = useRouter();
@@ -157,7 +150,6 @@ export function QuestView({
   }
 
   async function handleReviewed(item: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) {
-    setReviewed((all) => new Set(all).add(item.id));
     if (!persist) return;
     const result = await send(() => reviewWord({ id: item.id, grade, mode, expectedReviewCount: item.review.reviewCount }));
     setError(result.ok ? null : `« ${item.term} » n’a pas été enregistré : ${result.error}`);
@@ -173,23 +165,18 @@ export function QuestView({
 
   async function handleSaveProduction(body: string): Promise<boolean> {
     const result = await send(() => saveProduction({ sessionId, body }), { timeoutMs: SAVE_TIMEOUT_MS });
-    if (result.ok) setSavedText(body);
     setError(result.ok ? null : `Ton texte n’a pas été enregistré : ${result.error}`);
     return result.ok;
   }
 
   /** Asks for the review; the server ticks the writing step whatever the outcome, so do the same here. */
   async function handleRequestFeedback(body: string, options?: { fromSpeech: true }): Promise<WritingFeedbackResult | null> {
-    setReviewing(true);
     const result = await send(() => requestWritingFeedback({ sessionId, body, ...options }));
-    setReviewing(false);
     if (!result.ok) {
       setError(`La correction n’a pas pu être demandée : ${result.error}`);
       return null;
     }
     setError(null);
-    setSavedText(body);
-    setReview((current) => reviewAfter(current, result.data));
     setDone((d) => new Set([...d, ...session.activities.filter((a) => a.kind === "writing").map((a) => a.id)]));
     return result.data;
   }
@@ -232,9 +219,8 @@ export function QuestView({
           recall={
             recallActivity && (
               <RecallQuiz
-                // Coming back in the middle: the words already answered are not asked again.
-                words={words.filter((word) => !reviewed.has(word.id))}
-                target={recallTarget(recallActivity.estimatedMinutes) - reviewed.size}
+                words={words}
+                target={recallTarget(recallActivity.estimatedMinutes)}
                 today={today}
                 done={done.has(recallActivity.id)}
                 onReviewed={handleReviewed}
@@ -246,26 +232,14 @@ export function QuestView({
             <ProductionTask
               language={language}
               task={session.production}
-              initialText={savedText}
-              draft={draft}
-              onDraft={setDraft}
+              initialText={progress.drafts[sessionId] ?? ""}
               onSave={persist ? handleSaveProduction : undefined}
               backupId={persist ? sessionId : undefined}
               onRequestFeedback={persist && canReviewWriting ? handleRequestFeedback : undefined}
-              review={review}
-              reviewing={reviewing}
+              initialReview={progress.writingReviews[sessionId]}
               speech={
                 persist && speech
-                  ? {
-                      sessionId,
-                      ...speech,
-                      consent,
-                      onConsent: async () => {
-                        const { ok } = await callAction(() => setSpeechConsent(true));
-                        if (ok) setConsent(true);
-                        return ok;
-                      },
-                    }
+                  ? { sessionId, ...speech, onConsent: async () => (await callAction(() => setSpeechConsent(true))).ok }
                   : undefined
               }
             />

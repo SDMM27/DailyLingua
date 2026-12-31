@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Celebration } from "@/components/unit/celebration";
 import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
@@ -77,10 +77,10 @@ export function QuestSession({
   const router = useRouter();
   const [steps] = useState(() => questSteps(session, dueWords));
   const [position, setPosition] = useState(() => resumeStep(session, steps, done, answers));
+  /** The furthest step shown so far. */
+  const [furthest, setFurthest] = useState(position);
   const [caught, setCaught] = useState<readonly CaughtPhrase[]>([]);
   const player = useRef<WatchPlayerHandle>(null);
-  /** Where the video stopped, to go on from there after coming back to it. */
-  const watchedUntil = useRef(0);
   const body = useRef<HTMLDivElement>(null);
   /** When the screen last changed under the finger. */
   const settledAt = useRef(0);
@@ -95,6 +95,8 @@ export function QuestSession({
   // Every step is its own screen: it starts at its top.
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0;
+    // A hidden step keeps its players: they must not go on talking.
+    body.current?.querySelectorAll("audio").forEach((audio) => !audio.paused && audio.pause());
     (heading.current ?? body.current)?.focus({ preventScroll: true });
   }, [position]);
 
@@ -112,7 +114,9 @@ export function QuestSession({
     if (Date.now() - settledAt.current < DOUBLE_TAP_MS) return;
     settledAt.current = Date.now();
     if (complete) stageActivityIds(session, stage).forEach(onComplete);
-    setPosition((at) => Math.min(at + 1, steps.length - 1));
+    const to = Math.min(position + 1, steps.length - 1);
+    setPosition(to);
+    setFurthest((at) => Math.max(at, to));
   }
 
   /** Nothing is undone: the answers and the texts are found as they were left. */
@@ -134,6 +138,47 @@ export function QuestSession({
     <p role="alert" className="mb-3 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
       {error}
     </p>
+  );
+
+  const contentPosition = steps.findIndex((step) => step.stage === "content");
+  /** Steps with something under way: left, they are only hidden, and found again as they were. */
+  const keptSteps: Partial<Record<QuestStage, ReactNode>> = {
+    content: (
+      <>
+        {videoId ? (
+          <div className="space-y-4">
+            <p className="text-[15px] leading-relaxed">{goal.goal}</p>
+            <WatchPlayer ref={player} videoId={videoId} title={content.title} language={language} subtitles={goal.subtitles} />
+            <CatchPhrase
+              player={player}
+              language={language}
+              sourceName={content.source.name}
+              caught={caught}
+              wanted={goal.phrases}
+              persist={persist}
+              onCaught={(phrase) => {
+                settledAt.current = Date.now();
+                setCaught((all) => [...all, phrase]);
+              }}
+            />
+          </div>
+        ) : (
+          <ContentStep content={content} introduced={contentPosition > 0} />
+        )}
+        {persist && <NoAccessButton sessionId={session.id} />}
+      </>
+    ),
+    words: recall,
+    react: production,
+  };
+  const kept = steps.map(
+    (step, i) =>
+      step.stage in keptSteps &&
+      i <= furthest && (
+        <Activity key={step.stage} mode={i === position ? "visible" : "hidden"}>
+          <div className="voyage-step flex-1">{keptSteps[step.stage]}</div>
+        </Activity>
+      ),
   );
 
   if (stage === "done") {
@@ -163,38 +208,42 @@ export function QuestSession({
           </div>
         }
       >
-        <div className="-mx-1 pt-1 sm:mx-0">
-          <Celebration
-            eyebrow={content.source.name}
-            title={!finished ? "À tout à l’heure !" : caught.length > 0 ? "Belle écoute !" : verbs.cheer}
-            streak={null}
-            picture={
-              <div className="relative -mx-5 mb-6 h-[30dvh]">
-                <Cover topics={content.topics} />
-              </div>
-            }
-          />
+        {/* One block, as on the other steps: the hidden steps stay in the same place, and so stay alive. */}
+        <div key={position}>
+          <div className="-mx-1 pt-1 sm:mx-0">
+            <Celebration
+              eyebrow={content.source.name}
+              title={!finished ? "À tout à l’heure !" : caught.length > 0 ? "Belle écoute !" : verbs.cheer}
+              streak={null}
+              picture={
+                <div className="relative -mx-5 mb-6 h-[30dvh]">
+                  <Cover topics={content.topics} />
+                </div>
+              }
+            />
+          </div>
+          <p className="mt-5 text-center text-[15px] text-ink-soft">
+            {finished ? "Tu as avancé d’une étape sur ton chemin." : "Il te reste une étape : ta quête t’attend là où tu l’as laissée."}
+          </p>
+          {caught.length > 0 && (
+            <section className="mt-6">
+              <h2 className="font-serif text-xl font-semibold">Tes phrases du jour</h2>
+              <ul className="mt-2 divide-y divide-line">
+                {caught.map((phrase, i) => (
+                  <li key={i} className="py-3">
+                    <p lang={language} dir="auto" className="font-serif text-lg font-semibold">
+                      {phrase.text}
+                    </p>
+                    <p className="text-sm text-ink-soft">{phrase.translation}</p>
+                  </li>
+                ))}
+              </ul>
+              {persist && <p className="mt-2 text-sm text-ink-soft">Elles sont dans tes mots et reviendront dans tes révisions.</p>}
+            </section>
+          )}
+          {further && <div className="mt-6">{further}</div>}
         </div>
-        <p className="mt-5 text-center text-[15px] text-ink-soft">
-          {finished ? "Tu as avancé d’une étape sur ton chemin." : "Il te reste une étape : ta quête t’attend là où tu l’as laissée."}
-        </p>
-        {caught.length > 0 && (
-          <section className="mt-6">
-            <h2 className="font-serif text-xl font-semibold">Tes phrases du jour</h2>
-            <ul className="mt-2 divide-y divide-line">
-              {caught.map((phrase, i) => (
-                <li key={i} className="py-3">
-                  <p lang={language} dir="auto" className="font-serif text-lg font-semibold">
-                    {phrase.text}
-                  </p>
-                  <p className="text-sm text-ink-soft">{phrase.translation}</p>
-                </li>
-              ))}
-            </ul>
-            {persist && <p className="mt-2 text-sm text-ink-soft">Elles sont dans tes mots et reviendront dans tes révisions.</p>}
-          </section>
-        )}
-        {further && <div className="mt-6">{further}</div>}
+        {kept}
       </QuestFrame>
     );
   }
@@ -230,7 +279,7 @@ export function QuestSession({
         </>
       }
     >
-      <div key={position} className="voyage-step flex flex-1 flex-col">
+      <div key={position} className={`voyage-step flex flex-col ${stage in keptSteps ? "" : "flex-1"}`}>
         {question ? (
           <>
             <p lang={content.language} dir="auto" className={`line-clamp-2 text-[15px] leading-snug text-ink-soft ${answered ? "[@media(max-height:620px)]:hidden" : ""}`}>
@@ -273,40 +322,14 @@ export function QuestSession({
             {persist && <p className="mt-4 text-[13px] text-muted">Un mot t’échappe ? Touche-le pour voir ce qu’il veut dire et le garder.</p>}
           </>
         )}
-        {stage === "content" && (
-          <>
-            {videoId ? (
-              <div className="space-y-4">
-                <p className="text-[15px] leading-relaxed">{goal.goal}</p>
-                <WatchPlayer ref={player} stoppedAt={watchedUntil} videoId={videoId} title={content.title} language={language} subtitles={goal.subtitles} />
-                <CatchPhrase
-                  player={player}
-                  language={language}
-                  sourceName={content.source.name}
-                  caught={caught}
-                  wanted={goal.phrases}
-                  persist={persist}
-                  onCaught={(phrase) => {
-                    settledAt.current = Date.now();
-                    setCaught((all) => [...all, phrase]);
-                  }}
-                />
-              </div>
-            ) : (
-              <ContentStep content={content} introduced={position > 0} />
-            )}
-            {persist && <NoAccessButton sessionId={session.id} />}
-          </>
-        )}
         {stage === "phrases" && (
           <>
             {expressions}
             {aiWritten && <p className="mt-4 text-[13px] text-muted">Rédigé par une IA : une erreur est possible.</p>}
           </>
         )}
-        {stage === "words" && recall}
-        {stage === "react" && production}
       </div>
+      {kept}
     </QuestFrame>
   );
 }
