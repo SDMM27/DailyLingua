@@ -21,6 +21,11 @@ export function topicOfTheWeek(interests: readonly Topic[], date: DateKey): Topi
   return ordered[((week % ordered.length) + ordered.length) % ordered.length];
 }
 
+/** The subject of the week of `date`: the one the learner chose, or else the next of their domains (« Surprends-moi »). */
+export function subjectOfWeek(chosen: Topic | null | undefined, interests: readonly Topic[], date: DateKey): Topic | undefined {
+  return chosen ?? topicOfTheWeek(interests, date);
+}
+
 /**
  * Keeps `limit` items, in their order, without letting one domain fill the list: a third of it at
  * most per main domain, an eighth for politics when the learner did not choose it. When that leaves

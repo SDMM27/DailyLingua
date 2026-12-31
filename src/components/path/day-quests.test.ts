@@ -3,7 +3,7 @@ import { buildMockMission } from "@/lib/data/mock/mission";
 import type { DailyLinguaRepository } from "@/lib/data/repository";
 import { EMPTY_MISSION_PROGRESS, type Mission, type MissionProgress } from "@/lib/schemas/mission";
 import type { Preferences } from "@/lib/schemas/preferences";
-import { loadDayQuests, nextQuestAfter } from "./day-quests";
+import { loadDayQuests, nextQuestAfter, nextSubjectHref } from "./day-quests";
 
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 const goal = (language: "ru" | "it", days = EVERY_DAY) => ({ language, level: "B2", weight: 20, days, topics: [], contentTypes: ["article", "video"] });
@@ -18,14 +18,21 @@ async function load(options: {
   progress?: Partial<MissionProgress>;
   week?: Record<string, string[]>;
   lessons?: object[];
+  /** Subjects chosen; null when they cannot be read. */
+  subjects?: object[] | null;
+  demo?: boolean;
 }) {
   const repo = {
-    isDemo: false,
+    isDemo: options.demo ?? false,
     isGuest: false,
     canCreateLessons: true,
     getMission: async () => options.mission ?? null,
     getMissionProgress: async () => ({ ...EMPTY_MISSION_PROGRESS, ...options.progress }),
     getWeekDates: async () => options.week ?? {},
+    listWeekTopics: async () => {
+      if (options.subjects === null) throw new Error("no table");
+      return options.subjects ?? [];
+    },
     listVocabulary: async () => [],
     listVocabularyLists: async () => [],
     listCustomLessons: vi.fn(async () => options.lessons ?? []),
@@ -34,6 +41,33 @@ async function load(options: {
   return loadDayQuests(repo, { goals, timeZone: "Europe/Paris" } as unknown as Preferences, TODAY);
 }
 const twoDays = { ru: ["2026-10-12", "2026-10-13"] };
+
+describe("the subject of the week", () => {
+  const chosen = (language: string, topic: string | null, weekStart = "2026-10-12") => ({ language, topic, weekStart });
+  const withTopics = [{ ...goal("ru"), topics: ["sport"] }, goal("it")] as unknown as ReturnType<typeof goal>[];
+
+  it("is the one chosen, or one of the learner's domains", async () => {
+    const [ru] = await load({ goals: withTopics, subjects: [chosen("ru", "cinéma"), chosen("ru", "histoire", "2026-10-05")] });
+    expect(ru.subject).toEqual({ topic: "cinéma", last: "histoire", chosen: "cinéma", canChange: true });
+    expect((await load({ goals: withTopics, subjects: [chosen("ru", null)] }))[0].subject).toMatchObject({ topic: "sport", chosen: null });
+    expect((await load({ goals: withTopics }))[0].subject).toMatchObject({ topic: "sport", chosen: undefined, canChange: true });
+  });
+
+  it("is asked before the quests are written, the language being opened first, then the others", async () => {
+    const quests = await load({});
+    expect(nextSubjectHref(quests, "it")).toBe("/sujet?langue=it&pour=it");
+    expect(nextSubjectHref(quests, "it", ["it"])).toBe("/sujet?langue=ru&pour=it");
+    expect(nextSubjectHref(await load({ subjects: [chosen("ru", null)] }), "ru")).toBe("/sujet?langue=it&pour=ru");
+    expect(nextSubjectHref(await load({ subjects: [chosen("ru", null), chosen("it", "sport")] }), "ru")).toBeUndefined();
+    expect(nextSubjectHref(await load({ goals: [goal("ru"), goal("it", [1])] }), "ru", ["ru"])).toBeUndefined();
+  });
+
+  it("is never asked once the quests are written, in the demo, or when the choices cannot be read", async () => {
+    for (const options of [{ mission }, { demo: true }, { subjects: null }]) {
+      expect(nextSubjectHref(await load(options), "ru")).toBeUndefined();
+    }
+  });
+});
 
 describe("loadDayQuests", () => {
   it("follows each language on its own days", async () => {

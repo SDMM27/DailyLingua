@@ -25,6 +25,7 @@ import type { GuestTrialStatus } from "@/lib/domain/guest-trial";
 import type { PushSubscriptionInput, ReminderHours, ReminderSettings } from "@/lib/schemas/push";
 import { dateKeySchema, type CefrLevel, type ContentType, type DateKey, type Language } from "@/lib/schemas/common";
 import type { MissionRequest } from "@/lib/schemas/mission-request";
+import type { SetWeekTopicInput, WeekTopic } from "@/lib/schemas/week-topic";
 import type { Assessment, AssessmentAnswers, AssessmentGradingResult } from "@/lib/schemas/assessment";
 import {
   contentListItemSchema,
@@ -167,6 +168,10 @@ export interface DailyLinguaRepository {
    * The date must be from tomorrow to 7 days ahead, and its mission not written yet (UserFacingError otherwise).
    */
   setMissionRequest(input: { language: Language; date: DateKey; topic: Topic | null }): Promise<void>;
+  /** The subjects chosen for last week and this one, at most one per language and week. */
+  listWeekTopics(): Promise<WeekTopic[]>;
+  /** Chooses the subject of this week in a language (`topic` null: « Surprends-moi »); it can change any day. */
+  setWeekTopic(input: SetWeekTopicInput): Promise<void>;
   /**
    * Starts the skills assessment of a language with a dossier, or returns the one already in progress
    * (whatever its dossier). Id of the assessment. Refused for a guest (UserFacingError).
@@ -426,6 +431,10 @@ export function createMockRepository(): DailyLinguaRepository {
       return [];
     },
     setMissionRequest: readOnly,
+    async listWeekTopics() {
+      return [];
+    },
+    setWeekTopic: readOnly,
     startAssessment: readOnly,
     async getCurrentAssessment() {
       return null;

@@ -4,7 +4,9 @@ import { ALPHABETS } from "@/lib/alphabets";
 import { buildAlphabetCheck } from "@/lib/domain/alphabet";
 import { GRAMMAR_MASTERED_BOX } from "@/lib/domain/grammar";
 import { addDays, toDateKey } from "@/lib/domain/dates";
+import { weekStart } from "@/lib/domain/week-plan";
 import { createSessionReplacer } from "@/lib/generation/preparer";
+import { createSupabaseMissionStore } from "@/lib/generation/supabase-store";
 import { createTemplateGenerator } from "@/lib/generation/template-generator";
 import { createSupabaseVocabularyTranslationStore } from "@/lib/generation/vocabulary-translation";
 import type { LessonIdeasRequest } from "@/lib/generation/lesson-ideas";
@@ -253,6 +255,21 @@ describe.skipIf(!stackIsUp)("Supabase repository writes (local database, throw-a
     expect((await repo.getPreferences())!.goals.map((g) => g.language)).toEqual(["it"]);
     await repo.savePreferences(PREFERENCES);
     expect((await repo.getPreferences())!.goals).toHaveLength(2);
+  });
+
+  it("chooses the subject of the week, and changes it", async () => {
+    await repo.setWeekTopic({ language: "ru", topic: "sport" });
+    await repo.setWeekTopic({ language: "ru", topic: "cinéma" });
+    await repo.setWeekTopic({ language: "it", topic: null });
+    const week = weekStart(today());
+    expect(await repo.listWeekTopics()).toHaveLength(2);
+    expect(await repo.listWeekTopics()).toEqual(
+      expect.arrayContaining([{ weekStart: week, language: "ru", topic: "cinéma" }, { weekStart: week, language: "it", topic: null }]),
+    );
+    const store = createSupabaseMissionStore(admin, { policy: "all" });
+    expect(await store.listMissionRequests(userId, today())).toEqual({ ru: "cinéma" });
+    await repo.setWeekTopic({ language: "ru", topic: null });
+    await expect(repo.setWeekTopic({ language: "ko", topic: "sport" })).rejects.toBeInstanceOf(UserFacingError);
   });
 
   describe("vocabulary", () => {

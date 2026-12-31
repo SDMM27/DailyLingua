@@ -58,6 +58,7 @@ import type { StartCustomLessonRequest } from "@/lib/generation/custom-lesson-se
 import type { GradeAssessmentOutcome } from "@/lib/assessment/grade-assessment";
 import { AssessmentNotFoundError } from "@/lib/assessment/supabase-store";
 import { MISSION_READY_MESSAGE, missionRequestSchema, type MissionRequest } from "@/lib/schemas/mission-request";
+import { weekTopicSchema, type SetWeekTopicInput, type WeekTopic } from "@/lib/schemas/week-topic";
 import {
   contentListItemSchema,
   paidSourceSchema,
@@ -2068,6 +2069,23 @@ export function createSupabaseRepository(
     if (error) throw new Error(`Supabase (domaine de la prochaine mission) : ${error.message}`);
   }
 
+  async function listWeekTopics(): Promise<WeekTopic[]> {
+    const lastMonday = addDays(weekStart(await getToday()), -7);
+    const { data, error } = await client
+      .from("week_topics")
+      .select("week_start, language, topic")
+      .eq("user_id", userId)
+      .gte("week_start", lastMonday);
+    if (error) throw new Error(`Supabase (sujets de la semaine) : ${error.message}`);
+    return data.map((row) => weekTopicSchema.parse({ weekStart: row.week_start, language: row.language, topic: row.topic }));
+  }
+
+  async function setWeekTopic({ language, topic }: SetWeekTopicInput): Promise<void> {
+    const { error } = await client.rpc("set_week_topic", { p_language: language, p_topic: topic });
+    if (error?.code === NO_DATA_FOUND) throw new UserFacingError("Cette langue ne fait pas partie de tes langues.");
+    if (error) throw new Error(`Supabase (sujet de la semaine) : ${error.message}`);
+  }
+
   async function startAssessment(language: Language, dossierId: string): Promise<string> {
     const { data, error } = await client.rpc("start_assessment", { p_language: language, p_dossier_id: dossierId });
     if (error?.code === GUEST_NOT_ALLOWED) {
@@ -2253,6 +2271,8 @@ export function createSupabaseRepository(
     getMission,
     listMissionRequests,
     setMissionRequest,
+    listWeekTopics,
+    setWeekTopic,
     startAssessment,
     getCurrentAssessment,
     listAssessments,

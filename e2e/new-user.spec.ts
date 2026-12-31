@@ -106,12 +106,18 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-  // Today's quest, from the path: the learner picks a content (the recommended one is selected), then
-  // the quest is written (template generator).
+  // Today's quest, from the path: the learner picks the subject of the week, then a content (the
+  // recommended one is selected), and the quest is written (template generator).
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Faire la quête du jour/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Choisir mon sujet" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.goto("/mission?langue=it");
+  await expect(page).toHaveURL(/\/sujet\?langue=it&pour=it$/);
+  await page.getByRole("radio", { name: "Histoire" }).check({ force: true });
+  await expectNoHorizontalOverflow(page);
+  await page.getByRole("button", { name: "C’est parti" }).click();
+  await expect(page).toHaveURL(/\/mission\?langue=it$/);
+  await expect(page.getByText("Sujet de la semaine : histoire.")).toBeVisible();
   await expect(page.getByText("Recommandé").first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.getByRole("button", { name: "Préparer ma quête" }).click();
@@ -126,6 +132,7 @@ test("a new user signs up, studies, adds a word and deletes the account", async 
   await page.waitForLoadState("networkidle");
   await page.getByRole("link", { name: "Voir mon chemin" }).click();
   await expect(page.getByText("Quête faite")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Histoire. Changer de sujet/ })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   // Vocabulary: add a word.

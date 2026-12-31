@@ -7,6 +7,7 @@ import { topicSchema, type Topic } from "@/lib/schemas/preferences";
 import { candidateContentSchema, generatedProductionModeSchema } from "@/lib/schemas/generation";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { SessionNotFoundError, SessionReplacementInProgressError, SessionReplacementLimitError } from "./errors";
+import { weekStart } from "@/lib/domain/week-plan";
 import type { MissionStore } from "./generate-mission";
 import { MAX_SESSION_REPLACEMENTS_PER_DAY, type SessionReplacementStore } from "./replace-session";
 
@@ -82,15 +83,16 @@ export function createSupabaseMissionStore(
     },
 
     async listMissionRequests(userId, date) {
-      const { data, error } = await client
-        .from("mission_requests")
-        .select("language, topic")
-        .eq("user_id", userId)
-        .eq("mission_date", date);
-      if (error) fail("domaines demandés", error);
+      const [week, day] = await Promise.all([
+        client.from("week_topics").select("language, topic").eq("user_id", userId).eq("week_start", weekStart(date)),
+        client.from("mission_requests").select("language, topic").eq("user_id", userId).eq("mission_date", date),
+      ]);
+      if (day.error) fail("domaines demandés", day.error);
+      if (week.error) fail("sujets de la semaine", week.error);
       const requests: Partial<Record<Language, Topic>> = {};
-      for (const row of data) {
-        // A row that no longer matches the app's lists (a retired domain) is ignored, not fatal.
+      // The subject of the week, unless one was asked for this very day.
+      for (const row of [...week.data, ...day.data]) {
+        // A row that no longer matches the app's lists (a retired domain) is ignored, not fatal; so is « Surprends-moi ».
         const language = languageSchema.safeParse(row.language);
         const topic = topicSchema.safeParse(row.topic);
         if (language.success && topic.success) requests[language.data] = topic.data;

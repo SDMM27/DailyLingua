@@ -783,6 +783,22 @@ describe("content choice", () => {
     expect(it.options[0].id).toBe("it-2");
   });
 
+  it("offers three videos of the subject chosen for the week, completed when there are fewer", async () => {
+    const goal = { ...preferences.goals[0], topics: ["sport", "culture"] as Topic[], contentTypes: ["article" as const, "video" as const] };
+    const video = (n: number, topic: Topic) => content("it", n, { type: "video", topics: [topic], difficulty: "B1", sourceName: "S" });
+    const propose = async (pool: CandidateContent[]) => {
+      const { store } = memoryStore({ prefs: { ...preferences, goals: [goal] }, pools: { it: pool }, requests: { it: "cinéma" } });
+      return (await proposeContents({ userId: "u1", date: "2026-10-13", store, now: () => NOW }))[0];
+    };
+    const others = [video(1, "sport"), video(2, "culture"), content("it", 3, { topics: ["cinéma"] })];
+    const full = await propose([...others, video(4, "cinéma"), video(5, "cinéma"), video(6, "cinéma")]);
+    expect(full.subject).toBe("cinéma");
+    expect(full.options.map((o) => o.id).sort()).toEqual(["it-4", "it-5", "it-6"]);
+    const few = await propose([...others, video(4, "cinéma")]);
+    expect(few.options[0].id).toBe("it-4");
+    expect(few.options).toHaveLength(3);
+  });
+
   it("asks to speak on the speaking day", async () => {
     const goal = { ...preferences.goals[0], days: [1, 2, 3, 4, 5, 6, 7] };
     const days = ["2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15"];

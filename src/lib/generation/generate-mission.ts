@@ -519,6 +519,8 @@ export interface ContentProposal {
   act: WeekAct;
   /** Best first: the first one is the recommended choice, or the content the learner picked. */
   options: ContentOption[];
+  /** The subject of the week; absent on the day the learner chooses freely, or without any domain. */
+  subject?: Topic;
   /** The first option was picked by the learner in the reading list. */
   picked?: true;
 }
@@ -555,13 +557,19 @@ export async function proposeContents(
     const ranking = rankOptions(options);
     const all = leadFirst(rankCandidates(pool, { ...ranking, limit: pool.length }), ACT_TYPES[actOf(goal)], ranking);
     const featured = all.find((c) => isFeatured(c, options));
-    const proposed = diversePicks(all.slice(0, PROPOSAL_WINDOW), PROPOSALS, featured);
+    const act = actOf(goal);
+    const subject = act === "free" ? undefined : ranking.featuredTopic;
+    const varied = diversePicks(all.slice(0, PROPOSAL_WINDOW), PROPOSALS, featured);
+    // The subject was chosen for the week: the choice of the day is between contents of it, of the act's kind first.
+    const alike = subject && all[0] && isFeatured(all[0], options) ? all.filter((c) => c.type === all[0].type && isFeatured(c, options)) : [];
+    const proposed = [...new Set([...alike, ...varied])].slice(0, PROPOSALS);
     const picks = picked ? [picked, ...proposed.filter((c) => c.id !== picked.id)].slice(0, PROPOSALS) : proposed;
     if (picks.length === 0) return [];
     return [
       {
         language: goal.language,
-        act: actOf(goal),
+        act,
+        ...(subject && { subject }),
         options: picks.map(({ id, type, title, sourceName, difficulty, durationMinutes, topics }) => ({
           id, type, title, sourceName, difficulty, durationMinutes, topics,
         })),

@@ -839,6 +839,32 @@ isOneToOne: false
       referencedColumns: ["id","user_id"]
     }
                   ]
+                },"week_topics": {
+                  Row: {
+                    "created_at": string,"language": string,"topic": string | null,"updated_at": string,"user_id": string,"week_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"language": string,"topic"?: string | null,"updated_at"?: string,"user_id": string,"week_start": string
+                  }
+                  Update: {
+                    "created_at"?: string,"language"?: string,"topic"?: string | null,"updated_at"?: string,"user_id"?: string,"week_start"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "week_topics_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "week_topics_user_id_language_fkey"
+      columns: ["user_id","language"]
+isOneToOne: false
+      referencedRelation: "user_languages"
+      referencedColumns: ["user_id","language"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -954,6 +980,9 @@ isOneToOne: false
                            },
 "set_mission_request":
 { Args: { "p_language": string,"p_mission_date": string,"p_topic": string | null }; Returns: undefined
+                           },
+"set_week_topic":
+{ Args: { "p_language": string,"p_topic": string | null }; Returns: undefined
                            },
 "start_assessment":
 { Args: { "p_dossier_id": string,"p_language": string }; Returns: string
