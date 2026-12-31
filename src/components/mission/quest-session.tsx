@@ -95,8 +95,8 @@ export function QuestSession({
   // Every step is its own screen: it starts at its top.
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0;
-    // A hidden step keeps its players: they must not go on talking.
-    body.current?.querySelectorAll("audio").forEach((audio) => !audio.paused && audio.pause());
+    // A hidden step keeps its players: they must not go on talking, nor start once loaded.
+    body.current?.querySelectorAll("audio").forEach((audio) => audio.pause());
     (heading.current ?? body.current)?.focus({ preventScroll: true });
   }, [position]);
 

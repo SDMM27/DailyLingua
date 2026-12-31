@@ -17,9 +17,9 @@ export interface WatchPlayerHandle {
 const BUTTON = "min-h-11 flex-1 rounded-full border border-line bg-surface px-3 text-sm font-semibold disabled:opacity-40";
 const BACK_SECONDS = 5;
 const SLOW_RATE = 0.75;
-/** Beyond this, the player is reported as unavailable (it still shows if it comes later). */
 /** This close to its end, a video starts over. */
 const END_SECONDS = 5;
+/** Beyond this, the player is reported as unavailable (it still shows if it comes later). */
 const LOAD_TIMEOUT_MS = 15_000;
 
 /**

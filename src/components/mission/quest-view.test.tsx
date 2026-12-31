@@ -136,6 +136,20 @@ describe("QuestView", () => {
       expect(screen.getByLabelText("Grammaire : 4 sur 5")).toBeTruthy();
     });
 
+    it("stops a podcast, even one still loading, when its step is left", async () => {
+      const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+      const user = userEvent.setup();
+      const content = { ...session.content, type: "podcast" as const, audioUrl: "https://example.org/episode.mp3" };
+      open({ completedActivityIds: AT_WRITING }, { session: { ...session, content } });
+      await user.click(button(back));
+      await user.click(button(back));
+      await user.click(button(/Écouter ici/));
+      pause.mockClear();
+      await user.click(button("J’ai écouté"));
+      expect(document.querySelector("audio")).not.toBeNull();
+      expect(pause).toHaveBeenCalled();
+    });
+
     it("does not ask a word again after leaving the quiz in the middle", async () => {
       vocabularyActions.reviewWord.mockResolvedValue({ ok: true, data: {} });
       const recall = { id: "act-recall", kind: "recall" as const, title: "Quiz", estimatedMinutes: 3 };
