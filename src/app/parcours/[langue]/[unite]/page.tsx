@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { UnitPlayer } from "@/components/unit/unit-player";
 import { ALPHABETS } from "@/lib/alphabets";
 import { pronounce } from "@/lib/domain/alphabet";
+import { episodeFor } from "@/lib/episodes";
 import { pinyinShownByDefault, unitPinyin } from "@/lib/domain/hanzi";
 import { computeStreak } from "@/lib/domain/stats";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
@@ -57,6 +58,7 @@ export default async function UnitPage({ params }: { params: Params }) {
   return (
     <UnitPlayer
       unit={unit}
+      episode={episodeFor(unit.id)}
       number={unitNumber(unit)}
       progress={progress}
       persist={!repo.isDemo}

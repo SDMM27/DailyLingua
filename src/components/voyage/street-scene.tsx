@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Figure } from "./figure";
 
 /**
  * The street of the path: one building with its sign per day (or unit), and Leo who walks along it. Same rule as
@@ -22,7 +23,7 @@ export interface Place {
 }
 
 /** Origin at the bottom left, 170 wide and about 230 high. */
-function Building({ index, sign, state }: Place) {
+export function Building({ index, sign, state }: Place) {
   const ahead = state === "later";
   const [wall, trim] = ahead ? ["#a9a196", "#8a8277"] : WALLS[index % WALLS.length];
   const glow = ahead ? "#6b6258" : "var(--light)";
@@ -62,44 +63,7 @@ function Building({ index, sign, state }: Place) {
   );
 }
 
-const CURLS = [
-  [-17, -128, 10],
-  [-5, -137, 12],
-  [10, -136, 12],
-  [19, -126, 9],
-] as const;
-
-/** Leo, standing: origin between his feet, about 150 high. */
-function Leo() {
-  const ink = "#241620";
-  const skin = "#eaa77d";
-  const coat = "#e0512f";
-  const line = { fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
-  return (
-    <>
-      <ellipse cy="1" rx="32" ry="6" fill="#000" opacity=".25" />
-      {[-1, 1].map((side) => (
-        <g key={side} className="leg">
-          <path d={`M${side * 9}-38L${side * 11}-5`} stroke="#2d3760" strokeWidth="12" {...line} />
-          <rect x={side < 0 ? -19 : 3} y="-8" width="18" height="9" rx="4" fill={ink} />
-        </g>
-      ))}
-      <path d="M-24-34c-2-34 4-54 24-54s26 20 24 54q-24 8-48 0z" fill={coat} />
-      <path d="M-20-74Q-31-56-27-42M20-76Q40-84 40-110" stroke={coat} strokeWidth="11" {...line} />
-      <circle cx="-27" cy="-39" r="6" fill={skin} />
-      <circle cx="40" cy="-113" r="6.5" fill={skin} />
-      <rect x="-7" y="-92" width="14" height="12" rx="5" fill={skin} />
-      <circle cy="-111" r="24" fill={skin} />
-      {CURLS.map(([x, y, r]) => (
-        <circle key={x} cx={x} cy={y} r={r} fill="#2c1a22" />
-      ))}
-      <path d="M-13-111q5-6 10 0M5-111q5-6 10 0" stroke={ink} strokeWidth="2.6" {...line} />
-      <path d="M-9-101q9 3 19 0-2 11-10 11t-9-11z" fill="#7a1f30" />
-    </>
-  );
-}
-
-function Lamp() {
+export function Lamp() {
   return (
     <>
       <path d="M0 0v-104" stroke="#2b2036" strokeWidth="5" />
@@ -138,7 +102,7 @@ export function StreetScene({ before, here, after, walk = false }: { before?: Pl
       </At>
       <At x={92} y={286} scale={0.86}>
         <g className={walk ? "voyage-walk" : undefined}>
-          <Leo />
+          <Figure who="leo" mood="happy" />
         </g>
       </At>
     </svg>
