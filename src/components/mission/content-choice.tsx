@@ -74,9 +74,12 @@ export function ContentChoice({
           Sujet de la semaine : {topicLabel(subject).toLocaleLowerCase("fr")}.
           {onSubject === 0 && !picked && " Rien de nouveau à ton niveau aujourd’hui : voici d’autres sujets."}
           {onSubject > 0 && onSubject < options.length && !picked && " Peu de contenus à ton niveau aujourd’hui : on complète."}{" "}
-          <Link href={`/sujet?langue=${language}&pour=${first}`} className="-my-3 inline-block py-3 underline underline-offset-4">
-            Changer
-          </Link>
+          {/* Another subject would drop the content picked in the reading list. */}
+          {!picked && (
+            <Link href={`/sujet?langue=${language}&pour=${first}`} className="-my-3 inline-block py-3 underline underline-offset-4">
+              Changer
+            </Link>
+          )}
         </p>
       )}
       {pickMissing && step === 0 && (

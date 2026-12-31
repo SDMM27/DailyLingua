@@ -548,7 +548,8 @@ export async function proposeContents(
         const found = await loadLeads(input.store, options, actOf(options.goal), input.log ?? (() => {}));
         // The pool of a chosen subject holds nothing else: with too few contents of it, the others complete the choice.
         const known = new Map([...(pools.get(language) ?? []), ...found].map((c) => [c.id, c]));
-        const enough = !options.topic || [...known.values()].filter((c) => !excludeIds.has(c.id)).length >= PROPOSALS;
+        const levels = wantedLevels(options.goal.level, preferences.difficulty);
+        const enough = !options.topic || [...known.values()].filter((c) => !excludeIds.has(c.id) && levels.includes(c.difficulty)).length >= PROPOSALS;
         return [language, enough ? found : [...found, ...((await loadUsablePool(input.store, { ...options, topic: undefined })) ?? [])]] as const;
       }),
     ),
