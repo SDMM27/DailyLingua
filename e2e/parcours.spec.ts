@@ -60,7 +60,7 @@ test("an A1 learner plays unit 1 and its words reach « Mes mots »", async ({ p
   const { errors } = collectErrors(page);
   await signIn(page, EMAIL, PASSWORD);
 
-  const start = page.getByRole("link", { name: "Commencer", exact: true });
+  const start = page.getByRole("link", { name: "Faire la quête du jour" });
   await expect(start).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await start.click();
