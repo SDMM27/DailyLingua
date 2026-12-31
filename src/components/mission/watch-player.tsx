@@ -17,6 +17,8 @@ export interface WatchPlayerHandle {
 const BUTTON = "min-h-11 flex-1 rounded-full border border-line bg-surface px-3 text-sm font-semibold disabled:opacity-40";
 const BACK_SECONDS = 5;
 const SLOW_RATE = 0.75;
+/** This close to its end, a video starts over. */
+const END_SECONDS = 5;
 /** Beyond this, the player is reported as unavailable (it still shows if it comes later). */
 const LOAD_TIMEOUT_MS = 15_000;
 
@@ -40,6 +42,8 @@ export function WatchPlayer({
 }) {
   const container = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
+  /** Where the video stopped when its screen was left, to go on from there. */
+  const stoppedAt = useRef(0);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [slow, setSlow] = useState(false);
   const launched = status !== "idle";
@@ -66,7 +70,7 @@ export function WatchPlayer({
         created = new YT.Player(mount, {
           videoId,
           host: "https://www.youtube-nocookie.com",
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: "fr", cc_lang_pref: language, ...(subtitles && { cc_load_policy: 1 }) },
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: "fr", cc_lang_pref: language, ...(subtitles && { cc_load_policy: 1 }), ...(stoppedAt.current > 0 && { start: Math.floor(stoppedAt.current) }) },
           events: {
             onReady: () => {
               if (cancelled) return;
@@ -82,7 +86,14 @@ export function WatchPlayer({
     return () => {
       clearTimeout(timeout);
       cancelled = true;
+      if (player.current) {
+        const time = player.current.getCurrentTime();
+        stoppedAt.current = time > player.current.getDuration() - END_SECONDS ? 0 : time;
+      }
       player.current = null;
+      // Its screen may only be hidden: coming back shows the play button again, nothing starts by itself.
+      setStatus("idle");
+      setSlow(false);
       try {
         created?.destroy();
       } catch {

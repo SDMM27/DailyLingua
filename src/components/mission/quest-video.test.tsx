@@ -23,6 +23,9 @@ vi.mock("next/navigation", async (original) => ({ ...(await original<object>()),
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 const player = { time: 252, seekTo: vi.fn(), playVideo: vi.fn(), pauseVideo: vi.fn(), setPlaybackRate: vi.fn() };
 
+/** Where each player created was asked to start. */
+const started: (number | undefined)[] = [];
+
 /** Every read of the clock is a second later: the taps of a test are not double taps. */
 let clock = 0;
 
@@ -35,10 +38,12 @@ beforeEach(() => {
   actions.saveProduction.mockResolvedValue({ ok: true });
   (window as { YT?: unknown }).YT = {
     Player: class {
-      constructor(_element: HTMLElement, { events }: { events: { onReady: () => void } }) {
+      constructor(_element: HTMLElement, { events, playerVars }: { events: { onReady: () => void }; playerVars: { start?: number } }) {
+        started.push(playerVars.start);
         queueMicrotask(events.onReady);
       }
       getCurrentTime = () => player.time;
+      getDuration = () => 600;
       seekTo = player.seekTo;
       playVideo = player.playVideo;
       pauseVideo = player.pauseVideo;
@@ -123,6 +128,36 @@ describe("video session", () => {
     });
     expect(await screen.findByText("ma figurati")).toBeTruthy();
     expect(screen.getByText("1 / 1")).toBeTruthy();
+  });
+
+  it("goes on with the video where it stopped after coming back to it", async () => {
+    const user = userEvent.setup();
+    open({ completedActivityIds: ["it-quiz"] });
+    started.length = 0;
+    await user.click(button(/^Lire la vidéo/));
+    await waitFor(() => expect(button("Réécouter 5 s")).toHaveProperty("disabled", false));
+    await user.click(button("J’ai regardé"));
+    await user.click(button("Étape précédente"));
+    await user.click(button(/^Lire la vidéo/));
+    await waitFor(() => expect(started).toEqual([undefined, 252]));
+    // Watched to its end: it starts over.
+    player.time = 599;
+    await user.click(button("J’ai regardé"));
+    await user.click(button("Étape précédente"));
+    await user.click(button(/^Lire la vidéo/));
+    await waitFor(() => expect(started).toEqual([undefined, 252, undefined]));
+    player.time = 252;
+  });
+
+  it("finds a phrase half written after leaving the video", async () => {
+    const user = userEvent.setup();
+    open({ completedActivityIds: ["it-quiz"] });
+    await user.click(button(/^J’ai attrapé une phrase/));
+    await user.type(screen.getByLabelText("Qu’as-tu entendu ?"), "in fondo");
+    await user.click(button("J’ai regardé"));
+    expect(screen.queryByRole("textbox", { name: "Qu’as-tu entendu ?" })).toBeNull();
+    await user.click(button("Étape précédente"));
+    expect((screen.getByLabelText("Qu’as-tu entendu ?") as HTMLInputElement).value).toBe("in fondo");
   });
 
   it("keeps what was typed when the phrase is refused", async () => {

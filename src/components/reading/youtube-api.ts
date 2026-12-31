@@ -6,6 +6,7 @@ export interface YTPlayer {
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   setPlaybackRate(rate: number): void;
   getCurrentTime(): number;
+  getDuration(): number;
   unloadModule(name: string): void;
   destroy(): void;
 }

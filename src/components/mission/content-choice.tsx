@@ -38,8 +38,10 @@ export function ContentChoice({
   const { language, options, picked } = ordered[step];
   const last = step === ordered.length - 1;
 
+  const moved = useRef(false);
   useEffect(() => {
-    if (step === 0) return;
+    if (step === 0 && !moved.current) return;
+    moved.current = true;
     if (body.current) body.current.scrollTop = 0;
     heading.current?.focus({ preventScroll: true });
   }, [step]);
@@ -54,6 +56,7 @@ export function ContentChoice({
     <QuestFrame
       language={language}
       progress={ordered.length > 1 ? { value: step, total: ordered.length } : undefined}
+      onBack={step > 0 ? () => setStep(step - 1) : undefined}
       bodyRef={body}
       footer={
         <button type="button" onClick={() => (last ? onPrepare(choices) : setStep(step + 1))} className={ACCENT_BUTTON}>

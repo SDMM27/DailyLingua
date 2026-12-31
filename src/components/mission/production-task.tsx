@@ -135,7 +135,13 @@ export function ProductionTask({
   useEffect(
     () => () => {
       const { text: current, onSave: save } = latest.current;
-      if (save && current !== lastSaved.current) void save(current);
+      if (!save || current === lastSaved.current) return;
+      // The task may only be hidden, and shown again before this save ends.
+      void save(current).then((ok) => {
+        if (!ok) return;
+        lastSaved.current = current;
+        if (latest.current.text !== current) setResave((n) => n + 1);
+      });
     },
     [],
   );
@@ -189,6 +195,8 @@ export function ProductionTask({
       const response = await fetch("/api/transcribe", { method: "POST", body: form });
       const body = (await response.json().catch(() => ({}))) as { text?: string; error?: string };
       if (response.ok && body.text) {
+        // Left before the answer: the text is put back on the next visit too.
+        if (backupId) backUpDraft(backupId, body.text, lastSaved.current);
         setText(body.text);
         setFromSpeech(true);
         return;
