@@ -55,16 +55,17 @@ export async function loadDayQuests(repo: DailyLinguaRepository, preferences: Pr
   const due = dueToday(vocabulary, today, lists);
   const worked = new Set(goalsForDate(preferences.goals, today).map((g) => g.language));
   const quests = preferences.goals.map((goal) => {
+    const row = rows.find((r) => r.language === goal.language) ?? null;
     const session = mission?.sessions.find((s) => s.language === goal.language) ?? null;
     const studied = weekDates[goal.language] ?? [];
     return {
       goal,
       studied,
       session,
-      leftOut: mission !== null && session === null,
       worked: worked.has(goal.language),
       act: weekStep(goal.days, studied, today).act,
-      row: rows.find((r) => r.language === goal.language) ?? null,
+      row,
+      leftOut: mission !== null && session === null && row === null,
       started:
         session !== null && (session.activities.some((a) => a.kind !== "recall" && completed.has(a.id)) || Object.keys(progress?.answers[session.id] ?? {}).length > 0),
       dueWords: due.filter((word) => word.language === goal.language),
@@ -102,7 +103,7 @@ export function questHref(language: Language): `/mission?${string}` {
 
 /** Another language with a quest left today: its path decides what it is, so the way there goes through it. */
 export function nextQuestAfter(quests: readonly DayQuest[], language: Language): NextQuest | undefined {
-  const next = quests.find((q) => q.goal.language !== language && q.worked && !q.done && (!q.leftOut || q.row || q.ownAct));
+  const next = quests.find((q) => q.goal.language !== language && q.worked && !q.done && (!q.leftOut || q.ownAct));
   if (!next) return undefined;
   const href = next.row ? rowHref(next.row) : next.ownAct ? `/?langue=${next.goal.language}` : questHref(next.goal.language);
   return { label: nextQuestLabel(languageInfo(next.goal.language).nameFr, next.minutes), href: href as NextQuest["href"] };

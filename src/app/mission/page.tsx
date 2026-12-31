@@ -60,7 +60,7 @@ export default async function QuestPage({
     quests.find((q) => q.goal.language === langue) ??
     quests.find((q) => q.goal.language === proposalOf(lastPick)?.language) ??
     // Without a language in the address: the first quest left, one that has contents first.
-    quests.find((q) => q.worked && !q.done && !q.row) ??
+    quests.find((q) => q.worked && !q.done && !q.row && !q.leftOut) ??
     quests.find((q) => q.worked && !q.done) ??
     quests.find((q) => q.session) ??
     quests.find((q) => q.worked) ??

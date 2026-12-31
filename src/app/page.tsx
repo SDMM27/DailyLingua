@@ -58,7 +58,11 @@ export default async function PathPage({ searchParams }: { searchParams: Promise
     repo.listUnitProgress(),
     repo.getGuestTrial(),
   ]);
-  const quest = quests.find((q) => q.goal.language === langue) ?? quests.find((q) => q.worked && !q.done) ?? quests[0];
+  const quest =
+    quests.find((q) => q.goal.language === langue) ??
+    quests.find((q) => q.worked && !q.done && !q.leftOut) ??
+    quests.find((q) => q.worked && !q.done) ??
+    quests[0];
   const { goal, row, done } = quest;
   const { language } = goal;
   const units = streetStops(goal, unitProgress);
