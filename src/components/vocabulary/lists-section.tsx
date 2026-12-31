@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { PlusIcon } from "@/components/icons";
-import { languageStyle } from "@/components/ui/language-style";
-import { Card, SectionTitle } from "@/components/ui/primitives";
+import { CardsIcon, ClockIcon, CloseIcon } from "@/components/icons";
+import { ActionRow, FIELD, Fold, OUTLINE_BUTTON } from "@/components/voyage/notebook";
 import { languageInfo } from "@/lib/domain/languages";
 import type { Language } from "@/lib/schemas/common";
 import {
@@ -13,15 +12,13 @@ import {
   type VocabularyList,
 } from "@/lib/schemas/vocabulary";
 
-const inputClass =
-  "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 placeholder:text-muted focus:border-ink-soft focus:outline-none";
-
-/** "Mes listes": one card per list with its counts and actions, and the form to create an empty list. */
+/** "Mes listes": one card per list, closed; its actions are inside. Below, the form for an empty list. */
 export function ListsSection({
   lists,
   items,
   dueCounts,
   languages,
+  initialLanguage,
   onCreate,
   onReview,
   onToggle,
@@ -32,6 +29,8 @@ export function ListsSection({
   /** Words to review today, by list id (paused lists count for nothing). */
   dueCounts: ReadonlyMap<string, number>;
   languages: Language[];
+  /** The language the learner is in. */
+  initialLanguage: Language;
   /** Resolves to an error message to show in the form, or null when the list was created. */
   onCreate: (input: NewVocabularyListInput) => Promise<string | null>;
   onReview: (list: VocabularyList) => void;
@@ -41,40 +40,9 @@ export function ListsSection({
   const [creating, setCreating] = useState(false);
 
   return (
-    <section>
-      <SectionTitle
-        action={
-          !creating && (
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="inline-flex items-center gap-1 rounded-full border border-line px-3.5 py-1.5 text-sm font-semibold text-ink-soft hover:bg-surface-sunk"
-            >
-              <PlusIcon width={15} height={15} />
-              Nouvelle liste
-            </button>
-          )
-        }
-      >
-        Mes listes
-      </SectionTitle>
-
-      {creating && (
-        <Card className="mb-5">
-          <NewListForm
-            languages={languages}
-            onCreate={async (input) => {
-              const error = await onCreate(input);
-              if (!error) setCreating(false);
-              return error;
-            }}
-            onCancel={() => setCreating(false)}
-          />
-        </Card>
-      )}
-
+    <div className="space-y-4">
       {lists.length === 0 ? (
-        <p className="py-4 text-center text-sm text-muted">
+        <p className="rounded-[20px] bg-surface-sunk p-4.5">
           Aucune liste pour l’instant. Importe les mots d’un livre ou d’un cours, ou crée une liste vide.
         </p>
       ) : (
@@ -92,7 +60,18 @@ export function ListsSection({
           ))}
         </ul>
       )}
-    </section>
+      <Fold summary="Créer une liste vide" open={creating} onToggle={setCreating}>
+        <NewListForm
+          languages={languages}
+          initialLanguage={initialLanguage}
+          onCreate={async (input) => {
+            const error = await onCreate(input);
+            if (!error) setCreating(false);
+            return error;
+          }}
+        />
+      </Fold>
+    </div>
   );
 }
 
@@ -111,84 +90,65 @@ function ListCard({
   onToggle: () => void;
   onDelete: () => void;
 }) {
-  const style = languageStyle(list.language);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const words = `${wordCount} mot${wordCount > 1 ? "s" : ""}`;
   return (
-    <li className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
-      <div className="flex items-start gap-3">
-        <span className={`mt-2.5 size-2 shrink-0 rounded-full ${style.bg}`} aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className="font-serif text-lg font-semibold break-words">{list.name}</p>
-          {list.description && <p className="text-sm text-ink-soft">{list.description}</p>}
-          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            <span>{languageInfo(list.language).nameFr}</span>
-            <span>{words}</span>
-            {list.active ? <span>{dueCount} à revoir</span> : <span className="font-semibold text-ink-soft">En pause</span>}
-          </p>
-        </div>
-      </div>
-
-      {confirmingDelete ? (
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs font-medium">
-          <span className="text-ink-soft">
-            Supprimer « {list.name} » et ses {wordCount} mots ?
+    <li className="rounded-[20px] border border-line bg-surface px-4.5 py-1.5">
+      <Fold
+        summary={
+          <span className="block py-2">
+            <span className="block break-words">{list.name}</span>
+            <span className="block text-sm font-normal text-ink-soft">
+              {languageInfo(list.language).nameFr}, {words}
+              {!list.active && ", en pause"}
+            </span>
           </span>
-          <button type="button" onClick={() => setConfirmingDelete(false)} className="text-muted">
-            Annuler
-          </button>
-          <button type="button" onClick={onDelete} className="text-danger">
-            Confirmer la suppression de la liste
-          </button>
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-xs font-medium">
-          <button
-            type="button"
-            onClick={onReview}
-            disabled={!list.active || dueCount === 0}
-            aria-label={`Réviser « ${list.name} »`}
-            className="rounded-full bg-ink px-3 py-1.5 font-semibold text-paper disabled:opacity-40"
-          >
-            Réviser
-          </button>
-          <button
-            type="button"
+        }
+      >
+        {list.description && <p className="pb-2 text-sm text-ink-soft">{list.description}</p>}
+        <div className="divide-y divide-line border-t border-line">
+          {list.active && dueCount > 0 && <ActionRow icon={CardsIcon} title="Réviser cette liste" hint={`${dueCount} à revoir`} onClick={onReview} />}
+          <ActionRow
+            icon={ClockIcon}
+            title={list.active ? "Mettre en pause" : "Réactiver"}
+            hint={list.active ? "Ses mots ne seront plus à revoir" : undefined}
             onClick={onToggle}
-            aria-label={`${list.active ? "Mettre en pause" : "Réactiver"} « ${list.name} »`}
-            className="rounded-full border border-line px-3 py-1.5 text-ink-soft hover:bg-surface-sunk"
-          >
-            {list.active ? "Mettre en pause" : "Réactiver"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            aria-label={`Supprimer la liste « ${list.name} »`}
-            className="px-1 py-1.5 text-muted hover:text-danger"
-          >
-            Supprimer
-          </button>
+            trailing={null}
+          />
+          {confirmingDelete ? (
+            <ActionRow
+              danger
+              icon={CloseIcon}
+              title="Confirmer la suppression de la liste"
+              hint={wordCount > 0 ? `Supprime aussi ${wordCount > 1 ? `ses ${words}` : "son mot"}` : undefined}
+              onClick={onDelete}
+              trailing={null}
+            />
+          ) : (
+            <ActionRow icon={CloseIcon} title="Supprimer la liste" onClick={() => setConfirmingDelete(true)} trailing={null} />
+          )}
         </div>
-      )}
+      </Fold>
     </li>
   );
 }
 
 function NewListForm({
   languages,
+  initialLanguage,
   onCreate,
-  onCancel,
 }: {
   languages: Language[];
+  initialLanguage: Language;
   onCreate: (input: NewVocabularyListInput) => Promise<string | null>;
-  onCancel: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget; // not available after the first await
+    const data = new FormData(form);
     const description = String(data.get("description") ?? "").trim();
     const parsed = newVocabularyListInputSchema.safeParse({
       language: data.get("language"),
@@ -201,41 +161,37 @@ function NewListForm({
     const failure = await onCreate(parsed.data);
     setPending(false);
     if (failure) setError(failure);
+    else form.reset();
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-3">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="flex gap-2" role="radiogroup" aria-label="Langue de la liste">
-        {languages.map((lang, i) => (
+        {languages.map((lang) => (
           <label key={lang} className="flex-1">
-            <input type="radio" name="language" value={lang} defaultChecked={i === 0} className="peer sr-only" />
-            <span className="block cursor-pointer rounded-xl border border-line py-2 text-center text-sm font-medium text-ink-soft transition-colors peer-checked:border-ink peer-checked:bg-ink peer-checked:text-paper peer-focus-visible:ring-2 peer-focus-visible:ring-ink">
+            <input type="radio" name="language" value={lang} defaultChecked={lang === initialLanguage} className="peer sr-only" />
+            <span className="flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface px-2 text-center text-[15px] transition-colors peer-checked:border-ink peer-checked:bg-ink peer-checked:text-paper peer-focus-visible:ring-2 peer-focus-visible:ring-ink">
               {languageInfo(lang).nameFr}
             </span>
           </label>
         ))}
       </div>
       <label className="block">
-        <span className="mb-1 block text-xs font-medium text-ink-soft">Nom de la liste</span>
-        <input name="name" autoComplete="off" maxLength={80} placeholder="ex. Le Petit Prince, cours du jeudi" className={inputClass} />
+        <span className="mb-1.5 block text-sm font-semibold">Nom de la liste</span>
+        <input name="name" autoComplete="off" maxLength={80} placeholder="ex. Le Petit Prince, cours du jeudi" className={FIELD} />
       </label>
       <label className="block">
-        <span className="mb-1 block text-xs font-medium text-ink-soft">Description (facultatif)</span>
-        <input name="description" autoComplete="off" maxLength={300} className={inputClass} />
+        <span className="mb-1.5 block text-sm font-semibold">Description (facultatif)</span>
+        <input name="description" autoComplete="off" maxLength={300} className={FIELD} />
       </label>
       {error && (
         <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
           {error}
         </p>
       )}
-      <div className="flex gap-2 pt-1">
-        <button type="button" onClick={onCancel} className="flex-1 rounded-2xl border border-line py-3 font-semibold text-ink-soft">
-          Annuler
-        </button>
-        <button type="submit" disabled={pending} className="flex-1 rounded-2xl bg-ink py-3 font-semibold text-paper disabled:opacity-60">
-          Créer la liste
-        </button>
-      </div>
+      <button type="submit" disabled={pending} className={OUTLINE_BUTTON}>
+        Créer la liste
+      </button>
     </form>
   );
 }

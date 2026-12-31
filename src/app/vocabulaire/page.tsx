@@ -1,43 +1,34 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { PageHeader } from "@/components/ui/primitives";
-import { RetentionCard } from "@/components/vocabulary/retention-card";
 import { VocabularyView } from "@/components/vocabulary/vocabulary-view";
 import { getRepository, getToday, requirePreferences } from "@/lib/data/repository";
-import { dueToday } from "@/lib/domain/spaced-repetition";
 
-export const metadata: Metadata = { title: "Vocabulaire" };
+export const metadata: Metadata = { title: "Mes mots" };
 
-export default async function VocabularyPage() {
+export default async function VocabularyPage({ searchParams }: { searchParams: Promise<{ langue?: string; vue?: string }> }) {
   await connection();
   const repo = await getRepository();
-  const preferences = await requirePreferences();
-  const today = await getToday();
-  const [items, lists, retention] = await Promise.all([
+  const [{ langue, vue }, preferences, today, items, lists] = await Promise.all([
+    searchParams,
+    requirePreferences(),
+    getToday(),
     repo.listVocabulary(),
     repo.listVocabularyLists(),
-    repo.vocabularyRetention(),
   ]);
-  const learning = items.filter((i) => i.status === "learning").length;
+  // A language no longer studied keeps its words within reach.
+  const languages = [...new Set([...preferences.goals.map((g) => g.language), ...items.map((i) => i.language)])];
 
   return (
-    <>
-      <PageHeader eyebrow="Vocabulaire" title="Mes mots">
-        {learning} en cours d’apprentissage, {items.length - learning} connus ·{" "}
-        {dueToday(items, today, lists).length} à revoir aujourd’hui.
-      </PageHeader>
-      <VocabularyView
-        initialItems={items}
-        initialLists={lists}
-        languages={preferences.goals.map((g) => g.language)}
-        today={today}
-        persist={!repo.isDemo}
-        canTranslate={repo.canTranslateVocabulary}
-        isGuest={repo.isGuest}
-      />
-      <div className="mt-10">
-        <RetentionCard stats={retention} />
-      </div>
-    </>
+    <VocabularyView
+      initialItems={items}
+      initialLists={lists}
+      languages={languages}
+      language={languages.find((l) => l === langue) ?? languages[0]}
+      initialScreen={vue}
+      today={today}
+      persist={!repo.isDemo}
+      canTranslate={repo.canTranslateVocabulary}
+      isGuest={repo.isGuest}
+    />
   );
 }

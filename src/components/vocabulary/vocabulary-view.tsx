@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   addWord,
   createList,
@@ -13,9 +13,24 @@ import {
   updateList,
 } from "@/app/actions/vocabulary";
 import type { ActionResult } from "@/app/actions/result";
-import { PlusIcon } from "@/components/icons";
-import { languageStyle } from "@/components/ui/language-style";
-import { Card, SectionTitle } from "@/components/ui/primitives";
+import { CardsIcon, PlusIcon } from "@/components/icons";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { accentVars } from "@/components/ui/language-style";
+import { useScreen } from "@/components/ui/use-screen";
+import { ACCENT_BUTTON } from "@/components/voyage/accent-button";
+import { LanguageSwitch } from "@/components/voyage/language-switch";
+import {
+  ActionRow,
+  BackButton,
+  BackLink,
+  Chips,
+  COVER,
+  chipClass,
+  FIELD,
+  NotebookTitle,
+  OUTLINE_BUTTON,
+  QUIET_LINK,
+} from "@/components/voyage/notebook";
 import { languageInfo } from "@/lib/domain/languages";
 import {
   applyReview,
@@ -45,23 +60,34 @@ type StatusFilter = "learning" | "known" | "all";
 type ListFilter = string;
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: "learning", label: "À apprendre" },
-  { value: "known", label: "Connus" },
   { value: "all", label: "Tous" },
+  { value: "learning", label: "En cours" },
+  { value: "known", label: "Connus" },
 ];
+
+/** The screens of the page, as in the address (`?vue=`); "" is the first one. */
+const FIND = "mots";
+const LISTS = "listes";
+
+type Sheet = { kind: "add"; term: string } | { kind: "import" } | { kind: "filter" } | { kind: "word"; id: string };
+
+const count = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 /** Id of a list or word created in memory (demo): never sent to the server. */
 const localId = (prefix: string, suffix: string | number = "") => `${prefix}-${Date.now().toString(36)}${suffix}`;
 
 /**
- * Vocabulary lists, list and review. Changes are applied on screen at once and saved by server
- * actions; a change the server refuses is rolled back and reported. `persist` is false in the
- * demo, where changes only live in memory.
+ * "Mes mots": how many words wait today and one button to review them; searching, adding and the
+ * lists are screens of their own. Changes are applied on screen at once and saved by server actions;
+ * a change the server refuses is rolled back and reported. `persist` is false in the demo, where
+ * changes only live in memory.
  */
 export function VocabularyView({
   initialItems,
   initialLists,
   languages,
+  language,
+  initialScreen = "",
   today,
   persist,
   canTranslate,
@@ -70,6 +96,9 @@ export function VocabularyView({
   initialItems: VocabularyItem[];
   initialLists: VocabularyList[];
   languages: Language[];
+  /** The language shown. */
+  language: Language;
+  initialScreen?: string;
   today: DateKey;
   persist: boolean;
   /** Automatic translation of added or imported words is on for this server. */
@@ -78,26 +107,33 @@ export function VocabularyView({
 }) {
   const [items, setItems] = useState(initialItems);
   const [lists, setLists] = useState(initialLists);
-  // The review queue is fixed when a session starts so grading a word doesn't reshuffle it; it is
-  // rebuilt (and the session restarted) when the set of words to review changes: a list paused,
-  // deleted, or words imported.
-  const [reviewListId, setReviewListId] = useState<string | null>(null);
-  const [reviewQueue, setReviewQueue] = useState(() => dueToday(initialItems, today, initialLists));
-  const [reviewKey, setReviewKey] = useState(0);
-  const reviewRef = useRef<HTMLDivElement>(null);
-  const [languageFilter, setLanguageFilter] = useState<Language | "all">("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("learning");
+  const { screen, open, back } = useScreen(initialScreen);
+  /** The words being reviewed, fixed when the session starts: grading one doesn't reshuffle them. */
+  const [queue, setQueue] = useState<VocabularyItem[] | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  // The phone's « back » changes the screen underneath: what was open over it goes away too.
+  const [under, setUnder] = useState(screen);
+  if (under !== screen) {
+    setUnder(screen);
+    setSheet(null);
+    setQueue(null);
+  }
+  const [query, setQuery] = useState("");
+  /** Until the learner picks one, the language shown. */
+  const [languageChoice, setLanguageFilter] = useState<Language | "all" | null>(null);
+  const languageFilter = languageChoice ?? language;
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [listFilter, setListFilter] = useState<ListFilter>("all");
-  const [panel, setPanel] = useState<"add" | "import" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const update = (id: string, change: (item: VocabularyItem) => VocabularyItem) =>
     setItems((list) => list.map((item) => (item.id === id ? change(item) : item)));
 
-  const restartReview = (nextItems: VocabularyItem[], nextLists: VocabularyList[], listId: string | null) => {
-    setReviewListId(listId);
-    setReviewQueue(dueToday(nextItems, today, nextLists).filter((item) => listId === null || item.listId === listId));
-    setReviewKey((key) => key + 1);
+  const startReview = (words: VocabularyItem[]) => {
+    setNotice(null);
+    setError(null);
+    setQueue(words);
   };
 
   const handleReviewed = async (reviewed: VocabularyItem, grade: ReviewGrade, mode: ReviewMode) => {
@@ -137,8 +173,8 @@ export function VocabularyView({
       };
     }
     setItems((list) => [item, ...list]);
-    setPanel(null);
-    setStatusFilter("learning");
+    setSheet(null);
+    setNotice(`« ${item.term} » est ajouté à tes mots.`);
     setError(null);
     return null;
   };
@@ -172,12 +208,8 @@ export function VocabularyView({
         list,
       };
     }
-    const nextItems = [...result.added, ...items];
-    const nextLists = result.list ? [...lists, result.list] : lists;
-    setItems(nextItems);
-    setLists(nextLists);
-    restartReview(nextItems, nextLists, reviewListId);
-    setStatusFilter("learning");
+    setItems([...result.added, ...items]);
+    if (result.list) setLists([...lists, result.list]);
     setError(null);
     return { ok: true, data: result };
   };
@@ -202,12 +234,10 @@ export function VocabularyView({
     const active = !list.active;
     const withActive = (value: boolean) => lists.map((l) => (l.id === list.id ? { ...l, active: value } : l));
     setLists(withActive(active));
-    restartReview(items, withActive(active), reviewListId);
     if (!persist) return;
     const result = await updateList({ id: list.id, active });
     if (result.ok) return setError(null);
     setLists(withActive(list.active));
-    restartReview(items, withActive(list.active), reviewListId);
     setError(result.error);
   };
 
@@ -216,18 +246,10 @@ export function VocabularyView({
       const result = await deleteList({ id: list.id });
       if (!result.ok) return setError(result.error);
     }
-    const nextLists = lists.filter((l) => l.id !== list.id);
-    const nextItems = items.filter((i) => i.listId !== list.id);
-    setLists(nextLists);
-    setItems(nextItems);
+    setLists(lists.filter((l) => l.id !== list.id));
+    setItems(items.filter((i) => i.listId !== list.id));
     if (listFilter === list.id) setListFilter("all");
-    restartReview(nextItems, nextLists, reviewListId === list.id ? null : reviewListId);
     setError(null);
-  };
-
-  const handleReviewList = (list: VocabularyList) => {
-    restartReview(items, lists, list.id);
-    reviewRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   };
 
   const handleToggleKnown = async (item: VocabularyItem) => {
@@ -246,261 +268,294 @@ export function VocabularyView({
       if (!result.ok) return setError(result.error);
     }
     setItems((list) => list.filter((i) => i.id !== item.id));
+    setSheet(null);
     setError(null);
   };
 
+  const allDue = dueToday(items, today, lists);
+  const due = allDue.filter((item) => item.language === language);
   const dueCounts = new Map<string, number>();
-  for (const item of dueToday(items, today, lists)) {
+  for (const item of allDue) {
     if (item.listId) dueCounts.set(item.listId, (dueCounts.get(item.listId) ?? 0) + 1);
   }
-  const reviewList = lists.find((l) => l.id === reviewListId);
 
+  const wanted = searchKey(query);
   const visible = items
     .filter((i) => languageFilter === "all" || i.language === languageFilter)
     .filter((i) => statusFilter === "all" || i.status === statusFilter)
     .filter((i) => listFilter === "all" || (listFilter === "none" ? i.listId === undefined : i.listId === listFilter))
+    .filter((i) => wanted === "" || searchKey(i.term).includes(wanted) || searchKey(i.translation).includes(wanted))
     .sort((a, b) => a.review.dueOn.localeCompare(b.review.dueOn));
+  const filtered = statusFilter !== "all" || listFilter !== "all" || languageFilter !== language;
+  const shownWord = sheet?.kind === "word" ? items.find((i) => i.id === sheet.id) : undefined;
+  // The sheets cover the page: what the server refused is said in the one that is open.
+  const alert = error && (
+    <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
+      {error}
+    </p>
+  );
 
   return (
-    <div className="space-y-10">
-      {error && (
-        <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
-          {error}
-        </p>
-      )}
-
-      <div ref={reviewRef} className="scroll-mt-4 space-y-2">
-        {reviewList && (
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-ink-soft">Liste : {reviewList.name}</span>
-            <button
-              type="button"
-              onClick={() => restartReview(items, lists, null)}
-              className="font-medium text-ink underline"
-            >
-              Réviser tous les mots du jour
+    <div className="voyage space-y-6" style={accentVars(language)}>
+      {screen === FIND ? (
+        <>
+          <div>
+            <BackButton label="Mes mots" onClick={() => back()} />
+            <NotebookTitle>Chercher un mot</NotebookTitle>
+          </div>
+          {!sheet && alert}
+          {notice && <Notice>{notice}</Notice>}
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold">Mot ou traduction</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              autoCapitalize="none"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              className={FIELD}
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setSheet({ kind: "add", term: "" })} className={chipClass(false)}>
+              Ajouter un mot
+            </button>
+            <button type="button" onClick={() => setSheet({ kind: "filter" })} className={chipClass(filtered)}>
+              {filtered ? "Filtres actifs" : "Filtrer"}
             </button>
           </div>
-        )}
-        <ReviewSession key={reviewKey} queue={reviewQueue} lists={lists} today={today} onReviewed={handleReviewed} />
-      </div>
-
-      <ListsSection
-        lists={lists}
-        items={items}
-        dueCounts={dueCounts}
-        languages={languages}
-        onCreate={handleCreateList}
-        onReview={handleReviewList}
-        onToggle={handleToggleList}
-        onDelete={handleDeleteList}
-      />
-
-      <section>
-        <SectionTitle
-          action={
-            panel === null && (
-              <span className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPanel("import")}
-                  className="rounded-full border border-line px-3.5 py-1.5 text-sm font-semibold text-ink-soft hover:bg-surface-sunk"
-                >
-                  Importer
+          {visible.length === 0 ? (
+            <>
+              <p className="text-ink-soft">Aucun mot dans cette sélection.</p>
+              {query.trim() !== "" && (
+                <button type="button" onClick={() => setSheet({ kind: "add", term: query.trim() })} className={OUTLINE_BUTTON}>
+                  Ajouter « {query.trim()} »
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPanel("add")}
-                  className="inline-flex items-center gap-1 rounded-full bg-ink px-3.5 py-1.5 text-sm font-semibold text-paper"
-                >
-                  <PlusIcon width={15} height={15} />
-                  Ajouter
-                </button>
-              </span>
-            )
-          }
-        >
-          Mes mots
-        </SectionTitle>
+              )}
+            </>
+          ) : (
+            <ul aria-label="Mes mots" className="divide-y divide-line">
+              {visible.map((item) => (
+                <li key={item.id}>
+                  <ActionRow
+                    title={item.term}
+                    lang={item.language}
+                    hint={`${item.translation}${item.status === "known" ? " · connu" : ""}`}
+                    onClick={() => {
+                      setError(null);
+                      setSheet({ kind: "word", id: item.id });
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : screen === LISTS ? (
+        <>
+          <div>
+            <BackButton label="Mes mots" onClick={() => back()} />
+            <NotebookTitle>Mes listes</NotebookTitle>
+          </div>
+          {!queue && !sheet && alert}
+          <button type="button" onClick={() => setSheet({ kind: "import" })} className={ACCENT_BUTTON}>
+            Importer des mots
+          </button>
+          <ListsSection
+            lists={lists}
+            items={items}
+            dueCounts={dueCounts}
+            languages={languages}
+            initialLanguage={language}
+            onCreate={handleCreateList}
+            onReview={(list) => startReview(allDue.filter((item) => item.listId === list.id))}
+            onToggle={handleToggleList}
+            onDelete={handleDeleteList}
+          />
+        </>
+      ) : (
+        <>
+          <div>
+            <BackLink href={`/moi?langue=${language}`} label="Moi" />
+            <NotebookTitle>Mes mots</NotebookTitle>
+          </div>
+          <LanguageSwitch page="/vocabulaire" languages={languages} active={language} />
+          {!queue && !sheet && alert}
+          {notice && <Notice>{notice}</Notice>}
+          <div className={`px-3 py-7 text-center ${COVER}`}>
+            <p className="font-serif text-7xl leading-none font-semibold text-[var(--accent)]">{due.length}</p>
+            <p className="mt-2">
+              {due.length > 1
+                ? "mots t’attendent aujourd’hui"
+                : due.length === 1
+                  ? "mot t’attend aujourd’hui"
+                  : items.some((i) => i.language === language)
+                    ? "Rien à revoir aujourd’hui. Tu es à jour."
+                    : "Garde un mot pendant une quête, il arrivera ici."}
+            </p>
+          </div>
+          {due.length > 0 ? (
+            <button type="button" onClick={() => startReview(due)} className={ACCENT_BUTTON}>
+              Réviser {count(due.length, "mot")}
+            </button>
+          ) : (
+            <button type="button" onClick={() => setSheet({ kind: "add", term: "" })} className={ACCENT_BUTTON}>
+              Ajouter un mot
+            </button>
+          )}
+          <div className="divide-y divide-line">
+            <ActionRow icon={PlusIcon} title="Chercher ou ajouter un mot" onClick={() => open(FIND)} />
+            <ActionRow icon={CardsIcon} title="Mes listes et l’import" hint={lists.length > 0 ? count(lists.length, "liste") : undefined} onClick={() => open(LISTS)} />
+          </div>
+        </>
+      )}
 
-        {panel === "add" && (
-          <Card className="mb-5">
-            <AddWordForm
-              languages={languages}
-              lists={lists}
-              canTranslate={canTranslate}
-              isGuest={isGuest}
-              onAdd={handleAdd}
-              onTranslate={translateWords}
-              onCancel={() => setPanel(null)}
-            />
-          </Card>
-        )}
-        {panel === "import" && (
-          <Card className="mb-5">
-            <ImportWordsForm
-              languages={languages}
-              lists={lists}
-              items={items}
-              canTranslate={canTranslate}
-              isGuest={isGuest}
-              onImport={handleImport}
-              onTranslate={translateWords}
-              onClose={() => setPanel(null)}
-            />
-          </Card>
-        )}
-
-        <div className="mb-4 space-y-2">
-          <FilterRow
+      {sheet?.kind === "add" && (
+        <BottomSheet title="Ajouter un mot" keepOnBackdrop onClose={() => setSheet(null)}>
+          <AddWordForm
+            languages={languages}
+            initialLanguage={languageFilter === "all" ? language : languageFilter}
+            initialTerm={sheet.term}
+            lists={lists}
+            canTranslate={canTranslate}
+            isGuest={isGuest}
+            onAdd={handleAdd}
+            onTranslate={translateWords}
+          />
+        </BottomSheet>
+      )}
+      {sheet?.kind === "import" && (
+        <BottomSheet title="Importer des mots" keepOnBackdrop onClose={() => setSheet(null)}>
+          <ImportWordsForm
+            languages={languages}
+            initialLanguage={language}
+            lists={lists}
+            items={items}
+            canTranslate={canTranslate}
+            isGuest={isGuest}
+            onImport={handleImport}
+            onTranslate={translateWords}
+            onClose={() => setSheet(null)}
+          />
+        </BottomSheet>
+      )}
+      {sheet?.kind === "filter" && (
+        <BottomSheet title="Filtrer" onClose={() => setSheet(null)}>
+          <FilterGroup
             label="Langue"
-            options={[
-              { value: "all" as const, label: "Toutes" },
-              ...languages.map((l) => ({ value: l, label: languageInfo(l).nameFr })),
-            ]}
+            options={[{ value: "all" as const, label: "Toutes" }, ...languages.map((l) => ({ value: l, label: languageInfo(l).nameFr }))]}
             value={languageFilter}
             onChange={setLanguageFilter}
           />
-          <FilterRow label="Statut" options={STATUS_FILTERS} value={statusFilter} onChange={setStatusFilter} />
+          <FilterGroup label="Statut" options={STATUS_FILTERS} value={statusFilter} onChange={setStatusFilter} />
           {lists.length > 0 && (
-            <FilterRow
+            <FilterGroup
               label="Liste"
-              options={[
-                { value: "all", label: "Toutes" },
-                { value: "none", label: "Sans liste" },
-                ...lists.map((l) => ({ value: l.id, label: l.name })),
-              ]}
+              options={[{ value: "all", label: "Toutes" }, { value: "none", label: "Sans liste" }, ...lists.map((l) => ({ value: l.id, label: l.name }))]}
               value={listFilter}
               onChange={setListFilter}
             />
           )}
-        </div>
-
-        {visible.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted">Aucun mot dans cette sélection.</p>
-        ) : (
-          <ul aria-label="Mes mots" className="space-y-3">
-            {visible.map((item) => (
-              <WordCard
-                key={item.id}
-                item={item}
-                listName={lists.find((l) => l.id === item.listId)?.name}
-                today={today}
-                onToggleKnown={() => handleToggleKnown(item)}
-                onDelete={() => handleDelete(item)}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
+          <button type="button" onClick={() => setSheet(null)} className={ACCENT_BUTTON}>
+            Voir {count(visible.length, "mot")}
+          </button>
+        </BottomSheet>
+      )}
+      {shownWord && (
+        <WordSheet
+          key={shownWord.id}
+          item={shownWord}
+          listName={lists.find((l) => l.id === shownWord.listId)?.name}
+          today={today}
+          alert={alert}
+          onToggleKnown={() => handleToggleKnown(shownWord)}
+          onDelete={() => handleDelete(shownWord)}
+          onClose={() => {
+            setError(null);
+            setSheet(null);
+          }}
+        />
+      )}
+      {queue && (
+        <ReviewSession queue={queue} lists={lists} today={today} error={error} onReviewed={handleReviewed} onClose={() => setQueue(null)} />
+      )}
     </div>
   );
 }
 
-function FilterRow<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
+/** Without case, accents or stress marks: « vprochem » is found however it is typed. */
+function searchKey(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+}
+
+function Notice({ children }: { children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
-            value === o.value ? "border-ink bg-ink text-paper" : "border-line text-ink-soft hover:bg-surface-sunk"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
+    <p role="status" className="rounded-2xl bg-success-soft px-4 py-3 text-sm text-success">
+      {children}
+    </p>
+  );
+}
+
+function FilterGroup<T extends string>(props: { label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm font-semibold">{props.label}</p>
+      <Chips {...props} />
     </div>
   );
 }
 
-function WordCard({
+/** Everything about one word, and what can be done with it. */
+function WordSheet({
   item,
   listName,
   today,
+  alert,
   onToggleKnown,
   onDelete,
+  onClose,
 }: {
   item: VocabularyItem;
   listName?: string;
   today: DateKey;
+  alert: ReactNode;
   onToggleKnown: () => void;
   onDelete: () => void;
+  onClose: () => void;
 }) {
-  const style = languageStyle(item.language);
   const known = item.status === "known";
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const facts = [
+    listName && `Liste : ${listName}`,
+    item.source?.name,
+    known ? "Connu" : `Révision ${relativeDueLabel(item.review.dueOn, today)}`,
+    `Boîte ${item.review.box}`,
+  ].filter(Boolean);
   return (
-    <li className="rounded-3xl border border-line bg-surface p-4 sm:p-5">
-      <div className="flex items-start gap-3">
-        <span className={`mt-2.5 size-2 shrink-0 rounded-full ${style.bg}`} aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p lang={item.language} className="font-serif text-lg font-semibold">
-            {item.term}
+    <BottomSheet title={item.term} lang={item.language} onClose={onClose}>
+      <div className="space-y-2">
+        <p className="text-lg">{item.translation}</p>
+        {item.definition && (
+          <p lang={item.language} className="text-ink-soft">
+            {item.definition}
           </p>
-          <p className="text-sm text-ink-soft">{item.translation}</p>
-          {item.definition && (
-            <p lang={item.language} className="mt-1.5 text-[13px] text-ink-soft">
-              {item.definition}
-            </p>
-          )}
-          {item.example && (
-            <p lang={item.language} className="mt-1.5 font-serif-italic text-[15px] text-ink-soft italic">
-              {item.example}
-            </p>
-          )}
-          <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            {listName && <span>Liste : {listName}</span>}
-            {item.source && <span>{item.source.name}</span>}
-            {!known && <span>Révision {relativeDueLabel(item.review.dueOn, today)}</span>}
-            <span>Boîte {item.review.box}</span>
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onToggleKnown}
-          aria-pressed={known}
-          className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-            known ? "border-success/40 bg-success-soft text-success" : "border-line text-ink-soft hover:bg-surface-sunk"
-          }`}
-        >
-          {known ? "Connu" : "Marquer connu"}
-        </button>
-      </div>
-      <div className="mt-2 flex justify-end gap-3 text-xs font-medium">
-        {confirmingDelete ? (
-          <>
-            <button type="button" onClick={() => setConfirmingDelete(false)} className="text-muted">
-              Annuler
-            </button>
-            <button type="button" onClick={onDelete} className="text-danger">
-              Confirmer la suppression
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            aria-label={`Supprimer « ${item.term} »`}
-            className="text-muted hover:text-danger"
-          >
-            Supprimer
-          </button>
         )}
+        {item.example && (
+          <p lang={item.language} className="font-serif-italic text-ink-soft italic">
+            {item.example}
+          </p>
+        )}
+        <p className="pt-1 text-sm text-ink-soft">{facts.join(" · ")}</p>
       </div>
-    </li>
+      {alert}
+      <button type="button" onClick={onToggleKnown} className={ACCENT_BUTTON}>
+        {known ? "Remettre en apprentissage" : "Marquer comme connu"}
+      </button>
+      <button type="button" onClick={confirmingDelete ? onDelete : () => setConfirmingDelete(true)} className={`${QUIET_LINK} text-danger`}>
+        {confirmingDelete ? "Confirmer la suppression" : "Supprimer ce mot"}
+      </button>
+    </BottomSheet>
   );
 }

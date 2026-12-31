@@ -390,8 +390,8 @@ async function Reviews({ quest, repo, today }: { quest: DayQuest; repo: DailyLin
   const grammarPoints = visibleGrammarPoints(language, readGrammarDraftPolicy());
   const alphabet = visibleAlphabet(language, readAlphabetDraftPolicy());
   const rows = [
-    { count: quest.dueWords.length, word: "mot", name: "mots", href: "/vocabulaire", icon: CardsIcon },
-    { count: dueItems(corrections, today).filter((c) => c.language === language).length, word: "erreur", name: "erreurs", href: "/productions#revoir", icon: PenIcon },
+    { count: quest.dueWords.length, word: "mot", name: "mots", href: `/vocabulaire?langue=${language}`, icon: CardsIcon },
+    { count: dueItems(corrections, today).filter((c) => c.language === language).length, word: "erreur", name: "erreurs", href: `/productions?langue=${language}&vue=erreurs`, icon: PenIcon },
     {
       count: dueItems(grammar, today).filter((c) => c.language === language && grammarPoints.some((p) => p.id === c.pointId)).length,
       word: "fiche",

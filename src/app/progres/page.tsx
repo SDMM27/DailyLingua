@@ -3,13 +3,40 @@ import { connection } from "next/server";
 import { ActivityPanel, EarlyHint, PathPanel, RewardsPanel } from "@/components/progress/panels";
 import { LanguagePills, PROGRESS_TABS, ProgressTabs, type ProgressTab } from "@/components/progress/language-pills";
 import { WeekSummary } from "@/components/progress/week-summary";
-import { PageHeader } from "@/components/ui/primitives";
-import { getRepository, requirePreferences } from "@/lib/data/repository";
+import { WeekCard } from "@/components/dashboard/week-card";
+import { RetentionCard } from "@/components/vocabulary/retention-card";
+import { BackLink, NotebookTitle } from "@/components/voyage/notebook";
+import { addDays, diffInDays } from "@/lib/domain/dates";
+import { computeStreak, recentDays } from "@/lib/domain/stats";
+import { getRepository, requirePreferences, type DailyLinguaRepository } from "@/lib/data/repository";
+import type { DateKey } from "@/lib/schemas/common";
+import type { Preferences } from "@/lib/schemas/preferences";
 import { languageProgress, type PathUnitFact } from "@/lib/domain/progress";
 import { unitFinished } from "@/lib/domain/units";
 import { unitNumber, unitsFor } from "@/lib/units";
 
 export const metadata: Metadata = { title: "Progrès" };
+
+/** The week, the streak and what is remembered, over all the languages. */
+async function readOverall(repo: DailyLinguaRepository, preferences: Preferences, today: DateKey) {
+  const [studyDates, vocabulary, history, retention] = await Promise.all([
+    repo.getStudyDates(),
+    repo.listVocabulary(),
+    repo.getHistory(),
+    repo.vocabularyRetention(),
+  ]);
+  const weekStart = addDays(today, -6);
+  return {
+    retention,
+    days: recentDays(studyDates, today),
+    stats: {
+      streak: computeStreak(studyDates, today, new Set(preferences.goals.flatMap((g) => g.days))),
+      daysStudied: new Set(studyDates).size,
+      wordsKnown: vocabulary.filter((v) => v.status === "known").length,
+      weekMinutes: history.filter((h) => diffInDays(weekStart, h.date) >= 0).reduce((sum, h) => sum + h.completedMinutes, 0),
+    },
+  };
+}
 
 export default async function ProgressPage({ searchParams }: { searchParams: Promise<{ onglet?: string; langue?: string }> }) {
   await connection();
@@ -41,11 +68,16 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
   const evaluated =
     tests.some((t) => t.language === language && t.status === "completed") ||
     assessments.some((a) => a.language === language && a.status === "graded");
+  // The figures shared by all languages, only read for the tab that shows them.
+  const overall = tab === "activite" ? await readOverall(repo, preferences, today) : null;
   const early = progress.xp === 0 && progress.practiceMinutes === 0 && progress.counts.words === 0;
 
   return (
     <div data-wide>
-      <PageHeader eyebrow="Progrès" title="Ton parcours" />
+      <div className="mb-6">
+        <BackLink href={`/moi/capacites?langue=${language}`} label="Ce que je sais faire" />
+        <NotebookTitle>Progrès</NotebookTitle>
+      </div>
       <LanguagePills
         languages={preferences.goals.map((g) => ({ language: g.language, level: g.level }))}
         active={language}
@@ -79,7 +111,18 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
                 }
               />
             )}
-            {tab === "activite" && <ActivityPanel progress={progress} />}
+            {overall && (
+              <div className="space-y-10">
+                <ActivityPanel progress={progress} />
+                {overall.stats.daysStudied > 0 && (
+                  <section aria-label="Toutes mes langues">
+                    <h2 className="mb-3 font-serif text-[1.375rem] leading-snug font-medium">Toutes mes langues</h2>
+                    <WeekCard days={overall.days} stats={overall.stats} showStreak={preferences.showStreak} />
+                  </section>
+                )}
+                <RetentionCard stats={overall.retention} />
+              </div>
+            )}
             {tab === "recompenses" && <RewardsPanel progress={progress} language={language} />}
           </div>
         </div>

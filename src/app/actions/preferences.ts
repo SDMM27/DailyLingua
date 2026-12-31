@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { UserFacingError } from "@/lib/data/errors";
 import { languageInfo } from "@/lib/domain/languages";
 import { sourceAccessInputSchema } from "@/lib/schemas/content";
@@ -27,7 +28,10 @@ export async function savePreferences(input: unknown): Promise<ActionResult> {
 
 /** « J'y ai accès »: declares (or withdraws) access to a paid source; missions may then use it. */
 export async function setSourceAccess(input: unknown): Promise<ActionResult> {
-  return runAction(sourceAccessInputSchema, input, async (repo, { sourceId, hasAccess }) => {
+  const result = await runAction(sourceAccessInputSchema, input, async (repo, { sourceId, hasAccess }) => {
     await repo.setSourceAccess(sourceId, hasAccess);
   });
+  // The settings show it in a small screen that starts again from the page's data each time.
+  if (result.ok) revalidatePath("/preferences");
+  return result;
 }

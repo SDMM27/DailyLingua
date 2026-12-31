@@ -10,9 +10,9 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Chemin", icon: PathIcon, sections: ["/mission", "/alphabet", "/pinyin", "/grammaire", "/niveau"] },
+  { href: "/", label: "Chemin", icon: PathIcon, sections: ["/mission", "/alphabet", "/pinyin"] },
   { href: "/lire", label: "Explorer", icon: CompassIcon, sections: ["/lecon", "/passions"] },
-  { href: "/moi", label: "Moi", icon: PersonIcon, sections: ["/progres", "/vocabulaire", "/productions", "/historique", "/preferences"] },
+  { href: "/moi", label: "Moi", icon: PersonIcon, sections: ["/progres", "/vocabulaire", "/productions", "/historique", "/preferences", "/grammaire", "/niveau"] },
 ];
 
 /** Screens shown before the app proper (sign-in, first run) the full-screen lesson and quest: no navigation. */
